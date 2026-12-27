@@ -50,3 +50,40 @@ export interface CommandContext {
    */
   commandPath: string;
 }
+
+/** Whose files a shell command reads and changes. */
+export type FileTarget = { kind: 'host' } | { kind: 'container'; containerId: string };
+
+/**
+ * The programs that answer a shell command, which decide its messages: GNU on the
+ * host and in Debian or Ubuntu images, BusyBox in Alpine and BusyBox images.
+ */
+export type ToolSet = 'gnu' | 'busybox';
+
+/** A command of the shell itself or a program on the computer, such as "ls" or "grep". */
+export interface ShellCommand {
+  name: string;
+  /** "words" are the expanded words after the command name. */
+  plan: (words: readonly string[], context: ShellCommandContext) => CommandPlan;
+}
+
+export interface ShellCommandContext {
+  machine: Machine;
+  nowMs: number;
+  /** Text piped or redirected in, or null when the command reads the keyboard. */
+  stdin: string | null;
+  files: FileTarget;
+  tools: ToolSet;
+  /** How the shell names itself in its messages, such as "bash" or "sh". */
+  shellName: string;
+  currentDirectory: string;
+  homeDirectory: string;
+  user: string;
+  hostname: string;
+  env: Readonly<Record<string, string>>;
+  terminalColumns: number;
+  /** False when the output goes into a pipe or a file. "ls" prints columns only to a terminal. */
+  isTerminal: boolean;
+  /** Plans another command line word by word, for "xargs". */
+  planWords: (words: readonly string[], stdin: string | null) => CommandPlan;
+}

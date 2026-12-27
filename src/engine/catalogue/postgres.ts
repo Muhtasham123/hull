@@ -384,6 +384,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
   ],
   files: {},
   completeDirectories: [],
+  linkCounts: {},
 };
 
 export const POSTGRES_17_ALPINE: CatalogueImage = {
@@ -738,4 +739,5 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
   ],
   files: {},
   completeDirectories: [],
+  linkCounts: {},
 };

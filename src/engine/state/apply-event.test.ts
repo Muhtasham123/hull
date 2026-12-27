@@ -7,6 +7,7 @@ const FILE: FileEntry = {
   kind: 'file',
   mode: '-rw-r--r--',
   owner: 'root',
+  group: 'root',
   content: 'hi\n',
   sizeBytes: 3,
   modifiedAtMs: 0,

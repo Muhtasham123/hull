@@ -28,8 +28,9 @@ export function createMachine(seed: string, nowMs: number): Machine {
     hostFiles: {
       '/home/student': {
         kind: 'directory',
-        mode: 'drwxr-xr-x',
+        mode: 'drwxr-x---',
         owner: 'student',
+        group: 'student',
         modifiedAtMs: nowMs,
       },
     },

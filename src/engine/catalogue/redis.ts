@@ -269,6 +269,7 @@ export const REDIS_ALPINE: CatalogueImage = {
   ],
   files: {},
   completeDirectories: [],
+  linkCounts: {},
 };
 
 export const REDIS_LATEST: CatalogueImage = {
@@ -526,4 +527,5 @@ export const REDIS_LATEST: CatalogueImage = {
   ],
   files: {},
   completeDirectories: [],
+  linkCounts: {},
 };

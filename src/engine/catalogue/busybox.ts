@@ -116,4 +116,5 @@ export const BUSYBOX_LATEST: CatalogueImage = {
   ],
   files: {},
   completeDirectories: [],
+  linkCounts: {},
 };

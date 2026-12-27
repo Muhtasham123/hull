@@ -332,6 +332,7 @@ export const NGINX_ALPINE: CatalogueImage = {
   ],
   files: {},
   completeDirectories: [],
+  linkCounts: {},
 };
 
 export const NGINX_LATEST: CatalogueImage = {
@@ -636,4 +637,5 @@ export const NGINX_LATEST: CatalogueImage = {
   ],
   files: {},
   completeDirectories: [],
+  linkCounts: {},
 };

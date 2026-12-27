@@ -123,6 +123,7 @@ export const ALPINE_LATEST: CatalogueImage = {
   ],
   files: {},
   completeDirectories: [],
+  linkCounts: {},
 };
 
 export const ALPINE_3_24: CatalogueImage = {
@@ -242,4 +243,5 @@ export const ALPINE_3_24: CatalogueImage = {
   ],
   files: {},
   completeDirectories: [],
+  linkCounts: {},
 };

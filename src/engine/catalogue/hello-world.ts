@@ -137,4 +137,5 @@ export const HELLO_WORLD_LATEST: CatalogueImage = {
   ],
   files: {},
   completeDirectories: [],
+  linkCounts: {},
 };

@@ -61,5 +61,5 @@ export function createLine(
   tone: OutputTone = 'normal',
   stream: OutputLine['stream'] = 'stdout',
 ): OutputLine {
-  return { stream, text, tone, replaceKey: null };
+  return { stream, text, tone, replaceKey: null, hasNewline: true };
 }

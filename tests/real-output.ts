@@ -37,3 +37,75 @@ export function findRecordedBlock(fileName: string, command: string): RecordedBl
   }
   return block;
 }
+
+/** One command typed in a recorded interactive bash session, with what it printed. */
+export interface RecordedShellStep {
+  command: string;
+  /** Exactly what was printed, with its newlines. */
+  output: string;
+  exitCode: number;
+}
+
+/*
+ * In docs/real-output/05-shells.md a bash prompt reads "student@hull:~$ ls". The terminal
+ * printed an empty line after each typed line, and a PROMPT_COMMAND printed "[exit N]"
+ * after each command. A line continued with "> " belongs to the command.
+ */
+const BASH_PROMPT = /^student@hull:[^$]*\$ (.*)$/;
+const EXIT_MARK = /^(.*)\[exit (\d+)\]$/;
+
+export function readBashSession(block: RecordedBlock): RecordedShellStep[] {
+  const steps: RecordedShellStep[] = [];
+  const lines = block.lines;
+  let index = lines.findIndex((line) => BASH_PROMPT.test(line));
+  while (index !== -1 && index < lines.length) {
+    const typed = readTypedCommand(lines, index);
+    const printed = readPrintedOutput(lines, typed.nextIndex);
+    steps.push({ command: typed.command, output: printed.output, exitCode: printed.exitCode });
+    index = printed.nextIndex;
+  }
+  return steps;
+}
+
+/** The typed command at a prompt, with the lines bash asked for after "> ". */
+function readTypedCommand(lines: readonly string[], promptIndex: number) {
+  const commandLines = [BASH_PROMPT.exec(lines[promptIndex] ?? '')?.[1] ?? ''];
+  // Each typed line is followed by the empty line the terminal printed.
+  let index = promptIndex + 2;
+  while ((lines[index] ?? '').startsWith('> ')) {
+    commandLines.push((lines[index] ?? '').slice(2));
+    index += 2;
+  }
+  return { command: commandLines.join('\n'), nextIndex: index };
+}
+
+/** What a command printed, up to the "[exit N]" its PROMPT_COMMAND added. */
+function readPrintedOutput(lines: readonly string[], firstIndex: number) {
+  const output: string[] = [];
+  let index = firstIndex;
+  let exitMatch = EXIT_MARK.exec(lines[index] ?? '');
+  while (exitMatch === null && index < lines.length) {
+    output.push(`${lines[index] ?? ''}\n`);
+    index += 1;
+    exitMatch = EXIT_MARK.exec(lines[index] ?? '');
+  }
+  // Text before "[exit N]" on the same line was printed without a newline.
+  output.push(exitMatch?.[1] ?? '');
+  return {
+    output: output.join(''),
+    exitCode: Number(exitMatch?.[2] ?? Number.NaN),
+    nextIndex: index + 1,
+  };
+}
+
+/** The recorded step of a command typed in one of the bash sessions of a file. */
+export function findBashStep(fileName: string, command: string): RecordedShellStep {
+  const steps = readRecordedBlocks(fileName)
+    .filter((block) => block.lines.some((line) => BASH_PROMPT.test(line)))
+    .flatMap(readBashSession);
+  const step = steps.find((candidate) => candidate.command === command);
+  if (step === undefined) {
+    throw new Error(`No bash session step "${command}" in docs/real-output/${fileName}.`);
+  }
+  return step;
+}

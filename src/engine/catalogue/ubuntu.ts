@@ -172,6 +172,7 @@ export const UBUNTU_LATEST: CatalogueImage = {
   ],
   files: {},
   completeDirectories: [],
+  linkCounts: {},
 };
 
 export const UBUNTU_24_04: CatalogueImage = {
@@ -305,4 +306,5 @@ export const UBUNTU_24_04: CatalogueImage = {
   ],
   files: {},
   completeDirectories: [],
+  linkCounts: {},
 };

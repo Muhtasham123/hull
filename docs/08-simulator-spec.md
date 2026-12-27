@@ -28,17 +28,21 @@ export interface Machine {
 
 export type FileTree = Record<string, FileEntry>;
 
-/** The group of a file is the same as its owner, as for every file the lessons use. */
+/** "mode" is the text "ls -l" prints, such as "drwxr-xr-x". */
 export type FileEntry =
-  | { kind: 'directory'; mode: string; owner: string; modifiedAtMs: number }
+  | { kind: 'directory'; mode: string; owner: string; group: string; modifiedAtMs: number }
   | {
       kind: 'file';
       mode: string;
       owner: string;
-      content: string;
+      group: string;
+      /** Null when the recording did not keep the contents, such as for a program. */
+      content: string | null;
       sizeBytes: number;
       modifiedAtMs: number;
     }
+  /** A symbolic link, such as "/bin" pointing to "usr/bin" in Ubuntu. */
+  | { kind: 'symlink'; owner: string; group: string; target: string; modifiedAtMs: number }
   /** Only in a container's writable layer: a file of the image that was deleted. */
   | { kind: 'deleted' };
 
@@ -351,6 +355,11 @@ export interface OutputLine {
    * updates its progress. Null for ordinary lines.
    */
   replaceKey: string | null;
+  /**
+   * False when the text does not end its line, as after "echo -n": the next output or
+   * the prompt follows on the same line, and a pipe or a file gets no newline.
+   */
+  hasNewline: boolean;
 }
 
 export interface ExecutionStep {
@@ -624,8 +633,9 @@ export function createMachine(seed: string, nowMs: number): Machine {
     hostFiles: {
       '/home/student': {
         kind: 'directory',
-        mode: 'drwxr-xr-x',
+        mode: 'drwxr-x---',
         owner: 'student',
+        group: 'student',
         modifiedAtMs: nowMs,
       },
     },
@@ -766,7 +776,7 @@ export function createLine(
   tone: OutputTone = 'normal',
   stream: OutputLine['stream'] = 'stdout',
 ): OutputLine {
-  return { stream, text, tone, replaceKey: null };
+  return { stream, text, tone, replaceKey: null, hasNewline: true };
 }
 ```
 
@@ -824,6 +834,43 @@ export interface CommandContext {
    * the student typed that instead of "docker run".
    */
   commandPath: string;
+}
+
+/** Whose files a shell command reads and changes. */
+export type FileTarget = { kind: 'host' } | { kind: 'container'; containerId: string };
+
+/**
+ * The programs that answer a shell command, which decide its messages: GNU on the
+ * host and in Debian or Ubuntu images, BusyBox in Alpine and BusyBox images.
+ */
+export type ToolSet = 'gnu' | 'busybox';
+
+/** A command of the shell itself or a program on the computer, such as "ls" or "grep". */
+export interface ShellCommand {
+  name: string;
+  /** "words" are the expanded words after the command name. */
+  plan: (words: readonly string[], context: ShellCommandContext) => CommandPlan;
+}
+
+export interface ShellCommandContext {
+  machine: Machine;
+  nowMs: number;
+  /** Text piped or redirected in, or null when the command reads the keyboard. */
+  stdin: string | null;
+  files: FileTarget;
+  tools: ToolSet;
+  /** How the shell names itself in its messages, such as "bash" or "sh". */
+  shellName: string;
+  currentDirectory: string;
+  homeDirectory: string;
+  user: string;
+  hostname: string;
+  env: Readonly<Record<string, string>>;
+  terminalColumns: number;
+  /** False when the output goes into a pipe or a file. "ls" prints columns only to a terminal. */
+  isTerminal: boolean;
+  /** Plans another command line word by word, for "xargs". */
+  planWords: (words: readonly string[], stdin: string | null) => CommandPlan;
 }
 ```
 

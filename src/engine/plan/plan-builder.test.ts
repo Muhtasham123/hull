@@ -43,9 +43,15 @@ describe('PlanBuilder', () => {
     expect(plan.exitCode).toBe(125);
     expect(plan.steps[0]?.narration).toBe('try another name.');
     expect(plan.steps[0]?.output).toEqual([
-      { stream: 'stderr', text: 'first line', tone: 'error', replaceKey: null },
-      { stream: 'stderr', text: 'second line', tone: 'error', replaceKey: null },
-      { stream: 'stderr', text: 'hint: try another name.', tone: 'hint', replaceKey: null },
+      { stream: 'stderr', text: 'first line', tone: 'error', replaceKey: null, hasNewline: true },
+      { stream: 'stderr', text: 'second line', tone: 'error', replaceKey: null, hasNewline: true },
+      {
+        stream: 'stderr',
+        text: 'hint: try another name.',
+        tone: 'hint',
+        replaceKey: null,
+        hasNewline: true,
+      },
     ]);
   });
 
@@ -64,6 +70,7 @@ describe('createLine', () => {
       text: 'hello',
       tone: 'normal',
       replaceKey: null,
+      hasNewline: true,
     });
   });
 });

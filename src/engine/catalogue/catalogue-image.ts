@@ -23,6 +23,11 @@ export interface CatalogueImage {
    * the simulator does not know it, instead of printing a list that is not complete.
    */
   completeDirectories: readonly string[];
+  /**
+   * Link counts of directories as "ls -l" showed them. A real container reports 1 for a
+   * directory its writable layer has touched, which no rule can work out.
+   */
+  linkCounts: Readonly<Record<string, number>>;
 }
 
 export interface PullBlob {

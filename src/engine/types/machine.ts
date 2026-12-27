@@ -19,17 +19,21 @@ export interface Machine {
 
 export type FileTree = Record<string, FileEntry>;
 
-/** The group of a file is the same as its owner, as for every file the lessons use. */
+/** "mode" is the text "ls -l" prints, such as "drwxr-xr-x". */
 export type FileEntry =
-  | { kind: 'directory'; mode: string; owner: string; modifiedAtMs: number }
+  | { kind: 'directory'; mode: string; owner: string; group: string; modifiedAtMs: number }
   | {
       kind: 'file';
       mode: string;
       owner: string;
-      content: string;
+      group: string;
+      /** Null when the recording did not keep the contents, such as for a program. */
+      content: string | null;
       sizeBytes: number;
       modifiedAtMs: number;
     }
+  /** A symbolic link, such as "/bin" pointing to "usr/bin" in Ubuntu. */
+  | { kind: 'symlink'; owner: string; group: string; target: string; modifiedAtMs: number }
   /** Only in a container's writable layer: a file of the image that was deleted. */
   | { kind: 'deleted' };
 

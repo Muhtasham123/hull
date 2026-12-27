@@ -11,6 +11,11 @@ export interface OutputLine {
    * updates its progress. Null for ordinary lines.
    */
   replaceKey: string | null;
+  /**
+   * False when the text does not end its line, as after "echo -n": the next output or
+   * the prompt follows on the same line, and a pipe or a file gets no newline.
+   */
+  hasNewline: boolean;
 }
 
 export interface ExecutionStep {
