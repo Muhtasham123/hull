@@ -9,6 +9,7 @@ const FILE: FileEntry = {
   owner: 'root',
   content: 'hi\n',
   sizeBytes: 3,
+  modifiedAtMs: 0,
 };
 const image = createTestImage({ tags: ['alpine:latest'] });
 const container = createTestContainer(image, { name: 'web' });
@@ -71,7 +72,15 @@ describe('image events', () => {
   it('stores and clears the build cache', () => {
     const entry = {
       key: 'abc',
-      layer: { digest: 'sha256:abc', createdBy: 'RUN true', sizeBytes: 0, isMetadataOnly: false },
+      layer: {
+        digest: 'sha256:abc',
+        createdBy: 'RUN true',
+        sizeBytes: 0,
+        downloadSizeBytes: 0,
+        isMetadataOnly: false,
+        createdAtMs: 0,
+        comment: 'buildkit.dockerfile.v0',
+      },
       lastUsedAtMs: 0,
     };
     const stored = applyEvent(machineWith({}), { type: 'build-cache.stored', entry });

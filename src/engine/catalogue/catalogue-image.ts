@@ -1,0 +1,53 @@
+import type { FileTree, Image } from '../types/machine';
+
+/**
+ * One image of the simulated Docker Hub, with everything Docker prints about it.
+ * The values are copied from docs/real-output/07-images.md.
+ */
+export interface CatalogueImage {
+  /** Repository on Docker Hub, such as "nginx". */
+  repository: string;
+  tag: string;
+  /** The image as it is stored after a pull. The pull adds its tag. */
+  image: Image;
+  /** The blob lines of "docker pull", in the order Docker printed them. */
+  pullBlobs: readonly PullBlob[];
+  /** Values that only "docker image inspect" shows. */
+  inspect: ImageInspectDetails;
+  /** Rows of "docker images --tree". The first is the platform of the simulated computer. */
+  platforms: readonly PlatformRow[];
+  /** Files of the image that the lessons look at, by absolute path. */
+  files: FileTree;
+  /**
+   * Directories whose whole contents were recorded. Listing any other directory says
+   * the simulator does not know it, instead of printing a list that is not complete.
+   */
+  completeDirectories: readonly string[];
+}
+
+export interface PullBlob {
+  /** The first 12 characters of the blob digest. */
+  shortId: string;
+  /** A layer says "Pull complete"; image metadata says "Download complete". */
+  isLayer: boolean;
+}
+
+export interface ImageInspectDetails {
+  /** "Created" with nanoseconds, as Docker prints it. */
+  createdText: string;
+  comment: string;
+  /** "Size": the unpacked size of the platform the computer uses. */
+  sizeBytes: number;
+  /** "RootFS": digests of the unpacked layers, oldest first. */
+  rootFsLayers: readonly string[];
+  /** "Descriptor": the size of the image index. */
+  descriptorSizeBytes: number;
+}
+
+export interface PlatformRow {
+  /** Such as "linux/amd64". */
+  platform: string;
+  shortId: string;
+  diskUsageBytes: number;
+  contentSizeBytes: number;
+}

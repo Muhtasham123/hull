@@ -26,7 +26,12 @@ export function createMachine(seed: string, nowMs: number): Machine {
       },
     },
     hostFiles: {
-      '/home/student': { kind: 'directory', mode: 'drwxr-xr-x', owner: 'student' },
+      '/home/student': {
+        kind: 'directory',
+        mode: 'drwxr-xr-x',
+        owner: 'student',
+        modifiedAtMs: nowMs,
+      },
     },
     sessions: [
       {

@@ -19,15 +19,26 @@ export interface Machine {
 
 export type FileTree = Record<string, FileEntry>;
 
+/** The group of a file is the same as its owner, as for every file the lessons use. */
 export type FileEntry =
-  | { kind: 'directory'; mode: string; owner: string }
-  | { kind: 'file'; mode: string; owner: string; content: string; sizeBytes: number };
+  | { kind: 'directory'; mode: string; owner: string; modifiedAtMs: number }
+  | {
+      kind: 'file';
+      mode: string;
+      owner: string;
+      content: string;
+      sizeBytes: number;
+      modifiedAtMs: number;
+    }
+  /** Only in a container's writable layer: a file of the image that was deleted. */
+  | { kind: 'deleted' };
 
 export interface Image {
   /** Full digest, starting with "sha256:". */
   id: string;
   /** Full names such as "nginx:alpine". Empty when the image is dangling. */
   tags: string[];
+  /** Oldest first, as they are stacked. "docker history" lists them newest first. */
   layers: ImageLayer[];
   /** Compressed size, as downloaded. */
   contentSizeBytes: number;
@@ -40,12 +51,19 @@ export interface Image {
 }
 
 export interface ImageLayer {
+  /** Digest of the compressed layer. Empty for a metadata-only step. */
   digest: string;
   /** The Dockerfile instruction, as shown by "docker history". */
   createdBy: string;
+  /** Size of the unpacked files, as "docker history" shows it. */
   sizeBytes: number;
+  /** Compressed size, as downloaded. Zero for a metadata-only step. */
+  downloadSizeBytes: number;
   /** True for ENV, CMD and similar, which add settings but no files. */
   isMetadataOnly: boolean;
+  createdAtMs: number;
+  /** The COMMENT column of "docker history", such as "buildkit.dockerfile.v0". */
+  comment: string;
 }
 
 export interface ImageConfig {
