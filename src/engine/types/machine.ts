@@ -110,7 +110,10 @@ export interface Container {
   imageId: string;
   /** The name the student typed, shown in the IMAGE column. */
   imageReference: string;
+  /** The whole command line of the main process: the entrypoint, then the command. */
   command: string[];
+  /** The first 12 characters of the ID, unless --hostname gave another. */
+  hostname: string;
   status: ContainerStatus;
   health: HealthStatus;
   exitCode: number | null;

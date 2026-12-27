@@ -20,6 +20,7 @@ export interface StepInput {
 export class PlanBuilder {
   private readonly steps: ExecutionStep[] = [];
   private workingMachine: Machine;
+  private elapsed = 0;
 
   constructor(machine: Machine) {
     this.workingMachine = machine;
@@ -27,6 +28,11 @@ export class PlanBuilder {
 
   get machine(): Machine {
     return this.workingMachine;
+  }
+
+  /** How long the steps so far take at 1x speed, so a later event can carry its own time. */
+  get elapsedMs(): number {
+    return this.elapsed;
   }
 
   addStep(input: StepInput): void {
@@ -39,6 +45,7 @@ export class PlanBuilder {
       output: input.output ?? [],
       durationMs: input.durationMs ?? 0,
     });
+    this.elapsed += input.durationMs ?? 0;
   }
 
   succeed(attachment: Attachment | null = null): CommandPlan {

@@ -1,11 +1,18 @@
 import type { CommandDefinition } from '../types/command';
+import { createCommand, runCommand } from './docker/container/run';
+import { psCommand } from './docker/container/ps';
 import { pullCommand } from './docker/image/pull';
 
 /**
  * Every Docker command the simulator runs. A real Docker command that is missing here
  * says "not supported"; anything else gives Docker's "unknown command" error.
  */
-export const DOCKER_COMMANDS: readonly CommandDefinition[] = [pullCommand];
+export const DOCKER_COMMANDS: readonly CommandDefinition[] = [
+  runCommand,
+  createCommand,
+  psCommand,
+  pullCommand,
+];
 
 export interface CommandEntry {
   definition: CommandDefinition;

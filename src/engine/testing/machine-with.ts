@@ -64,6 +64,7 @@ export function createTestContainer(image: Image, overrides: Partial<Container> 
     imageId: image.id,
     imageReference: image.tags[0] ?? image.id,
     command: image.config.cmd,
+    hostname: 'testhostname',
     status: 'created',
     health: 'none',
     exitCode: null,

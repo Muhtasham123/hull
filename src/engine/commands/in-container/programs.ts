@@ -1,0 +1,368 @@
+import { PlanBuilder } from '../../plan/plan-builder';
+import { expandWords } from '../../shell/expansion';
+import { parseLine } from '../../shell/parser';
+import type { ShellCommand, ShellCommandContext, ToolSet } from '../../types/command';
+import type { Container, Machine } from '../../types/machine';
+import type { CommandPlan, OutputLine } from '../../types/plan';
+import { catCommand } from '../host/cat';
+import { cpCommand } from '../host/cp';
+import { echoCommand } from '../host/echo';
+import { hostnameCommand } from '../host/hostname';
+import { lsCommand } from '../host/ls';
+import { mkdirCommand } from '../host/mkdir';
+import { mvCommand } from '../host/mv';
+import { pwdCommand } from '../host/pwd';
+import { rmCommand } from '../host/rm';
+import { touchCommand } from '../host/touch';
+import { whoamiCommand } from '../host/whoami';
+import { planShellResult, ShellOutput } from '../shell-output';
+import { grepCommand } from '../text-filters/grep';
+import { headCommand } from '../text-filters/head';
+import { sortCommand } from '../text-filters/sort';
+import { tailCommand } from '../text-filters/tail';
+import { uniqCommand } from '../text-filters/uniq';
+import { wcCommand } from '../text-filters/wc';
+import { processEnvironment, repositoryOf, toolsOf } from './container-process';
+
+/*
+ * Programs a container runs, as its main process ("docker run alpine echo hi") or
+ * through "docker exec". Texts come from docs/real-output/08-containers.md.
+ */
+
+export type ProgramPlan =
+  /** The plan's exit code is the program's. runsForMs is null when it never ends by itself. */
+  | { kind: 'ran'; plan: CommandPlan; runsForMs: number | null }
+  | { kind: 'not-found'; program: string }
+  | { kind: 'unsupported'; what: string };
+
+export interface ProgramContext {
+  machine: Machine;
+  container: Container;
+  nowMs: number;
+  isTerminal: boolean;
+  terminalColumns: number;
+  /** "docker exec -u", or the container's own user. */
+  user: string;
+  /** "docker exec -w", or the container's own working directory. */
+  workingDir: string;
+  /** "docker exec -e", added to the container's variables. */
+  extraEnv: Record<string, string>;
+}
+
+const SHARED_PROGRAMS: readonly ShellCommand[] = [
+  catCommand,
+  cpCommand,
+  echoCommand,
+  grepCommand,
+  headCommand,
+  hostnameCommand,
+  lsCommand,
+  mkdirCommand,
+  mvCommand,
+  pwdCommand,
+  rmCommand,
+  sortCommand,
+  tailCommand,
+  touchCommand,
+  uniqCommand,
+  wcCommand,
+  whoamiCommand,
+];
+
+/**
+ * Real programs of these images that the simulator does not run yet. They say so,
+ * instead of claiming they are missing.
+ */
+const KNOWN_UNSIMULATED = new Set([
+  'apk',
+  'apt',
+  'apt-get',
+  'awk',
+  'base64',
+  'basename',
+  'chmod',
+  'chown',
+  'cut',
+  'date',
+  'df',
+  'dirname',
+  'du',
+  'find',
+  'free',
+  'gzip',
+  'kill',
+  'less',
+  'ln',
+  'more',
+  'mount',
+  'nginx',
+  'nproc',
+  'od',
+  'ping',
+  'postgres',
+  'printf',
+  'ps',
+  'psql',
+  'readlink',
+  'redis-cli',
+  'redis-server',
+  'sed',
+  'seq',
+  'stat',
+  'tar',
+  'tee',
+  'test',
+  'top',
+  'tr',
+  'uname',
+  'vi',
+  'wget',
+  'which',
+  'xargs',
+  'yes',
+]);
+
+/** The output of "id", copied for each user and kind of image that was recorded. */
+const ID_OUTPUTS: Readonly<Record<string, string>> = {
+  'busybox root':
+    'uid=0(root) gid=0(root) groups=0(root),0(root),1(bin),2(daemon),3(sys),4(adm),6(disk),10(wheel),11(floppy),20(dialout),26(tape),27(video)',
+  'busybox nobody': 'uid=65534(nobody) gid=65534(nobody) groups=65534(nobody)',
+  'gnu root': 'uid=0(root) gid=0(root) groups=0(root)',
+};
+
+/** "sh" or "/bin/bash" with nothing after it: a shell that waits for typed commands. */
+export function isInteractiveShell(words: readonly string[]): boolean {
+  const program = words[0]?.split('/').pop();
+  return words.length === 1 && (program === 'sh' || program === 'bash');
+}
+
+export function planProgram(words: readonly string[], context: ProgramContext): ProgramPlan {
+  const [program = '', ...argumentsAfter] = words;
+  const shellContext = createShellContext(context);
+  const name = program.split('/').pop() ?? program;
+  const shared = SHARED_PROGRAMS.find((command) => command.name === name);
+  if (shared !== undefined) {
+    return { kind: 'ran', plan: shared.plan(argumentsAfter, shellContext), runsForMs: 0 };
+  }
+  switch (name) {
+    case 'env':
+      return planEnv(argumentsAfter, shellContext);
+    case 'id':
+      return planId(argumentsAfter, shellContext);
+    case 'sleep':
+      return planSleep(argumentsAfter, shellContext);
+    case 'true':
+    case 'false':
+      return ranWith(shellContext, new ShellOutput(), name === 'true' ? 0 : 1);
+    case 'sh':
+    case 'bash':
+      return planShell(name, argumentsAfter, context);
+    default:
+      return planOther(name, context);
+  }
+}
+
+function planOther(name: string, context: ProgramContext): ProgramPlan {
+  if (isMissingFromImage(name, context)) {
+    return { kind: 'not-found', program: name };
+  }
+  if (KNOWN_UNSIMULATED.has(name)) {
+    return { kind: 'unsupported', what: `${name} inside a container` };
+  }
+  return { kind: 'not-found', program: name };
+}
+
+/** What 08-simulator-spec.md, section 9, says each image lacks. */
+function isMissingFromImage(name: string, context: ProgramContext): boolean {
+  const tools = toolsOf(context.machine, context.container);
+  const repository = repositoryOf(context.container);
+  if (name === 'curl') {
+    return repository === 'alpine' || repository === 'busybox' || repository === 'ubuntu';
+  }
+  if (name === 'ping' || name === 'wget') {
+    return repository === 'ubuntu';
+  }
+  return name === 'bash' && tools === 'busybox';
+}
+
+export function createShellContext(context: ProgramContext): ShellCommandContext {
+  const { container, machine } = context;
+  const tools = toolsOf(machine, container);
+  const env = processEnvironment(container, context.extraEnv);
+  return {
+    machine,
+    nowMs: context.nowMs,
+    stdin: null,
+    files: { kind: 'container', containerId: container.id },
+    tools,
+    shellName: 'sh',
+    currentDirectory: context.workingDir === '' ? '/' : context.workingDir,
+    homeDirectory: env['HOME'] ?? '/root',
+    user: context.user === '' ? 'root' : context.user,
+    hostname: container.hostname,
+    env,
+    terminalColumns: context.terminalColumns,
+    isTerminal: context.isTerminal,
+    planWords: (words, _stdin, nextMachine) => {
+      const result = planProgram(words, { ...context, machine: nextMachine });
+      return result.kind === 'ran' ? result.plan : new PlanBuilder(nextMachine).fail('', 127);
+    },
+  };
+}
+
+function ranWith(context: ShellCommandContext, output: ShellOutput, exitCode: number) {
+  const plan = planShellResult(context.machine, { output, exitCode, title: 'Run' });
+  return { kind: 'ran' as const, plan, runsForMs: 0 };
+}
+
+/** A program run by Docker prints its environment in the order Docker made it. */
+function planEnv(words: readonly string[], context: ShellCommandContext): ProgramPlan {
+  if (words.length > 0) {
+    return { kind: 'unsupported', what: ['env', ...words].join(' ') };
+  }
+  const output = new ShellOutput();
+  const lines = Object.entries(context.env).map(([name, value]) => `${name}=${value}\n`);
+  output.out(lines.join(''));
+  return ranWith(context, output, 0);
+}
+
+function planId(words: readonly string[], shellContext: ShellCommandContext): ProgramPlan {
+  const text = ID_OUTPUTS[`${shellContext.tools} ${shellContext.user}`];
+  if (words.length > 0 || text === undefined) {
+    return { kind: 'unsupported', what: ['id', ...words].join(' ') };
+  }
+  const output = new ShellOutput();
+  output.out(`${text}\n`);
+  return ranWith(shellContext, output, 0);
+}
+
+function planSleep(words: readonly string[], context: ShellCommandContext): ProgramPlan {
+  const [duration] = words;
+  if (words.length !== 1 || duration === undefined || !/^\d+$/.test(duration)) {
+    return { kind: 'unsupported', what: ['sleep', ...words].join(' ') };
+  }
+  const plan = planShellResult(context.machine, {
+    output: new ShellOutput(),
+    exitCode: 0,
+    title: 'Sleep',
+  });
+  return { kind: 'ran', plan, runsForMs: Number(duration) * 1000 };
+}
+
+/**
+ * "sh -c '...'" runs a short line of commands joined by &&, || and ;. Pipes and
+ * redirection inside it come with the full shell in planLine.
+ */
+function planShell(name: string, words: readonly string[], context: ProgramContext): ProgramPlan {
+  const [flag, line, ...rest] = words;
+  if (words.length === 0) {
+    // With no terminal attached, the shell reads an empty input and ends at once.
+    return ranWith(createShellContext(context), new ShellOutput(), 0);
+  }
+  if (flag !== '-c' || line === undefined || rest.length > 0) {
+    return { kind: 'unsupported', what: [name, ...words].join(' ') };
+  }
+  return runShellLine(name, line, context);
+}
+
+interface ShellRun {
+  builder: PlanBuilder;
+  exitCode: number;
+  runsForMs: number | null;
+}
+
+function runShellLine(name: string, line: string, context: ProgramContext): ProgramPlan {
+  const parsed = parseLine(line);
+  if (parsed.kind !== 'parsed') {
+    return { kind: 'unsupported', what: `${name} -c '${line}'` };
+  }
+  const run: ShellRun = { builder: new PlanBuilder(context.machine), exitCode: 0, runsForMs: 0 };
+  for (const item of parsed.items) {
+    if (!shouldRun(item.runsWhen, run.exitCode)) {
+      continue;
+    }
+    const [command, ...piped] = item.pipeline.commands;
+    if (command === undefined || piped.length > 0 || command.redirections.length > 0) {
+      return { kind: 'unsupported', what: `${name} -c '${line}'` };
+    }
+    const words = expandWords(command.words, shellExpansion(context, run));
+    if (words[0] === 'exit') {
+      return finishShell(run.builder, Number(words[1] ?? run.exitCode), run.runsForMs);
+    }
+    const problem = runOneCommand(name, words, context, run);
+    if (problem !== null) {
+      return { kind: 'unsupported', what: `${name} -c '${line}'` };
+    }
+  }
+  return finishShell(run.builder, run.exitCode, run.runsForMs);
+}
+
+function shouldRun(
+  runsWhen: 'always' | 'previous-succeeded' | 'previous-failed',
+  exitCode: number,
+) {
+  if (runsWhen === 'always') {
+    return true;
+  }
+  return runsWhen === 'previous-succeeded' ? exitCode === 0 : exitCode !== 0;
+}
+
+function shellExpansion(context: ProgramContext, run: ShellRun) {
+  const env = processEnvironment(context.container, context.extraEnv);
+  return {
+    readVariable: (variable: string) => (variable === '?' ? String(run.exitCode) : env[variable]),
+    homeDirectory: env['HOME'] ?? '/root',
+    substitute: () => '',
+  };
+}
+
+/** Runs one command of the line. Returns a reason when the simulator cannot. */
+function runOneCommand(
+  name: string,
+  words: readonly string[],
+  context: ProgramContext,
+  run: ShellRun,
+): string | null {
+  const result = planProgram(words, { ...context, machine: run.builder.machine });
+  if (result.kind === 'unsupported') {
+    return result.what;
+  }
+  if (result.kind === 'not-found') {
+    const tools = toolsOf(context.machine, context.container);
+    const notFound = notFoundLine(name, words[0] ?? '', tools);
+    if (notFound === null) {
+      return words.join(' ');
+    }
+    run.exitCode = 127;
+    run.builder.addStep({ title: 'Not found', output: [notFound] });
+    return null;
+  }
+  for (const step of result.plan.steps) {
+    run.builder.addStep(step);
+  }
+  run.exitCode = result.plan.exitCode;
+  run.runsForMs =
+    result.runsForMs === null || run.runsForMs === null ? null : run.runsForMs + result.runsForMs;
+  return null;
+}
+
+function finishShell(builder: PlanBuilder, exitCode: number, runsForMs: number | null) {
+  const plan = builder.succeed();
+  return { kind: 'ran' as const, plan: { ...plan, exitCode }, runsForMs };
+}
+
+/**
+ * "bash: line 1: ping: command not found", as "docker run --rm ubuntu bash -c ping"
+ * printed, and BusyBox's "sh: nosuchcmd: not found" from 05-shells.md. Ubuntu's sh is
+ * dash, whose message was not recorded.
+ */
+function notFoundLine(shell: string, program: string, tools: ToolSet): OutputLine | null {
+  if (shell === 'bash') {
+    return errorLine(`bash: line 1: ${program}: command not found`);
+  }
+  return tools === 'busybox' ? errorLine(`sh: ${program}: not found`) : null;
+}
+
+function errorLine(text: string): OutputLine {
+  return { stream: 'stderr', text, tone: 'error', replaceKey: null, hasNewline: true };
+}

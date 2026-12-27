@@ -83,6 +83,10 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       container.exitCode = event.exitCode;
       container.finishedAtMs = event.atMs;
       container.exitsAtMs = null;
+      // A stopped container keeps its networks but gives its addresses back.
+      for (const endpoint of container.endpoints) {
+        endpoint.ipAddress = '';
+      }
       return;
     }
     case 'container.renamed':
@@ -111,9 +115,17 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     case 'network.removed':
       removeEntry(draft.networks, event.networkId);
       return;
-    case 'network.connected':
-      requireContainer(draft, event.containerId).endpoints.push(event.endpoint);
+    case 'network.connected': {
+      // Starting again reconnects a network the container is already on.
+      const container = requireContainer(draft, event.containerId);
+      container.endpoints = [
+        ...container.endpoints.filter(
+          (endpoint) => endpoint.networkId !== event.endpoint.networkId,
+        ),
+        event.endpoint,
+      ];
       return;
+    }
     case 'network.disconnected': {
       const container = requireContainer(draft, event.containerId);
       container.endpoints = container.endpoints.filter(
