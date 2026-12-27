@@ -22,8 +22,8 @@ The order of work, with a finish line for each phase. Do the phases in order: ea
 
 ## Before phase 0. Git
 
-- [ ] Git identity set, repository created, documents committed: [15-git-workflow.md](15-git-workflow.md), sections 1 and 2
-- [ ] Pushed to GitHub: section 3
+- [x] Git identity set, repository created, documents committed: [15-git-workflow.md](15-git-workflow.md), sections 1 and 2
+- [x] Pushed to GitHub: section 3
 
 **Finished when** `git status` says there is nothing to commit and the documents are visible on GitHub.
 
@@ -31,11 +31,11 @@ Every phase starts on a new branch from an up-to-date `main` and ends with a mer
 
 ## Phase 0. Set up
 
-- [ ] Install packages and add the config files from [02-requirements.md](02-requirements.md)
-- [ ] Add `tokens.css`, `global.css` and `prose.css` from [05-theme.md](05-theme.md)
-- [ ] Add `src/config/site.ts` and `src/config/modules.ts`
-- [ ] Base layout and a plain home page using the theme
-- [ ] Automatic checks from [12-deployment.md](12-deployment.md)
+- [x] Install packages and add the config files from [02-requirements.md](02-requirements.md)
+- [x] Add `tokens.css`, `global.css` and `prose.css` from [05-theme.md](05-theme.md)
+- [x] Add `src/config/site.ts` and `src/config/modules.ts`
+- [x] Base layout and a plain home page using the theme
+- [x] Automatic checks from [12-deployment.md](12-deployment.md)
 - [ ] After the first green check, protect `main`: [15-git-workflow.md](15-git-workflow.md), section 4
 
 **Finished when** `npm run verify` passes on a clean copy, and importing `react` inside `src/engine` makes lint fail.

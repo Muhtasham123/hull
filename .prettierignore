@@ -1,0 +1,9 @@
+dist
+.astro
+coverage
+playwright-report
+test-results
+package-lock.json
+docs
+CLAUDE.md
+README.md
