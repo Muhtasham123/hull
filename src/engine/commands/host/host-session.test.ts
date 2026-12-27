@@ -1,4 +1,4 @@
-import { findBashStep } from '../../../../tests/real-output';
+import { asTerminalShowsIt, findBashStep } from '../../../../tests/real-output';
 import { applyEvents } from '../../state/apply-event';
 import { createMachine } from '../../state/create-machine';
 import { assertMachineIsValid } from '../../testing/assert-machine-is-valid';
@@ -21,6 +21,8 @@ import { touchCommand } from './touch';
 const SHELLS = '05-shells.md';
 /** The first host session ran at 21:21 UTC on 27 December 2026. */
 const SESSION_MS = Date.UTC(2026, 11, 27, 21, 21, 30);
+/** The second one made its folder t at 21:43:43, as `ls --time-style=+%s` showed. */
+const SECOND_SESSION_MS = Date.UTC(2026, 11, 27, 21, 43, 43);
 const COMMANDS: readonly ShellCommand[] = [
   catCommand,
   cdCommand,
@@ -40,7 +42,11 @@ const COMMANDS: readonly ShellCommand[] = [
  * recorded lines that need them are set up by hand here.
  */
 class HostShell {
-  machine: Machine = createMachine(TEST_SEED, SESSION_MS);
+  machine: Machine;
+
+  constructor(private readonly sessionMs: number = SESSION_MS) {
+    this.machine = createMachine(TEST_SEED, sessionMs);
+  }
 
   run(line: string): { output: string; exitCode: number } {
     const [name, ...words] = line.split(' ');
@@ -48,7 +54,7 @@ class HostShell {
     if (command === undefined) {
       throw new Error(`No command ${name ?? ''} in this test`);
     }
-    const context = hostCommandContext(this.machine, { nowMs: SESSION_MS });
+    const context = hostCommandContext(this.machine, { nowMs: this.sessionMs });
     const plan = command.plan(words, context);
     for (const step of plan.steps) {
       this.machine = applyEvents(this.machine, step.events);
@@ -72,7 +78,7 @@ class HostShell {
           group: 'student',
           content,
           sizeBytes: content.length,
-          modifiedAtMs: SESSION_MS,
+          modifiedAtMs: this.sessionMs,
         },
       },
     ]);
@@ -81,13 +87,24 @@ class HostShell {
 
 function expectRecorded(shell: HostShell, line: string): void {
   const recorded = findBashStep(SHELLS, line);
-  expect(shell.run(line)).toEqual({ output: recorded.output, exitCode: recorded.exitCode });
+  const result = shell.run(line);
+  expect({ output: asTerminalShowsIt(result.output), exitCode: result.exitCode }).toEqual({
+    output: recorded.output,
+    exitCode: recorded.exitCode,
+  });
 }
 
 describe('the first recorded host session', () => {
   it('prints what bash and GNU printed, line by line', () => {
     const shell = new HostShell();
-    for (const line of ['ls', 'pwd', 'echo hello world', 'echo -n no newline', 'mkdir notes']) {
+    for (const line of [
+      'ls',
+      'ls -a',
+      'pwd',
+      'echo hello world',
+      'echo -n no newline',
+      'mkdir notes',
+    ]) {
       expectRecorded(shell, line);
     }
     // "mkdir notes" was typed twice. The second time it failed.
@@ -128,5 +145,40 @@ describe('the first recorded host session', () => {
     ]) {
       expectRecorded(shell, line);
     }
+  });
+});
+
+describe('the second recorded host session', () => {
+  it('lists folders made in the session and the folders of the computer', () => {
+    const shell = new HostShell(SECOND_SESSION_MS);
+    for (const line of [
+      'mkdir t',
+      'touch t/abcdef t/x t/longer-name-here t/q',
+      'ls t',
+      'ls /',
+      'ls -l /home',
+    ]) {
+      expectRecorded(shell, line);
+    }
+  });
+});
+
+describe('places the student may not go', () => {
+  // Bash and GNU refuse these with "Permission denied", which was not recorded,
+  // so the simulator says it does not support them instead.
+  it.each(['ls /root', 'cat /etc/shadow', 'cd /root', 'mkdir /data', 'touch /usr/x'])(
+    'says "%s" is not supported',
+    (line) => {
+      const shell = new HostShell();
+      const result = shell.run(line);
+      expect(result.exitCode).toBe(1);
+      expect(result.output).toContain('This simulator does not support');
+    },
+  );
+
+  it('still lets the student write in /tmp', () => {
+    const shell = new HostShell();
+    expect(shell.run('touch /tmp/x')).toEqual({ output: '', exitCode: 0 });
+    expect(shell.run('ls /tmp')).toEqual({ output: 'x\n', exitCode: 0 });
   });
 });

@@ -6,6 +6,7 @@ import {
   type FileView,
 } from '../../files/file-view';
 import { isSameOrInside, parentDirectory, resolvePath } from '../../files/paths';
+import { hasAccess } from '../../files/permissions';
 import { applyEvents } from '../../state/apply-event';
 import type { ShellCommandContext } from '../../types/command';
 import type { MachineEvent } from '../../types/events';
@@ -42,6 +43,12 @@ export function newDirectory(context: ShellCommandContext): FileEntry {
   };
 }
 
+const DOCKER_WRITTEN_PATHS = ['/.dockerenv', '/etc/hostname', '/etc/hosts', '/etc/resolv.conf'];
+
+function isDockerWritten(path: string, context: ShellCommandContext): boolean {
+  return context.files.kind === 'container' && DOCKER_WRITTEN_PATHS.includes(path);
+}
+
 /** Collects the file changes of one command, reading its own changes back as it goes. */
 export class FileChanges {
   readonly events: MachineEvent[] = [];
@@ -63,11 +70,17 @@ export class FileChanges {
   }
 
   /**
-   * False on the host outside the home directory, where the simulator does not know
-   * what is there, so a change must say it is not supported.
+   * False where the simulator cannot show what the real computer would do: in a
+   * directory it knows only in part, where the user may not write, which the real
+   * program refuses with a message that was not recorded, and on the files Docker
+   * itself writes into a container.
    */
   canChange(path: string): boolean {
-    return this.context.files.kind !== 'host' || knowsAllOf(this.view, parentDirectory(path));
+    const parentPath = parentDirectory(path);
+    const parent = this.find(parentPath);
+    const isKnownPlace = this.context.files.kind !== 'host' || knowsAllOf(this.view, parentPath);
+    const isWritable = parent === null || hasAccess(parent, this.context.user, 'write');
+    return isKnownPlace && isWritable && !isDockerWritten(path, this.context);
   }
 
   /** Writes an entry. Its directory changes too, as in a real file system. */

@@ -1,6 +1,7 @@
 import { fileViewOf } from '../../files/file-target';
 import { lookUp } from '../../files/file-view';
 import { resolvePath } from '../../files/paths';
+import { hasAccess } from '../../files/permissions';
 import type { ShellCommand } from '../../types/command';
 import { planUnsupported } from '../docker/errors';
 import { planShellResult, ShellOutput } from '../shell-output';
@@ -34,7 +35,8 @@ export const catCommand: ShellCommand = {
         exitCode = 1;
         continue;
       }
-      if (found.entry.kind !== 'file' || found.entry.content === null) {
+      const isReadable = hasAccess(found.entry, context.user, 'read');
+      if (found.entry.kind !== 'file' || found.entry.content === null || !isReadable) {
         return planUnsupported(context.machine, `cat ${typed}`);
       }
       output.out(found.entry.content);

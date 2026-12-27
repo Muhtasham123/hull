@@ -118,3 +118,27 @@ export function findBashStep(fileName: string, command: string): RecordedShellSt
   }
   return step;
 }
+
+const TAB_STOP_COLUMNS = 8;
+
+/**
+ * The text as a terminal draws it, with each tab moved on to the next stop every
+ * 8 columns. The recordings hold what the terminal showed, while GNU ls really
+ * writes tabs: `ls -C t | od -c` in 05-shells.md shows one.
+ */
+export function asTerminalShowsIt(text: string): string {
+  return text
+    .split('\n')
+    .map((line) => {
+      let shown = '';
+      for (const character of line) {
+        if (character === '\t') {
+          shown += ' '.repeat(TAB_STOP_COLUMNS - (shown.length % TAB_STOP_COLUMNS));
+        } else {
+          shown += character;
+        }
+      }
+      return shown;
+    })
+    .join('\n');
+}

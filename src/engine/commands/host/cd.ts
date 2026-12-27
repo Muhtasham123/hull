@@ -1,6 +1,7 @@
 import { fileViewOf } from '../../files/file-target';
 import { lookUp } from '../../files/file-view';
 import { resolvePath } from '../../files/paths';
+import { hasAccess } from '../../files/permissions';
 import type { ShellCommand, ShellCommandContext } from '../../types/command';
 import type { CommandPlan } from '../../types/plan';
 import { planUnsupported } from '../docker/errors';
@@ -24,6 +25,10 @@ export const cdCommand: ShellCommand = {
     }
     if (found.entry.kind !== 'directory') {
       return planCdError(context, `${typed}: Not a directory`);
+    }
+    if (!hasAccess(found.entry, context.user, 'enter')) {
+      // bash says "Permission denied" here, which was not recorded.
+      return planUnsupported(context.machine, `cd ${typed}`);
     }
     return planShellResult(context.machine, {
       output: new ShellOutput(),

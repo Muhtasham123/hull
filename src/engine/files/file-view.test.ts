@@ -12,6 +12,7 @@ import {
   findEntry,
   hostFileView,
   knowsAllOf,
+  linkCountOf,
   listNames,
   lookUp,
   resolveLinks,
@@ -40,7 +41,7 @@ const DIRECTORY: FileEntry = {
 const DELETED: FileEntry = { kind: 'deleted' };
 
 function viewOf(...layers: FileTree[]): FileView {
-  return { layers, knownDirectories: ['/'], linkCounts: {} };
+  return { layers, knownTrees: ['/'], listedDirectories: [], linkCounts: {} };
 }
 
 describe('findEntry', () => {
@@ -94,14 +95,26 @@ describe('listNames', () => {
 });
 
 describe('host and container views', () => {
-  it('knows everything in the home directory and nothing outside it', () => {
+  it("knows the home directory in full and the rest as Ubuntu 24.04's files were recorded", () => {
     const view = hostFileView(createMachine(TEST_SEED, TEST_NOW_MS));
 
     expect(knowsAllOf(view, '/home/student')).toBe(true);
     expect(knowsAllOf(view, '/home/student/notes')).toBe(true);
-    expect(knowsAllOf(view, '/home')).toBe(false);
-    expect(findEntry(view, '/home')).toMatchObject({ kind: 'directory' });
-    expect(findEntry(view, '/')).toMatchObject({ kind: 'directory' });
+    expect(knowsAllOf(view, '/home')).toBe(true);
+    expect(knowsAllOf(view, '/usr/share')).toBe(false);
+    // Docker writes /etc/hostname and more into /etc, which the recording left out.
+    expect(knowsAllOf(view, '/etc')).toBe(false);
+    expect(listNames(view, '/home')).toEqual(['student', 'ubuntu']);
+    expect(findEntry(view, '/etc/os-release')).toMatchObject({ kind: 'symlink' });
+  });
+
+  it('counts links as overlay did: 1 for a directory in the image and a layer above', () => {
+    const view = hostFileView(createMachine(TEST_SEED, TEST_NOW_MS));
+    const home = findEntry(view, '/home');
+    const studentHome = findEntry(view, '/home/student');
+
+    expect(home === null ? null : linkCountOf(view, '/home', home)).toBe(1);
+    expect(studentHome === null ? null : linkCountOf(view, '/home/student', studentHome)).toBe(2);
   });
 
   it('knows a directory the container made itself', () => {
@@ -119,7 +132,8 @@ describe('host and container views', () => {
 describe('lookUp', () => {
   const view: FileView = {
     layers: [{ '/data': DIRECTORY, '/data/a': file('a'), '/etc/os-release': file('x') }],
-    knownDirectories: ['/data'],
+    knownTrees: ['/data'],
+    listedDirectories: [],
     linkCounts: {},
   };
 

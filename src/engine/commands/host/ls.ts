@@ -1,6 +1,7 @@
 import {
   findEntry,
   knowsAllOf,
+  linkCountOf,
   listNames,
   lookUp,
   type ExistingFileEntry,
@@ -8,6 +9,7 @@ import {
 } from '../../files/file-view';
 import { fileViewOf } from '../../files/file-target';
 import { childPath, parentDirectory, resolvePath } from '../../files/paths';
+import { hasAccess } from '../../files/permissions';
 import type { ShellCommand, ShellCommandContext } from '../../types/command';
 import type { CommandPlan } from '../../types/plan';
 import { planUnsupported } from '../docker/errors';
@@ -73,7 +75,10 @@ function planListing(
     (found.entry.kind === 'directory' ? directories : files).push(operand);
   }
 
-  const unknownDirectory = directories.find((directory) => !knowsAllOf(view, directory.path));
+  const unknownDirectory = directories.find(
+    (directory) =>
+      !knowsAllOf(view, directory.path) || !hasAccess(directory.entry, context.user, 'read'),
+  );
   if (unknownDirectory !== undefined) {
     return planUnsupported(context.machine, `ls ${unknownDirectory.typed}`);
   }
@@ -201,20 +206,5 @@ function toListedFile(
   entry: ExistingFileEntry,
   view: FileView,
 ): ListedFile {
-  return { name, entry, linkCount: linkCountOf(path, entry, view) };
-}
-
-/** A directory has a link from its parent, from its own ".", and from each child's "..". */
-function linkCountOf(path: string, entry: ExistingFileEntry, view: FileView): number {
-  if (entry.kind !== 'directory') {
-    return 1;
-  }
-  const recorded = view.linkCounts[path];
-  if (recorded !== undefined) {
-    return recorded;
-  }
-  const subdirectories = listNames(view, path).filter(
-    (name) => findEntry(view, childPath(path, name))?.kind === 'directory',
-  );
-  return 2 + subdirectories.length;
+  return { name, entry, linkCount: linkCountOf(view, path, entry) };
 }

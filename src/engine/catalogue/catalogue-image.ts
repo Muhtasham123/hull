@@ -19,14 +19,12 @@ export interface CatalogueImage {
   /** Files of the image that the lessons look at, by absolute path. */
   files: FileTree;
   /**
-   * Directories whose whole contents were recorded. Listing any other directory says
-   * the simulator does not know it, instead of printing a list that is not complete.
+   * Directories whose names were all recorded. What is inside their subdirectories was
+   * not, unless those are listed too. Listing any other directory says the simulator
+   * does not know it, instead of printing a list that is not complete.
    */
-  completeDirectories: readonly string[];
-  /**
-   * Link counts of directories as "ls -l" showed them. A real container reports 1 for a
-   * directory its writable layer has touched, which no rule can work out.
-   */
+  listedDirectories: readonly string[];
+  /** Link counts of the directories, as "ls -l" showed them in a running container. */
   linkCounts: Readonly<Record<string, number>>;
 }
 

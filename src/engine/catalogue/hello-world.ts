@@ -3,6 +3,7 @@ import type { CatalogueImage } from './catalogue-image';
 /*
  * The "hello-world" images, copied from docs/real-output/07-images.md: the pull, the
  * history, "docker image inspect", "docker images" and the manifest from the registry.
+ * Their files come from docs/real-output/09-image-files.md.
  * catalogue.test.ts checks these values against the recordings.
  */
 
@@ -136,6 +137,6 @@ export const HELLO_WORLD_LATEST: CatalogueImage = {
     },
   ],
   files: {},
-  completeDirectories: [],
+  listedDirectories: [],
   linkCounts: {},
 };

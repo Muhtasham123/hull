@@ -1,6 +1,7 @@
 import { createId } from '../format/id';
 import type { Machine, Network } from '../types/machine';
 import { HOST_ENVIRONMENT } from './host-environment';
+import { createStudentHome } from './student-home';
 
 /** Creates a computer with Docker freshly installed and nothing pulled yet. */
 export function createMachine(seed: string, nowMs: number): Machine {
@@ -26,15 +27,7 @@ export function createMachine(seed: string, nowMs: number): Machine {
         repositories: {},
       },
     },
-    hostFiles: {
-      '/home/student': {
-        kind: 'directory',
-        mode: 'drwxr-x---',
-        owner: 'student',
-        group: 'student',
-        modifiedAtMs: nowMs,
-      },
-    },
+    hostFiles: createStudentHome(nowMs),
     sessions: [
       {
         kind: 'host',

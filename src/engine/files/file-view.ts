@@ -1,4 +1,5 @@
 import { findCatalogueImageById } from '../catalogue/catalogue';
+import { UBUNTU_24_04 } from '../catalogue/ubuntu';
 import type { Container, FileEntry, FileTree, Machine } from '../types/machine';
 import { childPath, isSameOrInside, normalisePath, parentDirectory, ROOT_DIRECTORY } from './paths';
 
@@ -10,16 +11,15 @@ export type ExistingFileEntry = Exclude<FileEntry, { kind: 'deleted' }>;
  */
 export interface FileView {
   layers: readonly FileTree[];
-  /**
-   * Directories whose whole contents the simulator knows. Everything below them is known
-   * too. Listing another directory must say so instead of printing a list that is short.
-   */
-  knownDirectories: readonly string[];
-  /** Link counts that were recorded, by directory. Others are worked out. */
+  /** Directories known with everything below them, such as the student's home. */
+  knownTrees: readonly string[];
+  /** Directories whose names are all known, but not what is inside their subdirectories. */
+  listedDirectories: readonly string[];
+  /** Link counts recorded for the directories of the lowest layer. */
   linkCounts: Readonly<Record<string, number>>;
 }
 
-/** A directory that holds known files but was not recorded itself, such as "/home". */
+/** A directory that holds known files but was not recorded itself. */
 const IMPLIED_DIRECTORY: ExistingFileEntry = {
   kind: 'directory',
   mode: 'drwxr-xr-x',
@@ -28,11 +28,24 @@ const IMPLIED_DIRECTORY: ExistingFileEntry = {
   modifiedAtMs: 0,
 };
 
+/**
+ * Docker writes these into /etc of every container, and they were not recorded, so the
+ * simulator cannot list /etc of a container in full.
+ */
+const DIRECTORIES_DOCKER_WRITES_TO = ['/etc'];
+
+/**
+ * The simulated computer is Ubuntu 24.04, recorded as a container of the "ubuntu:24.04"
+ * image, so its files are that image's with the student's own files on top.
+ */
 export function hostFileView(machine: Machine): FileView {
   return {
-    layers: [machine.hostFiles],
-    knownDirectories: [machine.sessions[0].env['HOME'] ?? ''],
-    linkCounts: {},
+    layers: [UBUNTU_24_04.files, machine.hostFiles],
+    knownTrees: [machine.sessions[0].env['HOME'] ?? ''],
+    listedDirectories: UBUNTU_24_04.listedDirectories.filter(
+      (directory) => !DIRECTORIES_DOCKER_WRITES_TO.includes(directory),
+    ),
+    linkCounts: UBUNTU_24_04.linkCounts,
   };
 }
 
@@ -44,9 +57,41 @@ export function containerFileView(container: Container): FileView {
     (path) => container.writableLayer[path]?.kind === 'directory' && imageFiles[path] === undefined,
   );
   return {
-    layers: [imageFiles, container.writableLayer],
-    knownDirectories: [...(catalogueImage?.completeDirectories ?? []), ...createdDirectories],
+    layers: [imageFiles, dockerWrittenFiles(container), container.writableLayer],
+    knownTrees: createdDirectories,
+    listedDirectories: (catalogueImage?.listedDirectories ?? []).filter(
+      (directory) => !DIRECTORIES_DOCKER_WRITES_TO.includes(directory),
+    ),
     linkCounts: catalogueImage?.linkCounts ?? {},
+  };
+}
+
+/**
+ * Files Docker writes into every container, as recorded in docs/real-output/09-image-files.md.
+ * /etc/hosts and /etc/resolv.conf are also written, but depend on settings the simulated
+ * host does not share, so they are left unknown.
+ */
+export function dockerWrittenFiles(container: Container): FileTree {
+  const hostname = `${container.id.slice(0, 12)}\n`;
+  return {
+    '/.dockerenv': {
+      kind: 'file',
+      mode: '-rwxr-xr-x',
+      owner: 'root',
+      group: 'root',
+      content: '',
+      sizeBytes: 0,
+      modifiedAtMs: container.createdAtMs,
+    },
+    '/etc/hostname': {
+      kind: 'file',
+      mode: '-rw-r--r--',
+      owner: 'root',
+      group: 'root',
+      content: hostname,
+      sizeBytes: hostname.length,
+      modifiedAtMs: container.createdAtMs,
+    },
   };
 }
 
@@ -84,7 +129,35 @@ export function listNames(view: FileView, directory: string): string[] {
 
 /** True when the simulator knows every file in the directory. */
 export function knowsAllOf(view: FileView, directory: string): boolean {
-  return view.knownDirectories.some((known) => isSameOrInside(directory, known));
+  return (
+    view.listedDirectories.includes(directory) ||
+    view.knownTrees.some((known) => isSameOrInside(directory, known))
+  );
+}
+
+/**
+ * The link count "ls -l" shows. A directory has a link from its parent, from its own
+ * ".", and from the ".." of each subdirectory. In a container, overlay reports 1 for a
+ * directory that both the image and a layer above it hold, as the recordings show.
+ */
+export function linkCountOf(view: FileView, path: string, entry: ExistingFileEntry): number {
+  if (entry.kind !== 'directory') {
+    return 1;
+  }
+  const [lowestLayer, ...higherLayers] = view.layers;
+  const isInLowest = lowestLayer?.[path] !== undefined;
+  const isInHigher = higherLayers.some((layer) => layer[path] !== undefined);
+  if (isInLowest && isInHigher) {
+    return 1;
+  }
+  const recorded = isInLowest ? view.linkCounts[path] : undefined;
+  if (recorded !== undefined) {
+    return recorded;
+  }
+  const subdirectories = listNames(view, path).filter(
+    (name) => findEntry(view, childPath(path, name))?.kind === 'directory',
+  );
+  return 2 + subdirectories.length;
 }
 
 /** Sorts by character code, as "ls" and "sort" do when no language is set. */

@@ -1,3 +1,4 @@
+import { findRecordedBlock } from '../../../tests/real-output';
 import { assertMachineIsValid } from '../testing/assert-machine-is-valid';
 import { TEST_NOW_MS } from '../testing/machine-with';
 import { createMachine } from './create-machine';
@@ -34,6 +35,27 @@ describe('createMachine', () => {
       },
     ]);
     expect(machine.hostFiles['/home/student']?.kind).toBe('directory');
+  });
+
+  it('makes the home folder that useradd made in the recording', () => {
+    // docker run --rm ubuntu:24.04 sh -c 'useradd -m -s /bin/bash student && ls -la ...'
+    const block = findRecordedBlock(
+      '05-shells.md',
+      "docker run --rm ubuntu:24.04 sh -c 'useradd -m -s /bin/bash student && ls -la --time-style=+%s /home/student'",
+    );
+    const machine = createMachine('seed', TEST_NOW_MS);
+    for (const line of block.lines.filter((text) => text.startsWith('-'))) {
+      const [mode, , owner, group, size, seconds, name] = line.split(/ +/);
+      expect(machine.hostFiles[`/home/student/${name ?? ''}`]).toMatchObject({
+        kind: 'file',
+        mode,
+        owner,
+        group,
+        sizeBytes: Number(size),
+        modifiedAtMs: Number(seconds) * 1000,
+      });
+    }
+    expect(machine.hostFiles['/home/student']).toMatchObject({ mode: 'drwxr-x---' });
   });
 
   it('gives network IDs that depend on the seed only', () => {

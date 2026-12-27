@@ -42,10 +42,8 @@ describe('host files', () => {
 
     machine = applyEvents(machine, deleteFileEvents(machine, HOST, '/home/student/notes'));
 
-    expect(Object.keys(machine.hostFiles).sort()).toEqual([
-      '/home/student',
-      '/home/student/notes2',
-    ]);
+    const notesPaths = Object.keys(machine.hostFiles).filter((path) => path.includes('notes'));
+    expect(notesPaths).toEqual(['/home/student/notes2']);
     assertMachineIsValid(machine);
   });
 });
