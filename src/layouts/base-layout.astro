@@ -1,0 +1,98 @@
+---
+import '@/styles/global.css';
+import { SITE } from '@/config/site';
+
+interface Props {
+  /** Page title. Leave it out on the home page to show only the site name. */
+  title?: string;
+  description?: string;
+}
+
+const { title, description = SITE.description } = Astro.props;
+const fullTitle = title ? `${title} | ${SITE.name}` : `${SITE.name}: ${SITE.tagline}`;
+const canonicalUrl = new URL(Astro.url.pathname, Astro.site ?? SITE.url);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <title>{fullTitle}</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">
+      Skip to content
+    </a>
+
+    <header class="site-header">
+      <a class="site-name" href="/">
+        {SITE.name}
+      </a>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <p>
+        {SITE.name} is an independent project and is not affiliated with or endorsed by Docker, Inc.
+      </p>
+    </footer>
+  </body>
+</html>
+
+<style>
+  .skip-link {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: 0.5rem 1rem;
+    background: var(--color-raised);
+    color: var(--color-text);
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    line-height: var(--text-label--line-height);
+    transform: translateY(-100%);
+  }
+
+  .skip-link:focus-visible {
+    transform: none;
+  }
+
+  .site-header {
+    display: flex;
+    align-items: center;
+    height: var(--header-height);
+    padding: 0 1.5rem;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .site-name {
+    font-family: var(--font-mono);
+    font-size: var(--text-title);
+    font-weight: 700;
+    line-height: var(--text-title--line-height);
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  main {
+    min-height: calc(100vh - var(--header-height));
+  }
+
+  main:focus {
+    outline: none;
+  }
+
+  .site-footer {
+    padding: 1.5rem;
+    border-top: 1px solid var(--color-line);
+    color: var(--color-muted);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+  }
+</style>
