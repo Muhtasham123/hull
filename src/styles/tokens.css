@@ -1,0 +1,79 @@
+@theme {
+  /* Turn off the default palette, corners and shadows, so off-theme classes do not exist. */
+  --color-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --font-*: initial;
+
+  /* Surfaces, from the back of the page to the front */
+  --color-void: #08090b;
+  --color-base: #0d0f12;
+  --color-raised: #15181d;
+  --color-hover: #1d2127;
+
+  /* Lines */
+  --color-line: #2a2f37;
+  --color-line-strong: #66707d;
+
+  /* Text */
+  --color-text: #eceff2;
+  --color-muted: #a9b1bb;
+  --color-faint: #858e99;
+
+  /* The signal color, and text placed on top of it */
+  --color-accent: #d7ff3e;
+  --color-on-accent: #0d0f12;
+
+  /* Docker objects: each kind always has the same color, shape and icon */
+  --color-image: #b79cff;
+  --color-container: #4cc9f0;
+  --color-volume: #ffb547;
+  --color-network: #5be49b;
+  --color-registry: #ff85c0;
+
+  /* Feedback */
+  --color-error: #ff6b63;
+  --color-warning: #ffb547;
+  --color-success: #5be49b;
+  --color-info: #8fb8ff;
+
+  /* Fonts */
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', Menlo, monospace;
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+  /* Text sizes, each with its line height */
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.25rem;
+  --text-small: 0.9375rem;
+  --text-small--line-height: 1.5rem;
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.8rem;
+  --text-title: 1.375rem;
+  --text-title--line-height: 1.875rem;
+  --text-heading: 1.875rem;
+  --text-heading--line-height: 2.375rem;
+  --text-display: clamp(2.25rem, 5vw, 3.75rem);
+  --text-display--line-height: 1.05;
+
+  /* Motion for interface controls. The machine view has its own timings. */
+  --ease-snap: cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root {
+  --notch: 14px;
+  --header-height: 56px;
+  --reading-width: 68ch;
+
+  /* Code highlighting inside lessons */
+  --astro-code-foreground: var(--color-text);
+  --astro-code-background: var(--color-void);
+  --astro-code-token-constant: var(--color-volume);
+  --astro-code-token-string: var(--color-network);
+  --astro-code-token-comment: var(--color-faint);
+  --astro-code-token-keyword: var(--color-image);
+  --astro-code-token-parameter: var(--color-text);
+  --astro-code-token-function: var(--color-container);
+  --astro-code-token-string-expression: var(--color-network);
+  --astro-code-token-punctuation: var(--color-muted);
+  --astro-code-token-link: var(--color-info);
+}
