@@ -1,6 +1,17 @@
 import type { CommandDefinition } from '../types/command';
 import { createCommand, runCommand } from './docker/container/run';
 import { psCommand } from './docker/container/ps';
+import { startCommand } from './docker/container/start';
+import { stopCommand } from './docker/container/stop';
+import { restartCommand } from './docker/container/restart';
+import { killCommand } from './docker/container/kill';
+import { rmCommand } from './docker/container/rm';
+import { renameCommand } from './docker/container/rename';
+import { pauseCommand } from './docker/container/pause';
+import { unpauseCommand } from './docker/container/unpause';
+import { waitCommand } from './docker/container/wait';
+import { logsCommand } from './docker/container/logs';
+
 import { pullCommand } from './docker/image/pull';
 
 /**
@@ -11,6 +22,16 @@ export const DOCKER_COMMANDS: readonly CommandDefinition[] = [
   runCommand,
   createCommand,
   psCommand,
+  startCommand,
+  stopCommand,
+  restartCommand,
+  killCommand,
+  rmCommand,
+  renameCommand,
+  pauseCommand,
+  unpauseCommand,
+  waitCommand,
+  logsCommand,
   pullCommand,
 ];
 

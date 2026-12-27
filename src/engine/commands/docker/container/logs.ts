@@ -1,0 +1,96 @@
+import { createLine, PlanBuilder } from '../../../plan/plan-builder';
+import { isContainerUp, lookUpContainer } from '../../../state/selectors';
+import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
+import type { LogLine } from '../../../types/machine';
+import type { OutputLine } from '../../../types/plan';
+import { planUnsupported } from '../errors';
+import { noSuchContainer } from './each-container';
+
+/*
+ * "docker logs". Texts from docs/real-output/08-containers.md.
+ */
+
+export const logsCommand: CommandDefinition = {
+  path: ['docker', 'container', 'logs'],
+  aliases: [['docker', 'logs']],
+  summary: 'Fetch the logs of a container',
+  usage: 'docker container logs [OPTIONS] CONTAINER',
+  options: [
+    { name: 'follow', shortName: 'f', kind: 'flag', description: 'Follow log output' },
+    { name: 'tail', shortName: 'n', kind: 'text', description: 'Number of lines to show' },
+    { name: 'since', kind: 'text', description: 'Show logs since a time' },
+    { name: 'timestamps', shortName: 't', kind: 'flag', description: 'Show timestamps' },
+  ],
+  minArguments: 1,
+  maxArguments: 1,
+  plan: planLogs,
+};
+
+const UNIT_MS: Readonly<Record<string, number>> = { s: 1000, m: 60_000, h: 3_600_000 };
+
+function planLogs(parsed: ParsedCommand, context: CommandContext) {
+  const typed = parsed.arguments[0] ?? '';
+  const found = lookUpContainer(context.machine, typed);
+  if (found.kind === 'ambiguous') {
+    return planUnsupported(
+      context.machine,
+      `a container ID prefix that fits more than one: ${typed}`,
+    );
+  }
+  if (found.kind === 'missing') {
+    return new PlanBuilder(context.machine).fail(noSuchContainer(typed), 1);
+  }
+  const container = found.value;
+  const selected = selectLines(container.logs, parsed, context);
+  if (selected === null) {
+    return planUnsupported(context.machine, `${context.commandPath} with those options`);
+  }
+  const hasTimestamps = parsed.options['timestamps'] === true;
+  const builder = new PlanBuilder(context.machine);
+  builder.addStep({
+    title: 'Read the logs',
+    narration: 'Docker kept everything the main process printed, and prints it again.',
+    events: [
+      { type: 'trace.api-request', method: 'GET', path: `/containers/${container.id}/logs` },
+    ],
+    output: selected.map((line) => toOutput(line, hasTimestamps)),
+  });
+  if (parsed.options['follow'] === true && isContainerUp(container)) {
+    return builder.succeed({ kind: 'following-logs', containerIds: [container.id] });
+  }
+  return builder.succeed();
+}
+
+function selectLines(
+  logs: readonly LogLine[],
+  parsed: ParsedCommand,
+  context: CommandContext,
+): LogLine[] | null {
+  let lines = [...logs];
+  const since = parsed.options['since'];
+  if (typeof since === 'string') {
+    const match = /^(\d+)([smh])$/.exec(since);
+    if (match === null) {
+      return null;
+    }
+    const fromMs = context.nowMs - Number(match[1]) * (UNIT_MS[match[2] ?? 's'] ?? 1000);
+    lines = lines.filter((line) => line.atMs >= fromMs);
+  }
+  const tail = parsed.options['tail'];
+  if (typeof tail === 'string' && tail !== 'all') {
+    if (!/^\d+$/.test(tail)) {
+      return null;
+    }
+    const count = Number(tail);
+    lines = count === 0 ? [] : lines.slice(-count);
+  }
+  return lines;
+}
+
+/** "-t" puts Docker's own time in front, with nanoseconds: 2026-12-27T20:38:05.502028400Z. */
+function toOutput(line: LogLine, hasTimestamps: boolean): OutputLine {
+  const prefix = hasTimestamps
+    ? `${new Date(line.atMs).toISOString().replace('Z', '000000Z')} `
+    : '';
+  return createLine(`${prefix}${line.text}`, 'normal', line.stream);
+}
