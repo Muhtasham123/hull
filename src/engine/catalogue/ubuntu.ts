@@ -108,6 +108,7 @@ export const UBUNTU_LATEST: CatalogueImage = {
       healthcheck: null,
     },
     behaviourId: 'interactive-shell',
+    reusedLayerDigests: [],
   },
   pullBlobs: [
     {
@@ -1252,6 +1253,7 @@ export const UBUNTU_24_04: CatalogueImage = {
       healthcheck: null,
     },
     behaviourId: 'interactive-shell',
+    reusedLayerDigests: [],
   },
   pullBlobs: [
     {

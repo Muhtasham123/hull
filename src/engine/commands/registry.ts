@@ -13,6 +13,9 @@ import { waitCommand } from './docker/container/wait';
 import { logsCommand } from './docker/container/logs';
 
 import { pullCommand } from './docker/image/pull';
+import { imagesCommand } from './docker/image/images';
+import { tagCommand } from './docker/image/tag';
+import { rmiCommand } from './docker/image/rmi';
 
 /**
  * Every Docker command the simulator runs. A real Docker command that is missing here
@@ -33,6 +36,9 @@ export const DOCKER_COMMANDS: readonly CommandDefinition[] = [
   waitCommand,
   logsCommand,
   pullCommand,
+  imagesCommand,
+  tagCommand,
+  rmiCommand,
 ];
 
 export interface CommandEntry {

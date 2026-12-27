@@ -120,7 +120,7 @@ function planWords(line: string): CommandPlan {
   const machine = createMachine(TEST_SEED, TEST_NOW_MS);
   return planDockerCommand(
     line.split(' '),
-    { machine, nowMs: TEST_NOW_MS, stdin: null },
+    { machine, nowMs: TEST_NOW_MS, stdin: null, terminalColumns: 80, isTerminal: true },
     STAND_INS,
   );
 }
@@ -356,7 +356,7 @@ describe('planDockerCommand', () => {
     const before = structuredClone(machine);
     planDockerCommand(
       ['docker', 'run', '-d', 'alpine'],
-      { machine, nowMs: TEST_NOW_MS, stdin: null },
+      { machine, nowMs: TEST_NOW_MS, stdin: null, terminalColumns: 80, isTerminal: true },
       STAND_INS,
     );
 

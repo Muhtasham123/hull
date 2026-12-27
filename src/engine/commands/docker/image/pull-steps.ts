@@ -91,6 +91,7 @@ function describeMissing(reference: ImageReference): string {
  * start of another image. Docker stores each layer on top of the ones below it, so
  * the same layer on a different base is unpacked again: redis's empty layer
  * 4f4fb700ef54 says "Pull complete" in both redis pulls in docs/real-output/07-images.md.
+ * The download must also still be here; see hasDownloaded.
  */
 function hasLayerChain(machine: Machine, entry: CatalogueImage, blob: PullBlob): boolean {
   const chain = fileLayerDigests(entry.image);
@@ -99,10 +100,21 @@ function hasLayerChain(machine: Machine, entry: CatalogueImage, blob: PullBlob):
     return false;
   }
   const wanted = chain.slice(0, depth + 1);
-  return Object.values(machine.images).some((image) => {
+  const images = Object.values(machine.images);
+  const hasChain = images.some((image) => {
     const local = fileLayerDigests(image);
     return wanted.every((digest, index) => local[index] === digest);
   });
+  return hasChain && images.some((image) => hasDownloaded(image, chain[depth] ?? ''));
+}
+
+/**
+ * Docker keeps a layer's download only while an image that downloaded it is here. In
+ * docs/real-output/07-images.md alpine's layer da0a1c98e295 says "Pull complete" again
+ * after alpine is removed, although postgres:17-alpine, which reused it, is still there.
+ */
+function hasDownloaded(image: Image, digest: string): boolean {
+  return fileLayerDigests(image).includes(digest) && !image.reusedLayerDigests.includes(digest);
 }
 
 function fileLayerDigests(image: Image): string[] {
@@ -188,7 +200,10 @@ function splitIntoGroups<T>(items: readonly T[], size: number): T[][] {
 function storeEvents(machine: Machine, entry: CatalogueImage, tag: string): MachineEvent[] {
   const events: MachineEvent[] = [];
   if (machine.images[entry.image.id] === undefined) {
-    events.push({ type: 'image.added', image: { ...entry.image, tags: [] } });
+    const reusedLayerDigests = entry.pullBlobs
+      .filter((blob) => blob.isLayer && hasLayerChain(machine, entry, blob))
+      .map((blob) => digestOf(entry, blob));
+    events.push({ type: 'image.added', image: { ...entry.image, tags: [], reusedLayerDigests } });
   }
   events.push({ type: 'image.tagged', imageId: entry.image.id, tag });
   return events;

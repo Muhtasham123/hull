@@ -22,22 +22,33 @@ export interface DockerRun {
  * Types "docker ..." lines one after the other, as in a recording, and checks the
  * machine after every step. The clock only moves when a test says so.
  */
+const DEFAULT_TERMINAL_COLUMNS = 80;
+
 export class DockerSession {
   machine: Machine;
   nowMs: number;
 
-  constructor(options: { seed?: string; nowMs?: number; machine?: Machine } = {}) {
+  /** Width of the simulated terminal. The recordings used 160 columns. */
+  terminalColumns: number;
+
+  constructor(
+    options: { seed?: string; nowMs?: number; machine?: Machine; terminalColumns?: number } = {},
+  ) {
     this.nowMs = options.nowMs ?? TEST_NOW_MS;
     this.machine = options.machine ?? createMachine(options.seed ?? TEST_SEED, this.nowMs);
+    this.terminalColumns = options.terminalColumns ?? DEFAULT_TERMINAL_COLUMNS;
   }
 
-  run(line: string): DockerRun {
+  /** Runs a line. "isTerminal" is false for output that goes into a pipe, as in some recordings. */
+  run(line: string, options: { isTerminal?: boolean } = {}): DockerRun {
     const plan = planDockerCommand(
       readWords(line),
       {
         machine: this.machine,
         nowMs: this.nowMs,
         stdin: null,
+        terminalColumns: this.terminalColumns,
+        isTerminal: options.isTerminal ?? true,
       },
       DOCKER_COMMANDS,
     );

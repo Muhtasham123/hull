@@ -164,6 +164,7 @@ export const REDIS_ALPINE: CatalogueImage = {
       healthcheck: null,
     },
     behaviourId: 'cache',
+    reusedLayerDigests: [],
   },
   pullBlobs: [
     {
@@ -1101,6 +1102,7 @@ export const REDIS_LATEST: CatalogueImage = {
       healthcheck: null,
     },
     behaviourId: 'cache',
+    reusedLayerDigests: [],
   },
   pullBlobs: [
     {

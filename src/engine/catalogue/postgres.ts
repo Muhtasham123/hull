@@ -254,6 +254,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
       healthcheck: null,
     },
     behaviourId: 'database',
+    reusedLayerDigests: [],
   },
   pullBlobs: [
     {
@@ -1844,6 +1845,7 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
       healthcheck: null,
     },
     behaviourId: 'database',
+    reusedLayerDigests: [],
   },
   pullBlobs: [
     {

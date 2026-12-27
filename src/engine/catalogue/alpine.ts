@@ -50,6 +50,7 @@ export const ALPINE_LATEST: CatalogueImage = {
       healthcheck: null,
     },
     behaviourId: 'interactive-shell',
+    reusedLayerDigests: [],
   },
   pullBlobs: [
     {
@@ -731,6 +732,7 @@ export const ALPINE_3_24: CatalogueImage = {
       healthcheck: null,
     },
     behaviourId: 'interactive-shell',
+    reusedLayerDigests: [],
   },
   pullBlobs: [
     {

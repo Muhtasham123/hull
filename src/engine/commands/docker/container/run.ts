@@ -22,9 +22,6 @@ import { CONTAINER_OPTIONS, readContainerRequest, RUN_OPTIONS } from './containe
  * volumes-networks.md, 06-help-and-flags.md and 08-containers.md.
  */
 
-/** The terminal of the simulated shell, until planLine passes its real width. */
-const TERMINAL_COLUMNS = 80;
-
 export const runCommand: CommandDefinition = {
   path: ['docker', 'container', 'run'],
   aliases: [['docker', 'run']],
@@ -185,7 +182,7 @@ function planStart(
   const result = addStartSteps(builder, containerId, {
     nowMs: context.nowMs,
     isAttached,
-    terminalColumns: TERMINAL_COLUMNS,
+    terminalColumns: context.terminalColumns,
   });
   if (result.kind === 'unsupported') {
     return planUnsupported(context.machine, result.what);

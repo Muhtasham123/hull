@@ -222,6 +222,7 @@ export const NGINX_ALPINE: CatalogueImage = {
       healthcheck: null,
     },
     behaviourId: 'web-server',
+    reusedLayerDigests: [],
   },
   pullBlobs: [
     {
@@ -1351,6 +1352,7 @@ export const NGINX_LATEST: CatalogueImage = {
       healthcheck: null,
     },
     behaviourId: 'web-server',
+    reusedLayerDigests: [],
   },
   pullBlobs: [
     {

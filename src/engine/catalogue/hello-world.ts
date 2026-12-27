@@ -50,6 +50,7 @@ export const HELLO_WORLD_LATEST: CatalogueImage = {
       healthcheck: null,
     },
     behaviourId: 'one-shot',
+    reusedLayerDigests: [],
   },
   pullBlobs: [
     {

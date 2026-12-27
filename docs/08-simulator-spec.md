@@ -61,6 +61,12 @@ export interface Image {
   config: ImageConfig;
   /** What the main process does when a container starts. */
   behaviourId: BehaviourId;
+  /**
+   * Layers this image found on the computer instead of downloading them. Docker keeps a
+   * downloaded layer only while an image that downloaded it is here, so after that image
+   * is removed the next pull downloads the layer again.
+   */
+  reusedLayerDigests: string[];
 }
 
 export interface ImageLayer {
@@ -848,6 +854,10 @@ export interface CommandContext {
    * the student typed that instead of "docker run".
    */
   commandPath: string;
+  /** Width of the terminal. "docker images" aligns its legend to it. */
+  terminalColumns: number;
+  /** False when the output goes into a pipe or a file. "docker images" then leaves out its legend. */
+  isTerminal: boolean;
 }
 
 /** Whose files a shell command reads and changes. */

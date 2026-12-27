@@ -52,6 +52,7 @@ export function createTestImage(overrides: Partial<Image> = {}): Image {
       healthcheck: null,
     },
     behaviourId: 'interactive-shell',
+    reusedLayerDigests: [],
     ...overrides,
   };
 }

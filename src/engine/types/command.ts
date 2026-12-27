@@ -49,6 +49,10 @@ export interface CommandContext {
    * the student typed that instead of "docker run".
    */
   commandPath: string;
+  /** Width of the terminal. "docker images" aligns its legend to it. */
+  terminalColumns: number;
+  /** False when the output goes into a pipe or a file. "docker images" then leaves out its legend. */
+  isTerminal: boolean;
 }
 
 /** Whose files a shell command reads and changes. */

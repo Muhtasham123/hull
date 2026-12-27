@@ -6,9 +6,6 @@ import { addStartSteps } from './container-lifecycle';
 import type { ContainerOutcome } from './each-container';
 import { noSuchContainer, planEachContainer } from './each-container';
 
-/** The terminal of the simulated shell, until planLine passes its real width. */
-const TERMINAL_COLUMNS = 80;
-
 export const startCommand: CommandDefinition = {
   path: ['docker', 'container', 'start'],
   aliases: [['docker', 'start']],
@@ -51,7 +48,7 @@ export function startOne(
   const result = addStartSteps(builder, container.id, {
     nowMs: context.nowMs + builder.elapsedMs,
     isAttached,
-    terminalColumns: TERMINAL_COLUMNS,
+    terminalColumns: context.terminalColumns,
   });
   switch (result.kind) {
     case 'unsupported':

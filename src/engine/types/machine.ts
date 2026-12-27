@@ -52,6 +52,12 @@ export interface Image {
   config: ImageConfig;
   /** What the main process does when a container starts. */
   behaviourId: BehaviourId;
+  /**
+   * Layers this image found on the computer instead of downloading them. Docker keeps a
+   * downloaded layer only while an image that downloaded it is here, so after that image
+   * is removed the next pull downloads the layer again.
+   */
+  reusedLayerDigests: string[];
 }
 
 export interface ImageLayer {
