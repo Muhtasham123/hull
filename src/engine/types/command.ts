@@ -6,7 +6,12 @@ export interface OptionDefinition {
   name: string;
   /** One letter, such as "p". */
   shortName?: string;
-  kind: 'flag' | 'text' | 'number' | 'list' | 'key-value';
+  /**
+   * How the value is read. "size" takes memory sizes such as "512m", "decimal" takes
+   * numbers such as "1.5" and "filter" takes "name=value". A "list", "key-value" or
+   * "filter" option keeps every value it is given.
+   */
+  kind: 'flag' | 'text' | 'number' | 'list' | 'key-value' | 'size' | 'decimal' | 'filter';
   /** Shown in help, such as "string" or "list". */
   valueLabel?: string;
   description: string;
@@ -22,6 +27,8 @@ export interface CommandDefinition {
   options: readonly OptionDefinition[];
   minArguments: number;
   maxArguments: number | null;
+  /** True for "docker run", "docker create" and "docker exec": options end at the first argument. */
+  stopsAtFirstArgument?: boolean;
   plan: (input: ParsedCommand, context: CommandContext) => CommandPlan;
 }
 
@@ -37,4 +44,9 @@ export interface CommandContext {
   nowMs: number;
   /** Text piped in from the command on the left, or null. */
   stdin: string | null;
+  /**
+   * The command as Docker names it in messages, such as "docker container run" when
+   * the student typed that instead of "docker run".
+   */
+  commandPath: string;
 }

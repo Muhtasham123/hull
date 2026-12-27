@@ -8,6 +8,7 @@ These files are the ground truth for the simulated shell. They were recorded by 
 | [02-compose.md](02-compose.md) | Compose up, ps, logs, stop, down, config, invalid files |
 | [03-build-and-advanced.md](03-build-and-advanced.md) | Builds with and without cache, build failures, health checks, limits, pause, version, Swarm |
 | [04-registry-and-errors.md](04-registry-and-errors.md) | Private registry push and pull, inspection, exit codes, mistakes in flags |
+| [06-help-and-flags.md](06-help-and-flags.md) | Every `--help` text of phase 1, flag and argument errors, unknown commands, prune prompts, which stream each text goes to |
 
 ## Oddities to know before copying
 
