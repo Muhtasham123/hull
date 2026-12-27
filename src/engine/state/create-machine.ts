@@ -1,5 +1,6 @@
 import { createId } from '../format/id';
 import type { Machine, Network } from '../types/machine';
+import { HOST_ENVIRONMENT } from './host-environment';
 
 /** Creates a computer with Docker freshly installed and nothing pulled yet. */
 export function createMachine(seed: string, nowMs: number): Machine {
@@ -40,7 +41,7 @@ export function createMachine(seed: string, nowMs: number): Machine {
         user: 'student',
         hostname: 'hull',
         currentDirectory: '/home/student',
-        env: { HOME: '/home/student', USER: 'student' },
+        env: { ...HOST_ENVIRONMENT },
       },
     ],
   };

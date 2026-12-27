@@ -25,6 +25,7 @@ const MONTH_NAMES = [
 const SIX_MONTHS_MS = (365.2425 * 24 * 60 * 60 * 1000) / 2;
 const BLOCK_BYTES = 4096;
 const GNU_COLUMN_GAP = 2;
+const TAB_SIZE = 8;
 
 /**
  * Names in columns, filled top to bottom, the way GNU ls prints to a terminal: the
@@ -71,17 +72,43 @@ function formatRows(names: readonly string[], layout: ColumnLayout): string[] {
   const rows: string[] = [];
   for (let row = 0; row < layout.rowCount; row += 1) {
     let text = '';
+    let position = 0;
     for (let column = 0; column < layout.widths.length; column += 1) {
       const name = names[column * layout.rowCount + row];
       if (name === undefined) {
         break;
       }
-      const isLast = names[(column + 1) * layout.rowCount + row] === undefined;
-      text += isLast ? name : name.padEnd(layout.widths[column] ?? 0);
+      text += name;
+      if (names[(column + 1) * layout.rowCount + row] === undefined) {
+        break;
+      }
+      const nextPosition = position + (layout.widths[column] ?? 0);
+      text += gnuIndent(position + name.length, nextPosition);
+      position = nextPosition;
     }
     rows.push(text);
   }
   return rows;
+}
+
+/**
+ * The gap GNU ls leaves between columns. It uses a tab wherever one reaches the next
+ * tab stop without going past the column, and spaces for the rest, as recorded.
+ */
+export function gnuIndent(from: number, to: number): string {
+  let gap = '';
+  let position = from;
+  while (position < to) {
+    const canUseTab = Math.floor(to / TAB_SIZE) > Math.floor((position + 1) / TAB_SIZE);
+    if (canUseTab) {
+      gap += '\t';
+      position += TAB_SIZE - (position % TAB_SIZE);
+    } else {
+      gap += ' ';
+      position += 1;
+    }
+  }
+  return gap;
 }
 
 /** The lines of "ls -l" for these files, without the "total" line. */

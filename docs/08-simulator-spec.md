@@ -544,9 +544,16 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       }
       draft.sessions.pop();
       return;
-    case 'session.directory-changed':
-      activeSession(draft).currentDirectory = event.path;
+    case 'session.directory-changed': {
+      const session = activeSession(draft);
+      // bash keeps PWD and OLDPWD in step with "cd".
+      if (session.kind === 'host') {
+        session.env['OLDPWD'] = session.currentDirectory;
+        session.env['PWD'] = event.path;
+      }
+      session.currentDirectory = event.path;
       return;
+    }
     case 'session.variable-set':
       draft.sessions[0].env[event.name] = event.value;
       return;
@@ -605,6 +612,7 @@ function removeEntry(entries: Record<string, unknown>, key: string): void {
 ```ts title="src/engine/state/create-machine.ts"
 import { createId } from '../format/id';
 import type { Machine, Network } from '../types/machine';
+import { HOST_ENVIRONMENT } from './host-environment';
 
 /** Creates a computer with Docker freshly installed and nothing pulled yet. */
 export function createMachine(seed: string, nowMs: number): Machine {
@@ -645,7 +653,7 @@ export function createMachine(seed: string, nowMs: number): Machine {
         user: 'student',
         hostname: 'hull',
         currentDirectory: '/home/student',
-        env: { HOME: '/home/student', USER: 'student' },
+        env: { ...HOST_ENVIRONMENT },
       },
     ],
   };
@@ -869,8 +877,8 @@ export interface ShellCommandContext {
   terminalColumns: number;
   /** False when the output goes into a pipe or a file. "ls" prints columns only to a terminal. */
   isTerminal: boolean;
-  /** Plans another command line word by word, for "xargs". */
-  planWords: (words: readonly string[], stdin: string | null) => CommandPlan;
+  /** Plans another command, word by word, on a given machine, for "xargs". */
+  planWords: (words: readonly string[], stdin: string | null, machine: Machine) => CommandPlan;
 }
 ```
 

@@ -152,9 +152,16 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       }
       draft.sessions.pop();
       return;
-    case 'session.directory-changed':
-      activeSession(draft).currentDirectory = event.path;
+    case 'session.directory-changed': {
+      const session = activeSession(draft);
+      // bash keeps PWD and OLDPWD in step with "cd".
+      if (session.kind === 'host') {
+        session.env['OLDPWD'] = session.currentDirectory;
+        session.env['PWD'] = event.path;
+      }
+      session.currentDirectory = event.path;
       return;
+    }
     case 'session.variable-set':
       draft.sessions[0].env[event.name] = event.value;
       return;

@@ -1114,3 +1114,918 @@ root@df825e601225:/# exit 3
 exit
 [exit 3]
 ```
+
+**Recorded later, in a fresh `hosttool` set up the same way.** The next session checks the order of `env` after `export` and `unset`, and the tabs `ls` uses between columns. The `.bashrc` in its `ls -la` is 3822 bytes because of the two added lines; a fresh home has the 3771-byte one shown after it. `--time-style=+%s` prints times as seconds since 1970, so the exact times can be copied. The Ubuntu session after them runs `apt-get` with pauses long enough for it to finish; in a terminal `apt-get` redraws its progress line, and every redraw is kept.
+
+## `docker exec -it -u student -w /home/student hosttool bash`
+
+```text
+[exit 0]
+student@hull:~$ export COLOR=red
+
+[exit 0]
+student@hull:~$ env
+
+HOSTNAME=hull
+COLOR=red
+PWD=/home/student
+HOME=/home/student
+LS_COLORS=rs=0:di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:bd=40;33;01:cd=40;33;01:or=40;31;01:mi=00:su=37;41:sg=30;43:ca=00:tw=30;42:ow=34;42:st=37;44:ex=01;32:*.tar=01;31:*.tgz=01;31:*.arc=01;31:*.arj=01;31:*.taz=01;31:*.lha=01;31:*.lz4=01;31:*.lzh=01;31:*.lzma=01;31:*.tlz=01;31:*.txz=01;31:*.tzo=01;31:*.t7z=01;31:*.zip=01;31:*.z=01;31:*.dz=01;31:*.gz=01;31:*.lrz=01;31:*.lz=01;31:*.lzo=01;31:*.xz=01;31:*.zst=01;31:*.tzst=01;31:*.bz2=01;31:*.bz=01;31:*.tbz=01;31:*.tbz2=01;31:*.tz=01;31:*.deb=01;31:*.rpm=01;31:*.jar=01;31:*.war=01;31:*.ear=01;31:*.sar=01;31:*.rar=01;31:*.alz=01;31:*.ace=01;31:*.zoo=01;31:*.cpio=01;31:*.7z=01;31:*.rz=01;31:*.cab=01;31:*.wim=01;31:*.swm=01;31:*.dwm=01;31:*.esd=01;31:*.avif=01;35:*.jpg=01;35:*.jpeg=01;35:*.mjpg=01;35:*.mjpeg=01;35:*.gif=01;35:*.bmp=01;35:*.pbm=01;35:*.pgm=01;35:*.ppm=01;35:*.tga=01;35:*.xbm=01;35:*.xpm=01;35:*.tif=01;35:*.tiff=01;35:*.png=01;35:*.svg=01;35:*.svgz=01;35:*.mng=01;35:*.pcx=01;35:*.mov=01;35:*.mpg=01;35:*.mpeg=01;35:*.m2v=01;35:*.mkv=01;35:*.webm=01;35:*.webp=01;35:*.ogm=01;35:*.mp4=01;35:*.m4v=01;35:*.mp4v=01;35:*.vob=01;35:*.qt=01;35:*.nuv=01;35:*.wmv=01;35:*.asf=01;35:*.rm=01;35:*.rmvb=01;35:*.flc=01;35:*.avi=01;35:*.fli=01;35:*.flv=01;35:*.gl=01;35:*.dl=01;35:*.xcf=01;35:*.xwd=01;35:*.yuv=01;35:*.cgm=01;35:*.emf=01;35:*.ogv=01;35:*.ogx=01;35:*.aac=00;36:*.au=00;36:*.flac=00;36:*.m4a=00;36:*.mid=00;36:*.midi=00;36:*.mka=00;36:*.mp3=00;36:*.mpc=00;36:*.ogg=00;36:*.ra=00;36:*.wav=00;36:*.oga=00;36:*.opus=00;36:*.spx=00;36:*.xspf=00;36:*~=00;90:*#=00;90:*.bak=00;90:*.crdownload=00;90:*.dpkg-dist=00;90:*.dpkg-new=00;90:*.dpkg-old=00;90:*.dpkg-tmp=00;90:*.old=00;90:*.orig=00;90:*.part=00;90:*.rej=00;90:*.rpmnew=00;90:*.rpmorig=00;90:*.rpmsave=00;90:*.swp=00;90:*.tmp=00;90:*.ucf-dist=00;90:*.ucf-new=00;90:*.ucf-old=00;90:
+TERM=xterm
+SHLVL=1
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+_=/usr/bin/env
+[exit 0]
+student@hull:~$ export A=1 B=2
+
+[exit 0]
+student@hull:~$ env
+
+HOSTNAME=hull
+COLOR=red
+PWD=/home/student
+B=2
+A=1
+HOME=/home/student
+LS_COLORS=rs=0:di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:bd=40;33;01:cd=40;33;01:or=40;31;01:mi=00:su=37;41:sg=30;43:ca=00:tw=30;42:ow=34;42:st=37;44:ex=01;32:*.tar=01;31:*.tgz=01;31:*.arc=01;31:*.arj=01;31:*.taz=01;31:*.lha=01;31:*.lz4=01;31:*.lzh=01;31:*.lzma=01;31:*.tlz=01;31:*.txz=01;31:*.tzo=01;31:*.t7z=01;31:*.zip=01;31:*.z=01;31:*.dz=01;31:*.gz=01;31:*.lrz=01;31:*.lz=01;31:*.lzo=01;31:*.xz=01;31:*.zst=01;31:*.tzst=01;31:*.bz2=01;31:*.bz=01;31:*.tbz=01;31:*.tbz2=01;31:*.tz=01;31:*.deb=01;31:*.rpm=01;31:*.jar=01;31:*.war=01;31:*.ear=01;31:*.sar=01;31:*.rar=01;31:*.alz=01;31:*.ace=01;31:*.zoo=01;31:*.cpio=01;31:*.7z=01;31:*.rz=01;31:*.cab=01;31:*.wim=01;31:*.swm=01;31:*.dwm=01;31:*.esd=01;31:*.avif=01;35:*.jpg=01;35:*.jpeg=01;35:*.mjpg=01;35:*.mjpeg=01;35:*.gif=01;35:*.bmp=01;35:*.pbm=01;35:*.pgm=01;35:*.ppm=01;35:*.tga=01;35:*.xbm=01;35:*.xpm=01;35:*.tif=01;35:*.tiff=01;35:*.png=01;35:*.svg=01;35:*.svgz=01;35:*.mng=01;35:*.pcx=01;35:*.mov=01;35:*.mpg=01;35:*.mpeg=01;35:*.m2v=01;35:*.mkv=01;35:*.webm=01;35:*.webp=01;35:*.ogm=01;35:*.mp4=01;35:*.m4v=01;35:*.mp4v=01;35:*.vob=01;35:*.qt=01;35:*.nuv=01;35:*.wmv=01;35:*.asf=01;35:*.rm=01;35:*.rmvb=01;35:*.flc=01;35:*.avi=01;35:*.fli=01;35:*.flv=01;35:*.gl=01;35:*.dl=01;35:*.xcf=01;35:*.xwd=01;35:*.yuv=01;35:*.cgm=01;35:*.emf=01;35:*.ogv=01;35:*.ogx=01;35:*.aac=00;36:*.au=00;36:*.flac=00;36:*.m4a=00;36:*.mid=00;36:*.midi=00;36:*.mka=00;36:*.mp3=00;36:*.mpc=00;36:*.ogg=00;36:*.ra=00;36:*.wav=00;36:*.oga=00;36:*.opus=00;36:*.spx=00;36:*.xspf=00;36:*~=00;90:*#=00;90:*.bak=00;90:*.crdownload=00;90:*.dpkg-dist=00;90:*.dpkg-new=00;90:*.dpkg-old=00;90:*.dpkg-tmp=00;90:*.old=00;90:*.orig=00;90:*.part=00;90:*.rej=00;90:*.rpmnew=00;90:*.rpmorig=00;90:*.rpmsave=00;90:*.swp=00;90:*.tmp=00;90:*.ucf-dist=00;90:*.ucf-new=00;90:*.ucf-old=00;90:
+TERM=xterm
+SHLVL=1
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+_=/usr/bin/env
+[exit 0]
+student@hull:~$ unset COLOR
+
+[exit 0]
+student@hull:~$ env
+
+HOSTNAME=hull
+PWD=/home/student
+B=2
+A=1
+HOME=/home/student
+LS_COLORS=rs=0:di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:bd=40;33;01:cd=40;33;01:or=40;31;01:mi=00:su=37;41:sg=30;43:ca=00:tw=30;42:ow=34;42:st=37;44:ex=01;32:*.tar=01;31:*.tgz=01;31:*.arc=01;31:*.arj=01;31:*.taz=01;31:*.lha=01;31:*.lz4=01;31:*.lzh=01;31:*.lzma=01;31:*.tlz=01;31:*.txz=01;31:*.tzo=01;31:*.t7z=01;31:*.zip=01;31:*.z=01;31:*.dz=01;31:*.gz=01;31:*.lrz=01;31:*.lz=01;31:*.lzo=01;31:*.xz=01;31:*.zst=01;31:*.tzst=01;31:*.bz2=01;31:*.bz=01;31:*.tbz=01;31:*.tbz2=01;31:*.tz=01;31:*.deb=01;31:*.rpm=01;31:*.jar=01;31:*.war=01;31:*.ear=01;31:*.sar=01;31:*.rar=01;31:*.alz=01;31:*.ace=01;31:*.zoo=01;31:*.cpio=01;31:*.7z=01;31:*.rz=01;31:*.cab=01;31:*.wim=01;31:*.swm=01;31:*.dwm=01;31:*.esd=01;31:*.avif=01;35:*.jpg=01;35:*.jpeg=01;35:*.mjpg=01;35:*.mjpeg=01;35:*.gif=01;35:*.bmp=01;35:*.pbm=01;35:*.pgm=01;35:*.ppm=01;35:*.tga=01;35:*.xbm=01;35:*.xpm=01;35:*.tif=01;35:*.tiff=01;35:*.png=01;35:*.svg=01;35:*.svgz=01;35:*.mng=01;35:*.pcx=01;35:*.mov=01;35:*.mpg=01;35:*.mpeg=01;35:*.m2v=01;35:*.mkv=01;35:*.webm=01;35:*.webp=01;35:*.ogm=01;35:*.mp4=01;35:*.m4v=01;35:*.mp4v=01;35:*.vob=01;35:*.qt=01;35:*.nuv=01;35:*.wmv=01;35:*.asf=01;35:*.rm=01;35:*.rmvb=01;35:*.flc=01;35:*.avi=01;35:*.fli=01;35:*.flv=01;35:*.gl=01;35:*.dl=01;35:*.xcf=01;35:*.xwd=01;35:*.yuv=01;35:*.cgm=01;35:*.emf=01;35:*.ogv=01;35:*.ogx=01;35:*.aac=00;36:*.au=00;36:*.flac=00;36:*.m4a=00;36:*.mid=00;36:*.midi=00;36:*.mka=00;36:*.mp3=00;36:*.mpc=00;36:*.ogg=00;36:*.ra=00;36:*.wav=00;36:*.oga=00;36:*.opus=00;36:*.spx=00;36:*.xspf=00;36:*~=00;90:*#=00;90:*.bak=00;90:*.crdownload=00;90:*.dpkg-dist=00;90:*.dpkg-new=00;90:*.dpkg-old=00;90:*.dpkg-tmp=00;90:*.old=00;90:*.orig=00;90:*.part=00;90:*.rej=00;90:*.rpmnew=00;90:*.rpmorig=00;90:*.rpmsave=00;90:*.swp=00;90:*.tmp=00;90:*.ucf-dist=00;90:*.ucf-new=00;90:*.ucf-old=00;90:
+TERM=xterm
+SHLVL=1
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+_=/usr/bin/env
+[exit 0]
+student@hull:~$ X=1
+
+[exit 0]
+student@hull:~$ env
+
+HOSTNAME=hull
+PWD=/home/student
+B=2
+A=1
+HOME=/home/student
+LS_COLORS=rs=0:di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:bd=40;33;01:cd=40;33;01:or=40;31;01:mi=00:su=37;41:sg=30;43:ca=00:tw=30;42:ow=34;42:st=37;44:ex=01;32:*.tar=01;31:*.tgz=01;31:*.arc=01;31:*.arj=01;31:*.taz=01;31:*.lha=01;31:*.lz4=01;31:*.lzh=01;31:*.lzma=01;31:*.tlz=01;31:*.txz=01;31:*.tzo=01;31:*.t7z=01;31:*.zip=01;31:*.z=01;31:*.dz=01;31:*.gz=01;31:*.lrz=01;31:*.lz=01;31:*.lzo=01;31:*.xz=01;31:*.zst=01;31:*.tzst=01;31:*.bz2=01;31:*.bz=01;31:*.tbz=01;31:*.tbz2=01;31:*.tz=01;31:*.deb=01;31:*.rpm=01;31:*.jar=01;31:*.war=01;31:*.ear=01;31:*.sar=01;31:*.rar=01;31:*.alz=01;31:*.ace=01;31:*.zoo=01;31:*.cpio=01;31:*.7z=01;31:*.rz=01;31:*.cab=01;31:*.wim=01;31:*.swm=01;31:*.dwm=01;31:*.esd=01;31:*.avif=01;35:*.jpg=01;35:*.jpeg=01;35:*.mjpg=01;35:*.mjpeg=01;35:*.gif=01;35:*.bmp=01;35:*.pbm=01;35:*.pgm=01;35:*.ppm=01;35:*.tga=01;35:*.xbm=01;35:*.xpm=01;35:*.tif=01;35:*.tiff=01;35:*.png=01;35:*.svg=01;35:*.svgz=01;35:*.mng=01;35:*.pcx=01;35:*.mov=01;35:*.mpg=01;35:*.mpeg=01;35:*.m2v=01;35:*.mkv=01;35:*.webm=01;35:*.webp=01;35:*.ogm=01;35:*.mp4=01;35:*.m4v=01;35:*.mp4v=01;35:*.vob=01;35:*.qt=01;35:*.nuv=01;35:*.wmv=01;35:*.asf=01;35:*.rm=01;35:*.rmvb=01;35:*.flc=01;35:*.avi=01;35:*.fli=01;35:*.flv=01;35:*.gl=01;35:*.dl=01;35:*.xcf=01;35:*.xwd=01;35:*.yuv=01;35:*.cgm=01;35:*.emf=01;35:*.ogv=01;35:*.ogx=01;35:*.aac=00;36:*.au=00;36:*.flac=00;36:*.m4a=00;36:*.mid=00;36:*.midi=00;36:*.mka=00;36:*.mp3=00;36:*.mpc=00;36:*.ogg=00;36:*.ra=00;36:*.wav=00;36:*.oga=00;36:*.opus=00;36:*.spx=00;36:*.xspf=00;36:*~=00;90:*#=00;90:*.bak=00;90:*.crdownload=00;90:*.dpkg-dist=00;90:*.dpkg-new=00;90:*.dpkg-old=00;90:*.dpkg-tmp=00;90:*.old=00;90:*.orig=00;90:*.part=00;90:*.rej=00;90:*.rpmnew=00;90:*.rpmorig=00;90:*.rpmsave=00;90:*.swp=00;90:*.tmp=00;90:*.ucf-dist=00;90:*.ucf-new=00;90:*.ucf-old=00;90:
+TERM=xterm
+SHLVL=1
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+_=/usr/bin/env
+[exit 0]
+student@hull:~$ echo $X
+
+1
+[exit 0]
+student@hull:~$ mkdir t
+
+[exit 0]
+student@hull:~$ touch t/abcdef t/x t/longer-name-here t/q
+
+[exit 0]
+student@hull:~$ ls t
+
+abcdef  longer-name-here  q  x
+[exit 0]
+student@hull:~$ ls -C t | od -c
+
+0000000   a   b   c   d   e   f  \t   l   o   n   g   e   r   -   n   a
+0000020   m   e   -   h   e   r   e           q           x  \n
+0000036
+[exit 0]
+student@hull:~$ ls -la
+
+total 24
+drwxr-x--- 3 student student 4096 Dec 27 21:43 .
+drwxr-xr-x 1 root    root    4096 Dec 27 21:43 ..
+-rw-r--r-- 1 student student  220 Mar 31  2024 .bash_logout
+-rw-r--r-- 1 student student 3822 Dec 27 21:43 .bashrc
+-rw-r--r-- 1 student student  807 Mar 31  2024 .profile
+drwxrwxr-x 2 student student 4096 Dec 27 21:43 t
+[exit 0]
+student@hull:~$ ls -la ~
+
+total 24
+drwxr-x--- 3 student student 4096 Dec 27 21:43 .
+drwxr-xr-x 1 root    root    4096 Dec 27 21:43 ..
+-rw-r--r-- 1 student student  220 Mar 31  2024 .bash_logout
+-rw-r--r-- 1 student student 3822 Dec 27 21:43 .bashrc
+-rw-r--r-- 1 student student  807 Mar 31  2024 .profile
+drwxrwxr-x 2 student student 4096 Dec 27 21:43 t
+[exit 0]
+student@hull:~$ ls /
+
+bin  boot  dev  etc  home  lib  lib64  media  mnt  opt  proc  root  run  sbin  srv  sys  tmp  usr  var
+[exit 0]
+student@hull:~$ ls -l /home
+
+total 8
+drwxr-x--- 3 student student 4096 Dec 27 21:43 student
+drwxr-x--- 2 ubuntu  ubuntu  4096 Dec 14 17:04 ubuntu
+[exit 0]
+student@hull:~$ exit
+
+exit
+[exit 0]
+```
+
+## `docker exec hosttool ls -la --time-style=+%s /home/student`
+
+```text
+total 28
+drwxr-x--- 3 student student 4096 1798407829 .
+drwxr-xr-x 1 root    root    4096 1798407812 ..
+-rw------- 1 student student  181 1798407829 .bash_history
+-rw-r--r-- 1 student student  220 1711874463 .bash_logout
+-rw-r--r-- 1 student student 3822 1798407814 .bashrc
+-rw-r--r-- 1 student student  807 1711874463 .profile
+drwxrwxr-x 2 student student 4096 1798407823 t
+[exit 0]
+```
+
+## `docker run --rm ubuntu:24.04 sh -c 'useradd -m -s /bin/bash student && ls -la --time-style=+%s /home/student'`
+
+```text
+total 20
+drwxr-x--- 2 student student 4096 1798407926 .
+drwxr-xr-x 1 root    root    4096 1798407926 ..
+-rw-r--r-- 1 student student  220 1711874463 .bash_logout
+-rw-r--r-- 1 student student 3771 1711874463 .bashrc
+-rw-r--r-- 1 student student  807 1711874463 .profile
+[exit 0]
+```
+
+## `docker run -it --name ubox ubuntu bash`
+
+```text
+root@5bb800f7cb0a:/# apt-get update
+
+
+0% [Working]
+0% [Waiting for headers] [Waiting for headers]
+0% [Waiting for headers] [Waiting for headers]
+                                              
+Get:1 http://security.ubuntu.com/ubuntu resolute-security InRelease [137 kB]
+
+0% [Waiting for headers] [1 InRelease 13.9 kB/137 kB 10%]
+                                                         
+Get:2 http://archive.ubuntu.com/ubuntu resolute InRelease [136 kB]
+
+0% [2 InRelease 13.9 kB/136 kB 10%] [1 InRelease 33.3 kB/137 kB 24%]
+                                                                    
+0% [2 InRelease 117 kB/136 kB 87%] [1 InRelease 123 kB/137 kB 89%]
+                                                                  
+0% [2 InRelease 136 kB/136 kB 100%]
+                                   
+0% [Waiting for headers]
+0% [Waiting for headers]
+0% [Waiting for headers] [Waiting for headers]
+                                              
+Get:3 http://archive.ubuntu.com/ubuntu resolute-updates InRelease [137 kB]
+
+0% [3 InRelease 20.7 kB/137 kB 15%] [Waiting for headers]
+                                                         
+Get:4 http://security.ubuntu.com/ubuntu resolute-security/main amd64 Packages [1073 kB]
+
+0% [3 InRelease 131 kB/137 kB 96%] [4 Packages 5399 B/1073 kB 1%]
+                                                                 
+0% [4 Packages 16.6 kB/1073 kB 2%]
+0% [Waiting for headers] [4 Packages 89.4 kB/1073 kB 8%]
+                                                        
+Get:5 http://archive.ubuntu.com/ubuntu resolute-backports InRelease [137 kB]
+
+0% [5 InRelease 1112 B/137 kB 1%] [4 Packages 165 kB/1073 kB 15%]
+0% [5 InRelease 131 kB/137 kB 96%] [4 Packages 276 kB/1073 kB 26%]
+                                                                  
+0% [4 Packages 285 kB/1073 kB 27%]
+15% [Waiting for headers] [4 Packages 364 kB/1073 kB 34%]
+                                                         
+Get:6 http://archive.ubuntu.com/ubuntu resolute/multiverse amd64 Packages [352 kB]
+
+16% [6 Packages 12.5 kB/352 kB 4%] [4 Packages 665 kB/1073 kB 62%]
+                                                                  
+18% [4 Packages 998 kB/1073 kB 93%]
+                                   
+Get:7 http://archive.ubuntu.com/ubuntu resolute/main amd64 Packages [1874 kB]
+
+18% [7 Packages 27.0 kB/1874 kB 1%] [4 Packages 998 kB/1073 kB 93%]
+18% [6 Packages store 0 B] [7 Packages 27.0 kB/1874 kB 1%] [4 Packages 998 kB/1073 kB 93%]
+                                                                                          
+18% [6 Packages store 0 B] [7 Packages 73.1 kB/1874 kB 4%]
+                                                          
+19% [7 Packages 109 kB/1874 kB 6%] [Waiting for headers]
+19% [4 Packages store 0 B] [7 Packages 109 kB/1874 kB 6%] [Waiting for headers]
+                                                                               
+Get:8 http://security.ubuntu.com/ubuntu resolute-security/multiverse amd64 Packages [54.1 kB]
+
+19% [4 Packages store 0 B] [7 Packages 209 kB/1874 kB 11%] [8 Packages 2603 B/54.1 kB 5%]
+                                                                                         
+20% [4 Packages store 0 B] [7 Packages 255 kB/1874 kB 14%]
+                                                          
+Get:9 http://security.ubuntu.com/ubuntu resolute-security/universe amd64 Packages [779 kB]
+
+20% [4 Packages store 0 B] [7 Packages 283 kB/1874 kB 15%] [9 Packages 15.6 kB/779 kB 2%]
+                                                                                         
+20% [7 Packages 313 kB/1874 kB 17%] [9 Packages 33.2 kB/779 kB 4%]
+20% [8 Packages store 0 B] [7 Packages 313 kB/1874 kB 17%] [9 Packages 33.2 kB/779 kB 4%]
+                                                                                         
+21% [7 Packages 313 kB/1874 kB 17%] [9 Packages 38.8 kB/779 kB 5%]
+23% [7 Packages 567 kB/1874 kB 30%] [9 Packages 445 kB/779 kB 57%]
+24% [7 Packages 773 kB/1874 kB 41%] [9 Packages 732 kB/779 kB 94%]
+                                                                  
+24% [7 Packages 798 kB/1874 kB 43%]
+                                   
+Get:10 http://security.ubuntu.com/ubuntu resolute-security/restricted amd64 Packages [850 kB]
+
+24% [7 Packages 798 kB/1874 kB 43%] [10 Packages 6206 B/850 kB 1%]
+24% [9 Packages store 0 B] [7 Packages 798 kB/1874 kB 43%] [10 Packages 6206 B/850 kB 1%]
+                                                                                         
+26% [7 Packages 921 kB/1874 kB 49%] [10 Packages 300 kB/850 kB 35%]
+28% [7 Packages 1141 kB/1874 kB 61%] [10 Packages 642 kB/850 kB 76%]                                                                               706 kB/s 34s
+29% [7 Packages 1376 kB/1874 kB 73%]                                                                                                               706 kB/s 34s
+29% [10 Packages store 0 B] [7 Packages 1376 kB/1874 kB 73%]                                                                                       706 kB/s 34s
+31% [7 Packages 1862 kB/1874 kB 99%]                                                                                                               706 kB/s 33s
+                                                                                                                                                               
+Get:11 http://archive.ubuntu.com/ubuntu resolute/restricted amd64 Packages [189 kB]
+
+31% [11 Packages 34.5 kB/189 kB 18%]                                                                                                               706 kB/s 33s
+31% [7 Packages store 0 B] [11 Packages 34.5 kB/189 kB 18%]                                                                                        706 kB/s 33s
+31% [7 Packages store 0 B]                                                                                                                         706 kB/s 33s
+                                                                                                                                                               
+Get:12 http://archive.ubuntu.com/ubuntu resolute/universe amd64 Packages [20.1 MB]
+
+31% [7 Packages store 0 B] [12 Packages 1042 B/20.1 MB 0%]                                                                                         706 kB/s 33s
+32% [12 Packages 230 kB/20.1 MB 1%]                                                                                                                706 kB/s 32s
+32% [11 Packages store 0 B] [12 Packages 230 kB/20.1 MB 1%]                                                                                        706 kB/s 32s
+33% [12 Packages 284 kB/20.1 MB 1%]                                                                                                                706 kB/s 32s
+35% [12 Packages 1044 kB/20.1 MB 5%]                                                                                                               706 kB/s 31s
+37% [12 Packages 1855 kB/20.1 MB 9%]                                                                                                               706 kB/s 30s
+40% [12 Packages 2726 kB/20.1 MB 14%]                                                                                                              706 kB/s 29s
+42% [12 Packages 3416 kB/20.1 MB 17%]                                                                                                              706 kB/s 28s
+43% [12 Packages 3741 kB/20.1 MB 19%]                                                                                                              706 kB/s 28s
+44% [12 Packages 4267 kB/20.1 MB 21%]                                                                                                              706 kB/s 27s
+45% [12 Packages 4607 kB/20.1 MB 23%]                                                                                                              706 kB/s 26s
+46% [12 Packages 4854 kB/20.1 MB 24%]                                                                                                              706 kB/s 26s
+47% [12 Packages 5203 kB/20.1 MB 26%]                                                                                                             1032 kB/s 17s
+48% [12 Packages 5785 kB/20.1 MB 29%]                                                                                                             1032 kB/s 17s
+49% [12 Packages 6238 kB/20.1 MB 31%]                                                                                                             1032 kB/s 16s
+51% [12 Packages 6961 kB/20.1 MB 35%]                                                                                                             1032 kB/s 16s
+53% [12 Packages 7626 kB/20.1 MB 38%]                                                                                                             1032 kB/s 15s
+54% [12 Packages 7807 kB/20.1 MB 39%]                                                                                                             1032 kB/s 15s
+54% [12 Packages 7965 kB/20.1 MB 40%]                                                                                                             1032 kB/s 15s
+56% [12 Packages 8487 kB/20.1 MB 42%]                                                                                                             1032 kB/s 14s
+57% [12 Packages 8858 kB/20.1 MB 44%]                                                                                                             1032 kB/s 14s
+58% [12 Packages 9239 kB/20.1 MB 46%]                                                                                                             1032 kB/s 13s
+59% [12 Packages 9766 kB/20.1 MB 49%]                                                                                                             1032 kB/s 13s
+59% [12 Packages 9811 kB/20.1 MB 49%]                                                                                                             1032 kB/s 13s
+60% [12 Packages 10.2 MB/20.1 MB 50%]                                                                                                              822 kB/s 16s
+62% [12 Packages 10.8 MB/20.1 MB 54%]                                                                                                              822 kB/s 15s
+63% [12 Packages 11.2 MB/20.1 MB 56%]                                                                                                              822 kB/s 14s
+64% [12 Packages 11.5 MB/20.1 MB 57%]                                                                                                              822 kB/s 14s
+65% [12 Packages 11.8 MB/20.1 MB 59%]                                                                                                              822 kB/s 14s
+66% [12 Packages 12.2 MB/20.1 MB 61%]                                                                                                              822 kB/s 13s
+66% [12 Packages 12.4 MB/20.1 MB 62%]                                                                                                              822 kB/s 13s
+67% [12 Packages 12.8 MB/20.1 MB 64%]                                                                                                              822 kB/s 13s
+68% [12 Packages 13.2 MB/20.1 MB 66%]                                                                                                              822 kB/s 12s
+70% [12 Packages 13.7 MB/20.1 MB 68%]                                                                                                              822 kB/s 11s
+72% [12 Packages 14.4 MB/20.1 MB 72%]                                                                                                              822 kB/s 11s
+74% [12 Packages 15.2 MB/20.1 MB 76%]                                                                                                              822 kB/s 10s
+75% [12 Packages 15.5 MB/20.1 MB 77%]                                                                                                               881 kB/s 9s
+76% [12 Packages 15.9 MB/20.1 MB 79%]                                                                                                               881 kB/s 8s
+77% [12 Packages 16.3 MB/20.1 MB 81%]                                                                                                               881 kB/s 8s
+78% [12 Packages 16.7 MB/20.1 MB 83%]                                                                                                               881 kB/s 7s
+79% [12 Packages 17.1 MB/20.1 MB 85%]                                                                                                               881 kB/s 7s
+81% [12 Packages 17.8 MB/20.1 MB 88%]                                                                                                               881 kB/s 6s
+83% [12 Packages 18.4 MB/20.1 MB 91%]                                                                                                               881 kB/s 5s
+84% [12 Packages 19.0 MB/20.1 MB 94%]                                                                                                               881 kB/s 5s
+86% [12 Packages 19.5 MB/20.1 MB 97%]                                                                                                               881 kB/s 4s
+87% [12 Packages 19.9 MB/20.1 MB 99%]                                                                                                               881 kB/s 4s
+                                                                                                                                                               
+Get:13 http://archive.ubuntu.com/ubuntu resolute-updates/universe amd64 Packages [1023 kB]
+
+88% [13 Packages 42.2 kB/1023 kB 4%]                                                                                                                881 kB/s 3s
+88% [12 Packages store 0 B] [13 Packages 42.2 kB/1023 kB 4%]                                                                                        881 kB/s 3s
+89% [12 Packages store 0 B] [13 Packages 485 kB/1023 kB 47%]                                                                                        881 kB/s 3s
+90% [12 Packages store 0 B] [13 Packages 930 kB/1023 kB 91%]                                                                                        881 kB/s 2s
+90% [12 Packages store 0 B] [Waiting for headers]                                                                                                   881 kB/s 2s
+                                                                                                                                                               
+Get:14 http://archive.ubuntu.com/ubuntu resolute-updates/restricted amd64 Packages [977 kB]
+
+90% [12 Packages store 0 B] [14 Packages 8850 B/977 kB 1%]                                                                                          881 kB/s 2s
+91% [12 Packages store 0 B] [14 Packages 319 kB/977 kB 33%]                                                                                         934 kB/s 2s
+92% [12 Packages store 0 B] [14 Packages 607 kB/977 kB 62%]                                                                                         934 kB/s 1s
+93% [12 Packages store 0 B] [14 Packages 852 kB/977 kB 87%]                                                                                         934 kB/s 1s
+93% [12 Packages store 0 B] [Waiting for headers]                                                                                                   934 kB/s 1s
+                                                                                                                                                               
+Get:15 http://archive.ubuntu.com/ubuntu resolute-updates/multiverse amd64 Packages [40.9 kB]
+
+93% [12 Packages store 0 B] [15 Packages 12.1 kB/40.9 kB 30%]                                                                                       934 kB/s 1s
+93% [12 Packages store 0 B]                                                                                                                         934 kB/s 1s
+                                                                                                                                                               
+Get:16 http://archive.ubuntu.com/ubuntu resolute-updates/main amd64 Packages [1345 kB]
+
+93% [12 Packages store 0 B] [16 Packages 16.6 kB/1345 kB 1%]                                                                                        934 kB/s 1s
+94% [12 Packages store 0 B] [16 Packages 403 kB/1345 kB 30%]                                                                                        934 kB/s 1s
+96% [12 Packages store 0 B] [16 Packages 964 kB/1345 kB 72%]                                                                                        934 kB/s 0s
+97% [12 Packages store 0 B] [Waiting for headers]                                                                                                   934 kB/s 0s
+                                                                                                                                                               
+Get:17 http://archive.ubuntu.com/ubuntu resolute-backports/universe amd64 Packages [3308 B]
+
+97% [12 Packages store 0 B] [17 Packages 3308 B/3308 B 100%]                                                                                        934 kB/s 0s
+97% [12 Packages store 0 B]                                                                                                                         934 kB/s 0s
+97% [12 Packages store 0 B]                                                                                                                         934 kB/s 0s
+97% [12 Packages store 0 B]                                                                                                                         934 kB/s 0s
+97% [Working]                                                                                                                                       934 kB/s 0s
+97% [13 Packages store 0 B]                                                                                                                         934 kB/s 0s
+98% [Working]                                                                                                                                       934 kB/s 0s
+98% [14 Packages store 0 B]                                                                                                                         934 kB/s 0s
+98% [Working]                                                                                                                                       934 kB/s 0s
+98% [15 Packages store 0 B]                                                                                                                         934 kB/s 0s
+99% [Working]                                                                                                                                       934 kB/s 0s
+99% [16 Packages store 0 B]                                                                                                                         934 kB/s 0s
+99% [Working]                                                                                                                                       934 kB/s 0s
+99% [17 Packages store 0 B]                                                                                                                         934 kB/s 0s
+100% [Working]                                                                                                                                      934 kB/s 0s
+                                                                                                                                                               
+Fetched 29.2 MB in 36s (808 kB/s)
+
+Reading package lists... 0%
+
+Reading package lists... 0%
+
+Reading package lists... 0%
+
+Reading package lists... 6%
+
+Reading package lists... 6%
+
+Reading package lists... 11%
+
+Reading package lists... 28%
+
+Reading package lists... 45%
+
+Reading package lists... 60%
+
+Reading package lists... 67%
+
+Reading package lists... 73%
+
+Reading package lists... 73%
+
+Reading package lists... 74%
+
+Reading package lists... 74%
+
+Reading package lists... 75%
+
+Reading package lists... 75%
+
+Reading package lists... 75%
+
+Reading package lists... 80%
+
+Reading package lists... 80%
+
+Reading package lists... 84%
+
+Reading package lists... 84%
+
+Reading package lists... 88%
+
+Reading package lists... 88%
+
+Reading package lists... 88%
+
+Reading package lists... 88%
+
+Reading package lists... 88%
+
+Reading package lists... 88%
+
+Reading package lists... 92%
+
+Reading package lists... 92%
+
+Reading package lists... 94%
+
+Reading package lists... 96%
+
+Reading package lists... 96%
+
+Reading package lists... 99%
+
+Reading package lists... 99%
+
+Reading package lists... 99%
+
+Reading package lists... 99%
+
+Reading package lists... Done
+root@5bb800f7cb0a:/# apt-get install -y curl
+
+
+Reading package lists... 0%
+
+Reading package lists... 0%
+
+Reading package lists... 0%
+
+Reading package lists... 6%
+
+Reading package lists... 6%
+
+Reading package lists... 6%
+
+Reading package lists... 12%
+
+Reading package lists... 20%
+
+Reading package lists... 27%
+
+Reading package lists... 36%
+
+Reading package lists... 43%
+
+Reading package lists... 46%
+
+Reading package lists... 50%
+
+Reading package lists... 58%
+
+Reading package lists... 65%
+
+Reading package lists... 71%
+
+Reading package lists... 73%
+
+Reading package lists... 73%
+
+Reading package lists... 74%
+
+Reading package lists... 74%
+
+Reading package lists... 75%
+
+Reading package lists... 75%
+
+Reading package lists... 78%
+
+Reading package lists... 80%
+
+Reading package lists... 80%
+
+Reading package lists... 84%
+
+Reading package lists... 84%
+
+Reading package lists... 86%
+
+Reading package lists... 88%
+
+Reading package lists... 88%
+
+Reading package lists... 88%
+
+Reading package lists... 88%
+
+Reading package lists... 88%
+
+Reading package lists... 88%
+
+Reading package lists... 92%
+
+Reading package lists... 92%
+
+Reading package lists... 96%
+
+Reading package lists... 96%
+
+Reading package lists... 99%
+
+Reading package lists... 99%
+
+Reading package lists... 99%
+
+Reading package lists... 99%
+
+Reading package lists... 99%
+
+Reading package lists... Done
+
+Building dependency tree... 0%
+
+Building dependency tree... 0%
+
+Building dependency tree... 39%
+
+Building dependency tree... 50%
+
+Building dependency tree... 50%
+
+Building dependency tree... 56%
+
+Building dependency tree... 67%
+
+Building dependency tree... 77%
+
+Building dependency tree... 92%
+
+Building dependency tree... Done
+
+Reading state information... 0% 
+
+Reading state information... 0%
+
+Reading state information... Done
+
+Solving dependencies... 0%
+
+Solving dependencies... 10%
+
+Solving dependencies... Done
+The following additional packages will be installed:
+  bash-completion ca-certificates krb5-locales libbrotli1 libcurl4t64 libffi8 libgnutls30t64 libgssapi-krb5-2 libhogweed6t64 libidn2-0 libk5crypto3
+  libkeyutils1 libkrb5-3 libkrb5support0 libldap-common libldap2 libnettle8t64 libnghttp2-14 libp11-kit0 libpsl5t64 librtmp1 libsasl2-2 libsasl2-modules
+  libsasl2-modules-db libssh2-1t64 libtasn1-6 libunistring5 openssl publicsuffix
+Suggested packages:
+  gnutls-bin krb5-doc krb5-user libsasl2-modules-gssapi-mit | libsasl2-modules-gssapi-heimdal libsasl2-modules-ldap libsasl2-modules-otp libsasl2-modules-sql
+The following NEW packages will be installed:
+  bash-completion ca-certificates curl krb5-locales libbrotli1 libcurl4t64 libffi8 libgnutls30t64 libgssapi-krb5-2 libhogweed6t64 libidn2-0 libk5crypto3
+  libkeyutils1 libkrb5-3 libkrb5support0 libldap-common libldap2 libnettle8t64 libnghttp2-14 libp11-kit0 libpsl5t64 librtmp1 libsasl2-2 libsasl2-modules
+  libsasl2-modules-db libssh2-1t64 libtasn1-6 libunistring5 openssl publicsuffix
+0 upgraded, 30 newly installed, 0 to remove and 26 not upgraded.
+Need to get 6592 kB of archives.
+After this operation, 20.1 MB of additional disk space will be used.
+
+0% [Working]
+0% [Connected to archive.ubuntu.com (91.189.92.24)]
+                                                   
+0% [Waiting for headers]
+                        
+Get:1 http://archive.ubuntu.com/ubuntu resolute-updates/main amd64 openssl amd64 3.5.5-1ubuntu3.8 [1243 kB]
+
+0% [1 openssl 1126 B/1243 kB 0%]
+1% [1 openssl 120 kB/1243 kB 10%]
+4% [1 openssl 360 kB/1243 kB 29%]
+8% [1 openssl 629 kB/1243 kB 51%]
+13% [1 openssl 1059 kB/1243 kB 85%]
+                                   
+16% [Working]
+16% [Waiting for headers]
+                         
+Get:2 http://archive.ubuntu.com/ubuntu resolute-updates/main amd64 ca-certificates all 20261130ubuntu0.26.04.1 [131 kB]
+
+16% [2 ca-certificates 1128 B/131 kB 1%]
+17% [2 ca-certificates 92.3 kB/131 kB 71%]
+                                          
+18% [Working]
+18% [Connecting to archive.ubuntu.com]
+18% [Waiting for headers]                                                                                                                          219 kB/s 23s
+                                                                                                                                                               
+Get:3 http://archive.ubuntu.com/ubuntu resolute-updates/main amd64 krb5-locales all 1.22.1-2ubuntu4.4 [15.3 kB]
+
+18% [3 krb5-locales 13.9 kB/15.3 kB 91%]                                                                                                           219 kB/s 23s
+19% [Working]                                                                                                                                      219 kB/s 23s
+                                                                                                                                                               
+Get:4 http://archive.ubuntu.com/ubuntu resolute/main amd64 libffi8 amd64 3.5.2-4 [26.3 kB]
+
+19% [4 libffi8 5310 B/26.3 kB 20%]                                                                                                                 219 kB/s 23s
+20% [Waiting for headers]                                                                                                                          219 kB/s 23s
+                                                                                                                                                               
+Get:5 http://archive.ubuntu.com/ubuntu resolute/main amd64 libnettle8t64 amd64 3.10.2-1 [185 kB]
+
+20% [5 libnettle8t64 3928 B/185 kB 2%]                                                                                                             219 kB/s 23s
+21% [5 libnettle8t64 123 kB/185 kB 66%]                                                                                                            219 kB/s 23s
+23% [Waiting for headers]                                                                                                                          219 kB/s 22s
+                                                                                                                                                               
+Get:6 http://archive.ubuntu.com/ubuntu resolute/main amd64 libhogweed6t64 amd64 3.10.2-1 [201 kB]
+
+23% [6 libhogweed6t64 13.9 kB/201 kB 7%]                                                                                                           219 kB/s 22s
+26% [Waiting for headers]                                                                                                                          219 kB/s 21s
+                                                                                                                                                               
+Get:7 http://archive.ubuntu.com/ubuntu resolute/main amd64 libunistring5 amd64 1.3-2build1 [610 kB]
+
+26% [7 libunistring5 13.7 kB/610 kB 2%]                                                                                                            219 kB/s 21s
+28% [7 libunistring5 155 kB/610 kB 25%]                                                                                                            219 kB/s 21s
+33% [7 libunistring5 567 kB/610 kB 93%]                                                                                                            219 kB/s 19s
+34% [Working]                                                                                                                                      219 kB/s 19s
+                                                                                                                                                               
+Get:8 http://archive.ubuntu.com/ubuntu resolute/main amd64 libidn2-0 amd64 2.3.8-4build1 [67.6 kB]
+
+34% [8 libidn2-0 1129 B/67.6 kB 2%]                                                                                                                219 kB/s 19s
+35% [Working]                                                                                                                                      219 kB/s 18s
+                                                                                                                                                               
+Get:9 http://archive.ubuntu.com/ubuntu resolute/main amd64 libp11-kit0 amd64 0.26.2-2 [313 kB]
+
+35% [9 libp11-kit0 1128 B/313 kB 0%]                                                                                                               219 kB/s 18s
+39% [9 libp11-kit0 303 kB/313 kB 97%]                                                                                                              219 kB/s 17s
+40% [Working]                                                                                                                                      219 kB/s 17s
+                                                                                                                                                               
+Get:10 http://archive.ubuntu.com/ubuntu resolute/main amd64 libtasn1-6 amd64 4.21.0-2 [45.3 kB]
+
+40% [10 libtasn1-6 3930 B/45.3 kB 9%]                                                                                                              219 kB/s 17s
+41% [Working]                                                                                                                                      219 kB/s 17s
+                                                                                                                                                               
+Get:11 http://archive.ubuntu.com/ubuntu resolute-updates/main amd64 libgnutls30t64 amd64 3.8.12-2ubuntu1.1 [1029 kB]
+
+41% [11 libgnutls30t64 3967 B/1029 kB 0%]                                                                                                          243 kB/s 15s
+44% [11 libgnutls30t64 248 kB/1029 kB 24%]                                                                                                         243 kB/s 14s
+49% [11 libgnutls30t64 675 kB/1029 kB 66%]                                                                                                         243 kB/s 12s
+52% [11 libgnutls30t64 864 kB/1029 kB 84%]                                                                                                         243 kB/s 11s
+54% [Connecting to archive.ubuntu.com]                                                                                                             243 kB/s 11s
+54% [Connecting to archive.ubuntu.com (91.189.90.12)]                                                                                              243 kB/s 11s
+54% [Waiting for headers]                                                                                                                          243 kB/s 11s
+                                                                                                                                                               
+Get:12 http://archive.ubuntu.com/ubuntu resolute-updates/main amd64 libkrb5support0 amd64 1.22.1-2ubuntu4.4 [35.1 kB]
+
+54% [12 libkrb5support0 13.9 kB/35.1 kB 40%]                                                                                                       243 kB/s 11s
+55% [Working]                                                                                                                                      243 kB/s 11s
+                                                                                                                                                               
+Get:13 http://archive.ubuntu.com/ubuntu resolute-updates/main amd64 libk5crypto3 amd64 1.22.1-2ubuntu4.4 [82.0 kB]
+
+55% [13 libk5crypto3 1129 B/82.0 kB 1%]                                                                                                            243 kB/s 11s
+57% [Waiting for headers]                                                                                                                          243 kB/s 10s
+                                                                                                                                                               
+Get:14 http://archive.ubuntu.com/ubuntu resolute/main amd64 libkeyutils1 amd64 1.6.3-6ubuntu3 [10.6 kB]
+
+57% [14 libkeyutils1 2510 B/10.6 kB 24%]                                                                                                           243 kB/s 10s
+58% [Working]                                                                                                                                      243 kB/s 10s
+                                                                                                                                                               
+Get:15 http://archive.ubuntu.com/ubuntu resolute-updates/main amd64 libkrb5-3 amd64 1.22.1-2ubuntu4.4 [361 kB]
+
+58% [15 libkrb5-3 10.9 kB/361 kB 3%]                                                                                                               243 kB/s 10s
+60% [15 libkrb5-3 164 kB/361 kB 45%]                                                                                                               243 kB/s 10s
+62% [15 libkrb5-3 343 kB/361 kB 95%]                                                                                                                243 kB/s 9s
+63% [Working]                                                                                                                                       243 kB/s 9s
+                                                                                                                                                               
+Get:16 http://archive.ubuntu.com/ubuntu resolute-updates/main amd64 libgssapi-krb5-2 amd64 1.22.1-2ubuntu4.4 [147 kB]
+
+63% [16 libgssapi-krb5-2 0 B/147 kB 0%]                                                                                                             243 kB/s 9s
+65% [Working]                                                                                                                                       271 kB/s 7s
+65% [Connecting to archive.ubuntu.com (91.189.92.24)]                                                                                               271 kB/s 7s
+65% [Waiting for headers]                                                                                                                           271 kB/s 7s
+                                                                                                                                                               
+Get:17 http://archive.ubuntu.com/ubuntu resolute/main amd64 bash-completion all 1:2.16.0-8build1 [214 kB]
+
+65% [17 bash-completion 1128 B/214 kB 1%]                                                                                                           271 kB/s 7s
+66% [17 bash-completion 39.0 kB/214 kB 18%]                                                                                                         271 kB/s 7s
+67% [17 bash-completion 154 kB/214 kB 72%]                                                                                                          271 kB/s 7s
+69% [Working]                                                                                                                                       271 kB/s 6s
+69% [Connecting to archive.ubuntu.com (91.189.90.12)]                                                                                               271 kB/s 6s
+69% [Waiting for headers]                                                                                                                           271 kB/s 6s
+                                                                                                                                                               
+Get:18 http://archive.ubuntu.com/ubuntu resolute-updates/main amd64 libnghttp2-14 amd64 1.68.0-2ubuntu0.3 [71.2 kB]
+
+69% [18 libnghttp2-14 13.9 kB/71.2 kB 20%]                                                                                                          271 kB/s 6s
+70% [Working]                                                                                                                                       271 kB/s 6s
+                                                                                                                                                               
+Get:19 http://archive.ubuntu.com/ubuntu resolute/main amd64 libpsl5t64 amd64 0.21.2-1.1build2 [59.5 kB]
+
+70% [19 libpsl5t64 1130 B/59.5 kB 2%]                                                                                                               271 kB/s 6s
+71% [Waiting for headers]                                                                                                                           271 kB/s 6s
+                                                                                                                                                               
+Get:20 http://archive.ubuntu.com/ubuntu resolute/main amd64 publicsuffix all 20260129.1928-1 [139 kB]
+
+72% [20 publicsuffix 13.9 kB/139 kB 10%]                                                                                                            271 kB/s 6s
+74% [Waiting for headers]                                                                                                                           271 kB/s 5s
+                                                                                                                                                               
+Get:21 http://archive.ubuntu.com/ubuntu resolute-updates/main amd64 libbrotli1 amd64 1.2.0-3ubuntu0.1 [343 kB]
+
+74% [21 libbrotli1 1128 B/343 kB 0%]                                                                                                                271 kB/s 5s
+76% [21 libbrotli1 215 kB/343 kB 63%]                                                                                                               271 kB/s 5s
+79% [Working]                                                                                                                                       135 kB/s 9s
+                                                                                                                                                               
+Get:22 http://archive.ubuntu.com/ubuntu resolute-updates/main amd64 libsasl2-modules-db amd64 2.1.28+dfsg1-9ubuntu3.1 [18.5 kB]
+
+79% [22 libsasl2-modules-db 2510 B/18.5 kB 14%]                                                                                                     135 kB/s 9s
+80% [Waiting for headers]                                                                                                                           135 kB/s 9s
+                                                                                                                                                               
+Get:23 http://archive.ubuntu.com/ubuntu resolute-updates/main amd64 libsasl2-2 amd64 2.1.28+dfsg1-9ubuntu3.1 [54.0 kB]
+
+80% [23 libsasl2-2 2510 B/54.0 kB 5%]                                                                                                               135 kB/s 9s
+80% [23 libsasl2-2 6770 B/54.0 kB 13%]                                                                                                              135 kB/s 9s
+81% [Working]                                                                                                                                       135 kB/s 8s
+81% [Waiting for headers]                                                                                                                           135 kB/s 8s
+                                                                                                                                                               
+Get:24 http://archive.ubuntu.com/ubuntu resolute-updates/main amd64 libldap-common all 2.6.13+dfsg-0ubuntu0.26.04.1 [25.8 kB]
+
+81% [24 libldap-common 1130 B/25.8 kB 4%]                                                                                                           135 kB/s 8s
+82% [Working]                                                                                                                                       135 kB/s 8s
+                                                                                                                                                               
+Get:25 http://archive.ubuntu.com/ubuntu resolute-updates/main amd64 libldap2 amd64 2.6.13+dfsg-0ubuntu0.26.04.1 [194 kB]
+
+82% [25 libldap2 1128 B/194 kB 1%]                                                                                                                  135 kB/s 8s
+85% [Working]                                                                                                                                       135 kB/s 7s
+                                                                                                                                                               
+Get:26 http://archive.ubuntu.com/ubuntu resolute/main amd64 librtmp1 amd64 2.4+20151223.gitfa8646d.1-3 [59.0 kB]
+
+85% [26 librtmp1 1130 B/59.0 kB 2%]                                                                                                                 135 kB/s 7s
+86% [Working]                                                                                                                                       135 kB/s 6s
+                                                                                                                                                               
+Get:27 http://archive.ubuntu.com/ubuntu resolute-updates/main amd64 libssh2-1t64 amd64 1.11.1-1ubuntu0.26.04.4 [138 kB]
+
+86% [27 libssh2-1t64 2508 B/138 kB 2%]                                                                                                              135 kB/s 6s
+89% [Working]                                                                                                                                       135 kB/s 5s
+                                                                                                                                                               
+Get:28 http://archive.ubuntu.com/ubuntu resolute-updates/main amd64 libcurl4t64 amd64 8.18.0-1ubuntu2.9 [431 kB]
+
+89% [28 libcurl4t64 1128 B/431 kB 0%]                                                                                                               135 kB/s 5s
+93% [28 libcurl4t64 388 kB/431 kB 90%]                                                                                                              135 kB/s 2s
+95% [Working]                                                                                                                                       135 kB/s 2s
+                                                                                                                                                               
+Get:29 http://archive.ubuntu.com/ubuntu resolute-updates/main amd64 curl amd64 8.18.0-1ubuntu2.9 [272 kB]
+
+95% [29 curl 3908 B/272 kB 1%]                                                                                                                      135 kB/s 2s
+99% [Working]                                                                                                                                       135 kB/s 0s
+99% [Waiting for headers]                                                                                                                           135 kB/s 0s
+                                                                                                                                                               
+Get:30 http://archive.ubuntu.com/ubuntu resolute-updates/main amd64 libsasl2-modules amd64 2.1.28+dfsg1-9ubuntu3.1 [68.6 kB]
+
+99% [30 libsasl2-modules 1129 B/68.6 kB 2%]                                                                                                         135 kB/s 0s
+100% [Working]                                                                                                                                      135 kB/s 0s
+                                                                                                                                                               
+Fetched 6592 kB in 31s (216 kB/s)
+debconf: unable to initialize frontend: Dialog
+debconf: (No usable dialog-like program is installed, so the dialog based frontend cannot be used. at /usr/share/perl5/Debconf/FrontEnd/Dialog.pm line 79, <STDIN> line 30.)
+debconf: falling back to frontend: Readline
+debconf: unable to initialize frontend: Readline
+debconf: (Can't locate Term/ReadLine.pm in @INC (you may need to install the Term::ReadLine module) (@INC entries checked: /etc/perl /usr/local/lib/x86_64-linux-gnu/perl/5.40.1 /usr/local/share/perl/5.40.1 /usr/lib/x86_64-linux-gnu/perl5/5.40 /usr/share/perl5 /usr/lib/x86_64-linux-gnu/perl-base /usr/lib/x86_64-linux-gnu/perl/5.40 /usr/share/perl/5.40 /usr/local/lib/site_perl) at /usr/share/perl5/Debconf/FrontEnd/Readline.pm line 8, <STDIN> line 30.)
+debconf: falling back to frontend: Teletype
+Preconfiguring packages ...
+Selecting previously unselected package openssl.
+(Reading database ... 
+(Reading database ... 5%
+(Reading database ... 10%
+(Reading database ... 15%
+(Reading database ... 20%
+(Reading database ... 25%
+(Reading database ... 30%
+(Reading database ... 35%
+(Reading database ... 40%
+(Reading database ... 45%
+(Reading database ... 50%
+(Reading database ... 55%
+(Reading database ... 60%
+(Reading database ... 65%
+(Reading database ... 70%
+(Reading database ... 75%
+(Reading database ... 80%
+(Reading database ... 85%
+(Reading database ... 90%
+(Reading database ... 95%
+(Reading database ... 100%
+(Reading database ... 7789 files and directories currently installed.)
+Preparing to unpack .../00-openssl_3.5.5-1ubuntu3.8_amd64.deb ...
+Unpacking openssl (3.5.5-1ubuntu3.8) ...
+Selecting previously unselected package ca-certificates.
+Preparing to unpack .../01-ca-certificates_20261130ubuntu0.26.04.1_all.deb ...
+Unpacking ca-certificates (20261130ubuntu0.26.04.1) ...
+Selecting previously unselected package krb5-locales.
+Preparing to unpack .../02-krb5-locales_1.22.1-2ubuntu4.4_all.deb ...
+Unpacking krb5-locales (1.22.1-2ubuntu4.4) ...
+Selecting previously unselected package libffi8:amd64.
+Preparing to unpack .../03-libffi8_3.5.2-4_amd64.deb ...
+Unpacking libffi8:amd64 (3.5.2-4) ...
+Selecting previously unselected package libnettle8t64:amd64.
+Preparing to unpack .../04-libnettle8t64_3.10.2-1_amd64.deb ...
+Unpacking libnettle8t64:amd64 (3.10.2-1) ...
+Selecting previously unselected package libhogweed6t64:amd64.
+Preparing to unpack .../05-libhogweed6t64_3.10.2-1_amd64.deb ...
+Unpacking libhogweed6t64:amd64 (3.10.2-1) ...
+Selecting previously unselected package libunistring5:amd64.
+Preparing to unpack .../06-libunistring5_1.3-2build1_amd64.deb ...
+Unpacking libunistring5:amd64 (1.3-2build1) ...
+Selecting previously unselected package libidn2-0:amd64.
+Preparing to unpack .../07-libidn2-0_2.3.8-4build1_amd64.deb ...
+Unpacking libidn2-0:amd64 (2.3.8-4build1) ...
+Selecting previously unselected package libp11-kit0:amd64.
+Preparing to unpack .../08-libp11-kit0_0.26.2-2_amd64.deb ...
+Unpacking libp11-kit0:amd64 (0.26.2-2) ...
+Selecting previously unselected package libtasn1-6:amd64.
+Preparing to unpack .../09-libtasn1-6_4.21.0-2_amd64.deb ...
+Unpacking libtasn1-6:amd64 (4.21.0-2) ...
+Selecting previously unselected package libgnutls30t64:amd64.
+Preparing to unpack .../10-libgnutls30t64_3.8.12-2ubuntu1.1_amd64.deb ...
+Unpacking libgnutls30t64:amd64 (3.8.12-2ubuntu1.1) ...
+Selecting previously unselected package libkrb5support0:amd64.
+Preparing to unpack .../11-libkrb5support0_1.22.1-2ubuntu4.4_amd64.deb ...
+Unpacking libkrb5support0:amd64 (1.22.1-2ubuntu4.4) ...
+Selecting previously unselected package libk5crypto3:amd64.
+Preparing to unpack .../12-libk5crypto3_1.22.1-2ubuntu4.4_amd64.deb ...
+Unpacking libk5crypto3:amd64 (1.22.1-2ubuntu4.4) ...
+Selecting previously unselected package libkeyutils1:amd64.
+Preparing to unpack .../13-libkeyutils1_1.6.3-6ubuntu3_amd64.deb ...
+Unpacking libkeyutils1:amd64 (1.6.3-6ubuntu3) ...
+Selecting previously unselected package libkrb5-3:amd64.
+Preparing to unpack .../14-libkrb5-3_1.22.1-2ubuntu4.4_amd64.deb ...
+Unpacking libkrb5-3:amd64 (1.22.1-2ubuntu4.4) ...
+Selecting previously unselected package libgssapi-krb5-2:amd64.
+Preparing to unpack .../15-libgssapi-krb5-2_1.22.1-2ubuntu4.4_amd64.deb ...
+Unpacking libgssapi-krb5-2:amd64 (1.22.1-2ubuntu4.4) ...
+Selecting previously unselected package bash-completion.
+Preparing to unpack .../16-bash-completion_1%3a2.16.0-8build1_all.deb ...
+Unpacking bash-completion (1:2.16.0-8build1) ...
+Selecting previously unselected package libnghttp2-14:amd64.
+Preparing to unpack .../17-libnghttp2-14_1.68.0-2ubuntu0.3_amd64.deb ...
+Unpacking libnghttp2-14:amd64 (1.68.0-2ubuntu0.3) ...
+Selecting previously unselected package libpsl5t64:amd64.
+Preparing to unpack .../18-libpsl5t64_0.21.2-1.1build2_amd64.deb ...
+Unpacking libpsl5t64:amd64 (0.21.2-1.1build2) ...
+Selecting previously unselected package publicsuffix.
+Preparing to unpack .../19-publicsuffix_20260129.1928-1_all.deb ...
+Unpacking publicsuffix (20260129.1928-1) ...
+Selecting previously unselected package libbrotli1:amd64.
+Preparing to unpack .../20-libbrotli1_1.2.0-3ubuntu0.1_amd64.deb ...
+Unpacking libbrotli1:amd64 (1.2.0-3ubuntu0.1) ...
+Selecting previously unselected package libsasl2-modules-db:amd64.
+Preparing to unpack .../21-libsasl2-modules-db_2.1.28+dfsg1-9ubuntu3.1_amd64.deb ...
+Unpacking libsasl2-modules-db:amd64 (2.1.28+dfsg1-9ubuntu3.1) ...
+Selecting previously unselected package libsasl2-2:amd64.
+Preparing to unpack .../22-libsasl2-2_2.1.28+dfsg1-9ubuntu3.1_amd64.deb ...
+Unpacking libsasl2-2:amd64 (2.1.28+dfsg1-9ubuntu3.1) ...
+Selecting previously unselected package libldap-common.
+Preparing to unpack .../23-libldap-common_2.6.13+dfsg-0ubuntu0.26.04.1_all.deb ...
+Unpacking libldap-common (2.6.13+dfsg-0ubuntu0.26.04.1) ...
+Selecting previously unselected package libldap2:amd64.
+Preparing to unpack .../24-libldap2_2.6.13+dfsg-0ubuntu0.26.04.1_amd64.deb ...
+Unpacking libldap2:amd64 (2.6.13+dfsg-0ubuntu0.26.04.1) ...
+Selecting previously unselected package librtmp1:amd64.
+Preparing to unpack .../25-librtmp1_2.4+20151223.gitfa8646d.1-3_amd64.deb ...
+Unpacking librtmp1:amd64 (2.4+20151223.gitfa8646d.1-3) ...
+Selecting previously unselected package libssh2-1t64:amd64.
+Preparing to unpack .../26-libssh2-1t64_1.11.1-1ubuntu0.26.04.4_amd64.deb ...
+Unpacking libssh2-1t64:amd64 (1.11.1-1ubuntu0.26.04.4) ...
+Selecting previously unselected package libcurl4t64:amd64.
+Preparing to unpack .../27-libcurl4t64_8.18.0-1ubuntu2.9_amd64.deb ...
+Unpacking libcurl4t64:amd64 (8.18.0-1ubuntu2.9) ...
+Selecting previously unselected package curl.
+Preparing to unpack .../28-curl_8.18.0-1ubuntu2.9_amd64.deb ...
+Unpacking curl (8.18.0-1ubuntu2.9) ...
+Selecting previously unselected package libsasl2-modules:amd64.
+Preparing to unpack .../29-libsasl2-modules_2.1.28+dfsg1-9ubuntu3.1_amd64.deb ...
+Unpacking libsasl2-modules:amd64 (2.1.28+dfsg1-9ubuntu3.1) ...
+Setting up libkeyutils1:amd64 (1.6.3-6ubuntu3) ...
+Setting up libbrotli1:amd64 (1.2.0-3ubuntu0.1) ...
+Setting up libsasl2-modules:amd64 (2.1.28+dfsg1-9ubuntu3.1) ...
+Setting up libnghttp2-14:amd64 (1.68.0-2ubuntu0.3) ...
+Setting up krb5-locales (1.22.1-2ubuntu4.4) ...
+Setting up libldap-common (2.6.13+dfsg-0ubuntu0.26.04.1) ...
+Setting up libkrb5support0:amd64 (1.22.1-2ubuntu4.4) ...
+Setting up libsasl2-modules-db:amd64 (2.1.28+dfsg1-9ubuntu3.1) ...
+Setting up libnettle8t64:amd64 (3.10.2-1) ...
+Setting up bash-completion (1:2.16.0-8build1) ...
+Setting up libunistring5:amd64 (1.3-2build1) ...
+Setting up libk5crypto3:amd64 (1.22.1-2ubuntu4.4) ...
+Setting up libsasl2-2:amd64 (2.1.28+dfsg1-9ubuntu3.1) ...
+Setting up libffi8:amd64 (3.5.2-4) ...
+Setting up libhogweed6t64:amd64 (3.10.2-1) ...
+Setting up libtasn1-6:amd64 (4.21.0-2) ...
+Setting up libkrb5-3:amd64 (1.22.1-2ubuntu4.4) ...
+Setting up libssh2-1t64:amd64 (1.11.1-1ubuntu0.26.04.4) ...
+Setting up openssl (3.5.5-1ubuntu3.8) ...
+Setting up publicsuffix (20260129.1928-1) ...
+Setting up libldap2:amd64 (2.6.13+dfsg-0ubuntu0.26.04.1) ...
+Setting up libidn2-0:amd64 (2.3.8-4build1) ...
+Setting up ca-certificates (20261130ubuntu0.26.04.1) ...
+debconf: unable to initialize frontend: Dialog
+debconf: (No usable dialog-like program is installed, so the dialog based frontend cannot be used. at /usr/share/perl5/Debconf/FrontEnd/Dialog.pm line 79.)
+debconf: falling back to frontend: Readline
+debconf: unable to initialize frontend: Readline
+debconf: (Can't locate Term/ReadLine.pm in @INC (you may need to install the Term::ReadLine module) (@INC entries checked: /etc/perl /usr/local/lib/x86_64-linux-gnu/perl/5.40.1 /usr/local/share/perl/5.40.1 /usr/lib/x86_64-linux-gnu/perl5/5.40 /usr/share/perl5 /usr/lib/x86_64-linux-gnu/perl-base /usr/lib/x86_64-linux-gnu/perl/5.40 /usr/share/perl/5.40 /usr/local/lib/site_perl) at /usr/share/perl5/Debconf/FrontEnd/Readline.pm line 8.)
+debconf: falling back to frontend: Teletype
+Updating certificates in /etc/ssl/certs...
+112 added, 0 removed; done.
+Running hooks in /etc/ca-certificates/update.d...
+done.
+Setting up libp11-kit0:amd64 (0.26.2-2) ...
+Setting up libgssapi-krb5-2:amd64 (1.22.1-2ubuntu4.4) ...
+Setting up libgnutls30t64:amd64 (3.8.12-2ubuntu1.1) ...
+Setting up libpsl5t64:amd64 (0.21.2-1.1build2) ...
+Setting up librtmp1:amd64 (2.4+20151223.gitfa8646d.1-3) ...
+Setting up libcurl4t64:amd64 (8.18.0-1ubuntu2.9) ...
+Setting up curl (8.18.0-1ubuntu2.9) ...
+Processing triggers for libc-bin (2.43-2ubuntu2.7) ...
+root@5bb800f7cb0a:/# curl --version
+
+curl 8.18.0 (x86_64-pc-linux-gnu) libcurl/8.18.0 OpenSSL/3.5.5 zlib/1.3.1 brotli/1.2.0 zstd/1.5.7 libidn2/2.3.8 libpsl/0.21.2 libssh2/1.11.1 nghttp2/1.68.0 librtmp/2.3 mit-krb5/1.22.1 OpenLDAP/2.6.13
+Release-Date: 2026-01-07, security patched: 8.18.0-1ubuntu2.9
+Protocols: dict file ftp ftps gopher gophers http https imap imaps ipfs ipns ldap ldaps mqtt pop3 pop3s rtmp rtsp scp sftp smb smbs smtp smtps telnet tftp ws wss
+Features: alt-svc AsynchDNS brotli GSS-API HSTS HTTP2 HTTPS-proxy IDN IPv6 Kerberos Largefile libz NTLM PSL SPNEGO SSL threadsafe TLS-SRP UnixSockets zstd
+root@5bb800f7cb0a:/# exit
+
+exit
+[exit 0]
+```

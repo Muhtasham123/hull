@@ -1,6 +1,7 @@
 import { assertMachineIsValid } from '../testing/assert-machine-is-valid';
 import { TEST_NOW_MS } from '../testing/machine-with';
 import { createMachine } from './create-machine';
+import { HOST_ENVIRONMENT } from './host-environment';
 
 describe('createMachine', () => {
   it('has the three built-in networks and nothing else', () => {
@@ -29,7 +30,7 @@ describe('createMachine', () => {
         user: 'student',
         hostname: 'hull',
         currentDirectory: '/home/student',
-        env: { HOME: '/home/student', USER: 'student' },
+        env: HOST_ENVIRONMENT,
       },
     ]);
     expect(machine.hostFiles['/home/student']?.kind).toBe('directory');

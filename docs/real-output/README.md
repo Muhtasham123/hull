@@ -12,6 +12,7 @@ These files are the ground truth for the simulated shell. They were recorded by 
 | [06-help-and-flags.md](06-help-and-flags.md) | Every `--help` text of phase 1, flag and argument errors, unknown commands, prune prompts, which stream each text goes to |
 | [07-images.md](07-images.md) | Pulls of every catalogue image, `images` with each option, `history`, `inspect`, `tag`, `rmi`, `image prune`, `system df` |
 | [08-containers.md](08-containers.md) | `run`, `create`, `ps`, `logs`, `exec`, `top`, `stats`, `port`, `diff`, `cp`, `update`, `inspect`, the life cycle commands and their errors, catalogue images at work |
+| [09-image-files.md](09-image-files.md) | Files inside each catalogue image: names, owners, sizes, times, link counts and the text of a few files, as data for the catalogue |
 
 ## Oddities to know before copying
 

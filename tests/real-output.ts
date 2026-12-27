@@ -98,12 +98,21 @@ function readPrintedOutput(lines: readonly string[], firstIndex: number) {
   };
 }
 
-/** The recorded step of a command typed in one of the bash sessions of a file. */
-export function findBashStep(fileName: string, command: string): RecordedShellStep {
+/** Every recorded step of a command typed in the bash sessions of a file, in order. */
+export function findBashSteps(fileName: string, command: string): RecordedShellStep[] {
   const steps = readRecordedBlocks(fileName)
     .filter((block) => block.lines.some((line) => BASH_PROMPT.test(line)))
-    .flatMap(readBashSession);
-  const step = steps.find((candidate) => candidate.command === command);
+    .flatMap(readBashSession)
+    .filter((candidate) => candidate.command === command);
+  if (steps.length === 0) {
+    throw new Error(`No bash session step "${command}" in docs/real-output/${fileName}.`);
+  }
+  return steps;
+}
+
+/** The first recorded step of a command typed in one of the bash sessions of a file. */
+export function findBashStep(fileName: string, command: string): RecordedShellStep {
+  const [step] = findBashSteps(fileName, command);
   if (step === undefined) {
     throw new Error(`No bash session step "${command}" in docs/real-output/${fileName}.`);
   }
