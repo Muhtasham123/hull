@@ -1,0 +1,202 @@
+/** Everything that exists on the simulated computer. Plain data, safe to save as JSON. */
+export interface Machine {
+  /** Makes generated IDs different between labs but the same between runs. */
+  seed: string;
+  /** Goes up by one for every applied event. Used to generate unique IDs. */
+  eventCount: number;
+  images: Record<string, Image>;
+  containers: Record<string, Container>;
+  networks: Record<string, Network>;
+  volumes: Record<string, Volume>;
+  buildCache: Record<string, BuildCacheEntry>;
+  /** Registries the simulated computer can reach, by host name. */
+  registries: Record<string, Registry>;
+  /** Files on the student's own computer, by absolute path. */
+  hostFiles: FileTree;
+  /** The shells that are open. The last one is active. The first is always the host. */
+  sessions: [HostSession, ...ShellSession[]];
+}
+
+export type FileTree = Record<string, FileEntry>;
+
+export type FileEntry =
+  | { kind: 'directory'; mode: string; owner: string }
+  | { kind: 'file'; mode: string; owner: string; content: string; sizeBytes: number };
+
+export interface Image {
+  /** Full digest, starting with "sha256:". */
+  id: string;
+  /** Full names such as "nginx:alpine". Empty when the image is dangling. */
+  tags: string[];
+  layers: ImageLayer[];
+  /** Compressed size, as downloaded. */
+  contentSizeBytes: number;
+  /** Size on disk after unpacking, including the compressed copy. */
+  diskUsageBytes: number;
+  createdAtMs: number;
+  config: ImageConfig;
+  /** What the main process does when a container starts. */
+  behaviourId: BehaviourId;
+}
+
+export interface ImageLayer {
+  digest: string;
+  /** The Dockerfile instruction, as shown by "docker history". */
+  createdBy: string;
+  sizeBytes: number;
+  /** True for ENV, CMD and similar, which add settings but no files. */
+  isMetadataOnly: boolean;
+}
+
+export interface ImageConfig {
+  env: Record<string, string>;
+  entrypoint: string[];
+  cmd: string[];
+  workingDir: string;
+  user: string;
+  /** For example "80/tcp". */
+  exposedPorts: string[];
+  volumePaths: string[];
+  labels: Record<string, string>;
+  healthcheck: Healthcheck | null;
+}
+
+export interface Healthcheck {
+  test: string[];
+  intervalMs: number;
+  timeoutMs: number;
+  retries: number;
+  startPeriodMs: number;
+}
+
+export type BehaviourId =
+  | 'one-shot'
+  | 'interactive-shell'
+  | 'web-server'
+  | 'database'
+  | 'cache'
+  | 'node-app'
+  | 'python-app'
+  | 'crash-on-start';
+
+export type ContainerStatus = 'created' | 'running' | 'paused' | 'restarting' | 'exited' | 'dead';
+export type HealthStatus = 'none' | 'starting' | 'healthy' | 'unhealthy';
+
+export interface Container {
+  id: string;
+  name: string;
+  imageId: string;
+  /** The name the student typed, shown in the IMAGE column. */
+  imageReference: string;
+  command: string[];
+  status: ContainerStatus;
+  health: HealthStatus;
+  exitCode: number | null;
+  createdAtMs: number;
+  startedAtMs: number | null;
+  finishedAtMs: number | null;
+  /** When the main process will end by itself. Null when it runs until stopped. */
+  exitsAtMs: number | null;
+  env: Record<string, string>;
+  workingDir: string;
+  user: string;
+  ports: PublishedPort[];
+  mounts: Mount[];
+  endpoints: NetworkEndpoint[];
+  limits: ResourceLimits;
+  restartPolicy: RestartPolicy;
+  isAutoRemoved: boolean;
+  isDetached: boolean;
+  hasTty: boolean;
+  labels: Record<string, string>;
+  /** Files added or changed since the image: the writable layer. */
+  writableLayer: FileTree;
+  logs: LogLine[];
+}
+
+export interface PublishedPort {
+  hostIp: string;
+  hostPort: number;
+  containerPort: number;
+  protocol: 'tcp' | 'udp';
+}
+
+export type Mount =
+  | { kind: 'volume'; volumeName: string; target: string; isReadOnly: boolean }
+  | { kind: 'bind'; hostPath: string; target: string; isReadOnly: boolean }
+  | { kind: 'tmpfs'; target: string; sizeBytes: number | null };
+
+export interface NetworkEndpoint {
+  networkId: string;
+  ipAddress: string;
+  aliases: string[];
+}
+
+export interface ResourceLimits {
+  memoryBytes: number | null;
+  cpus: number | null;
+  pids: number | null;
+}
+
+export type RestartPolicy =
+  | { kind: 'no' }
+  | { kind: 'always' }
+  | { kind: 'unless-stopped' }
+  | { kind: 'on-failure'; maxRetries: number | null };
+
+export interface LogLine {
+  atMs: number;
+  stream: 'stdout' | 'stderr';
+  text: string;
+}
+
+export interface Network {
+  id: string;
+  name: string;
+  driver: 'bridge' | 'host' | 'null' | 'overlay';
+  subnet: string | null;
+  gateway: string | null;
+  isInternal: boolean;
+  createdAtMs: number;
+  labels: Record<string, string>;
+}
+
+export interface Volume {
+  name: string;
+  createdAtMs: number;
+  files: FileTree;
+  labels: Record<string, string>;
+}
+
+export interface BuildCacheEntry {
+  key: string;
+  layer: ImageLayer;
+  lastUsedAtMs: number;
+}
+
+export interface Registry {
+  host: string;
+  requiresLogin: boolean;
+  isLoggedIn: boolean;
+  /** Repository name to the images it holds, by tag. */
+  repositories: Record<string, Record<string, Image>>;
+}
+
+export interface HostSession {
+  kind: 'host';
+  user: string;
+  hostname: string;
+  currentDirectory: string;
+  env: Record<string, string>;
+}
+
+export interface ContainerSession {
+  kind: 'container';
+  containerId: string;
+  shell: 'sh' | 'bash';
+  currentDirectory: string;
+  /** True when leaving this shell also stops the container. */
+  isMainProcess: boolean;
+}
+
+export type ShellSession = HostSession | ContainerSession;
