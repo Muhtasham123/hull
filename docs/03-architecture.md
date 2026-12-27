@@ -1,0 +1,177 @@
+# 03. Application architecture
+
+How the parts fit together and why. Diagrams for everything here are in [07-diagrams.md](07-diagrams.md). Exact types are in [08-simulator-spec.md](08-simulator-spec.md).
+
+## 1. The big picture
+
+The product is a static website. Pages are built once, uploaded, and served as files. Everything interactive happens in the student's browser.
+
+There are two worlds on a lesson page:
+
+- **Content** is HTML made by Astro at build time: theory, navigation, glossary. It works without JavaScript.
+- **The workspace** is one React application placed on the page: shell, machine view, file editor and lab panel. It loads after the text is readable.
+
+## 2. The one idea everything depends on
+
+**A command is turned into a plan before anything is shown.**
+
+```text
+"docker run -d nginx"
+        |
+        v
+   [ simulator ]  works out everything that will happen, instantly, without side effects
+        |
+        v
+   [ plan ]       an ordered list of steps; each step holds
+                    - events     what changes in the machine
+                    - output     what the shell prints
+                    - narration  one plain sentence for the student
+                    - duration   how long it takes at normal speed
+        |
+        v
+   [ playback ]   plays one step at a time
+        |                     |                       |
+        v                     v                       v
+  applies events       prints output          animates the same events
+  to the machine       in the shell           in the machine view
+```
+
+What this gives us:
+
+- **Output and animation cannot disagree.** They are two views of one step.
+- **Speed control, step mode and looking back are simple.** They only change how the plan is played.
+- **Testing is simple.** A test asks for a plan and checks it. No browser, no waiting.
+- **Adding a command is one job.** Write the handler; the shell, animation and labs already understand its events.
+
+## 3. Layers
+
+Each layer may only import from layers below it. ESLint enforces the important ones.
+
+| # | Layer | Folder | Knows about | Must not know about |
+|---|---|---|---|---|
+| 6 | Pages | `src/pages`, `src/layouts` | Everything below | |
+| 5 | Content | `src/content`, `src/labs` | Engine types, workspace component | How the workspace is built |
+| 4 | Features | `src/features` | Stores, engine, shared components | Pages, content |
+| 3 | Stores | `src/stores` | Engine | React components |
+| 2 | Shared components | `src/components` | Only their own props | Engine, stores, features |
+| 1 | Engine | `src/engine` | Nothing but TypeScript, `immer` and `yaml` | React, the browser, the DOM, time, randomness |
+
+**The engine is the heart of the product.** It is a pure library: given a machine and a line of text, it returns a plan. It never reads the clock, never uses `Math.random`, never touches `window`. The current time is passed in, and IDs are derived from a seed. The same input always gives the same result, which is what makes hundreds of commands testable.
+
+## 4. Engine modules
+
+| Module | Folder | Job |
+|---|---|---|
+| Shell language | `engine/shell` | Splits a line into words and operators, handles quotes, variables, `$(...)`, pipes and redirection |
+| Command registry | `engine/commands/registry.ts` | Finds the command for `docker container ls`, `docker ps` and other aliases |
+| Option parser | `engine/commands/option-parser.ts` | Reads flags using each command's definition, and produces Docker's exact flag errors |
+| Command handlers | `engine/commands/docker`, `compose`, `host`, `in-container` | One file per command. Each returns a plan. |
+| Plan builder | `engine/plan` | Helper that handlers use to add steps while seeing the machine as it will be at that point |
+| Machine reducer | `engine/state` | Applies one event to the machine. The only place where the machine changes. |
+| Dockerfile | `engine/dockerfile` | Parses Dockerfiles, works out cache hits, produces layers |
+| Compose | `engine/compose` | Parses and validates Compose files, works out start order |
+| Catalogue | `engine/catalogue` | Data for the simulated images in the simulated registry |
+| Behaviours | `engine/behaviours` | What the main process of each image does: logs, listening ports, exit codes |
+| Formatters | `engine/format` | Tables, sizes, ages, IDs, exactly as Docker prints them |
+| Suggestions | `engine/suggest` | Tab completion and "did you mean" |
+
+## 5. The shell session
+
+`planLine` handles a whole line, not just one command.
+
+1. Parse the line. A syntax error becomes a one-step plan that prints a Bash-style error with exit code 2.
+2. Take the first command. Expand variables. For each `$(...)`, plan the inner command quietly, keep its events and use its text.
+3. Find the handler from the current session: the host shell, or a container's shell after `docker exec -it`.
+4. Ask the handler for a plan, working on the machine as it is after everything so far.
+5. For a pipe, send the left side's final text to the text filter on the right. The left side's events stay, but its output is not printed.
+6. For `&&`, `||` and `;`, decide from the exit code whether to continue, then repeat.
+7. Join all steps into a single plan.
+
+Because planning is instant and pure, a line such as `docker rm -f $(docker ps -aq) && docker volume prune -f` becomes one plan that plays from start to end.
+
+## 6. Playback
+
+Playback lives in `src/features/playback` and is driven by the workspace store.
+
+| State | Meaning | Prompt |
+|---|---|---|
+| `idle` | Waiting for a command | Active |
+| `playing` | Steps are being applied one after another | Locked; Ctrl+C works |
+| `paused` | Step mode is on, or the student pressed pause | Locked; Next and Ctrl+C work |
+| `attached` | A foreground container or `logs -f` is still running | Locked; Ctrl+C works |
+
+Rules:
+
+- A step is applied completely or not at all. **After every step the machine must make sense**, because the student may stop there.
+- Ctrl+C while playing drops the remaining steps, prints `^C` and returns the prompt with exit code 130.
+- Ctrl+C while attached asks the engine for an interrupt plan. For `docker run` in the foreground that stops the container. For `docker logs -f` it only stops following.
+- **Looking back** shows saved snapshots of the last plan. It changes what is displayed, never the machine. Typing a new command returns to the present.
+- At instant speed, all steps are applied together and the view jumps to the end state.
+
+### Time
+
+The machine stores real timestamps, so `docker ps` can say "Up 3 minutes". Some things happen later on their own: a container running `sleep 5` exits, a health check passes. The engine offers `planElapsedTime(machine, nowMs)`, which returns the events that are due. The store calls it before each command and once per second while the page is visible. No timers live inside the engine.
+
+## 7. State
+
+| State | Lives in | Saved in browser | Notes |
+|---|---|---|---|
+| Machine: images, containers, networks, volumes, files, shell sessions | `workspace-store` | Yes, per lab | Changed only by applying events |
+| Current plan, snapshots, playback state | `workspace-store` | No | A reload lands on the last completed step |
+| Lab task results and command history | `workspace-store` | History only | Task results are worked out from the machine |
+| Finished lessons and tasks, last lesson | `progress-store` | Yes | |
+| Speed, step mode, text size, reduced motion choice | `settings-store` | Yes | |
+| Text on the terminal screen | xterm.js | No | On reload the shell prints a short "session restored" line |
+
+**Saved data** goes through `src/lib/storage.ts`, which is the only file allowed to touch `localStorage`. It adds a version number, checks the shape with a schema when loading, and falls back to defaults if data is missing, damaged or storage is blocked. Formats are in [08-simulator-spec.md, section 12](08-simulator-spec.md#12-saved-data).
+
+## 8. The machine view
+
+The view never decides what happened. It answers two questions, each with a pure function:
+
+1. **What is there?** `buildScene(machine, sceneId, focus)` returns nodes and lines with positions.
+2. **What just moved?** `cuesForEvent(event)` returns a list of motions, such as "a packet travels from A to B".
+
+React draws the scene as SVG and Motion plays the cues. Details are in [09-animation-spec.md](09-animation-spec.md).
+
+## 9. Lessons and labs
+
+- A **lesson** is an MDX file with a checked header (title, module, order, lab, scene). See [10-curriculum.md](10-curriculum.md).
+- A **lab** is a TypeScript file: starting machine, starting files, tasks and hints. A task has a function that looks at the machine and answers yes or no. It checks the **result**, so any correct route counts.
+- A lesson names its lab. The page passes only the lab ID to the workspace, which loads that lab's file on demand.
+
+## 10. Loading and performance
+
+- Theory HTML arrives first. The workspace uses `client:only="react"`, with a same-sized placeholder so nothing jumps.
+- The file editor is loaded the first time a file is opened.
+- Each lab is its own chunk.
+- The two fonts are preloaded and limited to the Latin character set.
+- Budget for a lesson page: under 100 KB of JavaScript before the workspace, under 450 KB compressed in total. Check with the build report; if a budget has to change, record it in [14-decisions.md](14-decisions.md).
+
+## 11. Errors
+
+| Kind | Example | What happens |
+|---|---|---|
+| Student mistake | Wrong container name | A normal plan with Docker's error text and exit code. Not a JavaScript error. |
+| Unsupported feature | `docker plugin install` | A normal plan: "This simulator does not support `docker plugin install` yet." plus a link to the command reference. Exit code 1. |
+| Bug in our code | Reducer gets an unknown container ID | The engine throws. The workspace error boundary shows "The simulator hit a bug" with a Reset lab button. The page text keeps working. |
+| Storage blocked | Private browsing | A single notice, then everything runs without saving |
+
+## 12. Security
+
+The site has no secrets, no accounts and no server, which removes most risks. What remains:
+
+- Student input is only ever parsed by our own code. Never use `eval`, `new Function` or `dangerouslySetInnerHTML`.
+- Text written to the terminal from student files has control characters removed first, so a file cannot take over the screen.
+- An imported progress file is checked against the schema before use.
+- Response headers are set in `public/_headers`, see [12-deployment.md](12-deployment.md).
+
+## 13. How to extend it
+
+| To add | Do this |
+|---|---|
+| A command | Capture real output, add a definition and handler, register it, write tests. Only add an event if no existing one fits. |
+| A simulated image | Add an entry to `engine/catalogue` and choose a behaviour |
+| A lesson | Add an MDX file and a lab file. No other code changes. |
+| A scene | Add a scene builder and register it. Reuse existing motions. |
+| Another tool, such as `kubectl` | Add a folder under `engine/commands` with its own events. Shell, playback and labs stay as they are. |

@@ -1,0 +1,1111 @@
+# 08. Simulator specification
+
+The contract for `src/engine`. The code blocks with a file path are complete and have been compiled and tested together; copy them as they are, then extend them.
+
+**Target versions:** Docker Engine 29.10 and Docker Compose 5.8, on Linux. Exact output samples are in [real-output](real-output/README.md).
+
+## 1. Machine
+
+```ts title="src/engine/types/machine.ts"
+/** Everything that exists on the simulated computer. Plain data, safe to save as JSON. */
+export interface Machine {
+  /** Makes generated IDs different between labs but the same between runs. */
+  seed: string;
+  /** Goes up by one for every applied event. Used to generate unique IDs. */
+  eventCount: number;
+  images: Record<string, Image>;
+  containers: Record<string, Container>;
+  networks: Record<string, Network>;
+  volumes: Record<string, Volume>;
+  buildCache: Record<string, BuildCacheEntry>;
+  /** Registries the simulated computer can reach, by host name. */
+  registries: Record<string, Registry>;
+  /** Files on the student's own computer, by absolute path. */
+  hostFiles: FileTree;
+  /** The shells that are open. The last one is active. The first is always the host. */
+  sessions: [HostSession, ...ShellSession[]];
+}
+
+export type FileTree = Record<string, FileEntry>;
+
+export type FileEntry =
+  | { kind: 'directory'; mode: string; owner: string }
+  | { kind: 'file'; mode: string; owner: string; content: string; sizeBytes: number };
+
+export interface Image {
+  /** Full digest, starting with "sha256:". */
+  id: string;
+  /** Full names such as "nginx:alpine". Empty when the image is dangling. */
+  tags: string[];
+  layers: ImageLayer[];
+  /** Compressed size, as downloaded. */
+  contentSizeBytes: number;
+  /** Size on disk after unpacking, including the compressed copy. */
+  diskUsageBytes: number;
+  createdAtMs: number;
+  config: ImageConfig;
+  /** What the main process does when a container starts. */
+  behaviourId: BehaviourId;
+}
+
+export interface ImageLayer {
+  digest: string;
+  /** The Dockerfile instruction, as shown by "docker history". */
+  createdBy: string;
+  sizeBytes: number;
+  /** True for ENV, CMD and similar, which add settings but no files. */
+  isMetadataOnly: boolean;
+}
+
+export interface ImageConfig {
+  env: Record<string, string>;
+  entrypoint: string[];
+  cmd: string[];
+  workingDir: string;
+  user: string;
+  /** For example "80/tcp". */
+  exposedPorts: string[];
+  volumePaths: string[];
+  labels: Record<string, string>;
+  healthcheck: Healthcheck | null;
+}
+
+export interface Healthcheck {
+  test: string[];
+  intervalMs: number;
+  timeoutMs: number;
+  retries: number;
+  startPeriodMs: number;
+}
+
+export type BehaviourId =
+  | 'one-shot'
+  | 'interactive-shell'
+  | 'web-server'
+  | 'database'
+  | 'cache'
+  | 'node-app'
+  | 'python-app'
+  | 'crash-on-start';
+
+export type ContainerStatus = 'created' | 'running' | 'paused' | 'restarting' | 'exited' | 'dead';
+export type HealthStatus = 'none' | 'starting' | 'healthy' | 'unhealthy';
+
+export interface Container {
+  id: string;
+  name: string;
+  imageId: string;
+  /** The name the student typed, shown in the IMAGE column. */
+  imageReference: string;
+  command: string[];
+  status: ContainerStatus;
+  health: HealthStatus;
+  exitCode: number | null;
+  createdAtMs: number;
+  startedAtMs: number | null;
+  finishedAtMs: number | null;
+  /** When the main process will end by itself. Null when it runs until stopped. */
+  exitsAtMs: number | null;
+  env: Record<string, string>;
+  workingDir: string;
+  user: string;
+  ports: PublishedPort[];
+  mounts: Mount[];
+  endpoints: NetworkEndpoint[];
+  limits: ResourceLimits;
+  restartPolicy: RestartPolicy;
+  isAutoRemoved: boolean;
+  isDetached: boolean;
+  hasTty: boolean;
+  labels: Record<string, string>;
+  /** Files added or changed since the image: the writable layer. */
+  writableLayer: FileTree;
+  logs: LogLine[];
+}
+
+export interface PublishedPort {
+  hostIp: string;
+  hostPort: number;
+  containerPort: number;
+  protocol: 'tcp' | 'udp';
+}
+
+export type Mount =
+  | { kind: 'volume'; volumeName: string; target: string; isReadOnly: boolean }
+  | { kind: 'bind'; hostPath: string; target: string; isReadOnly: boolean }
+  | { kind: 'tmpfs'; target: string; sizeBytes: number | null };
+
+export interface NetworkEndpoint {
+  networkId: string;
+  ipAddress: string;
+  aliases: string[];
+}
+
+export interface ResourceLimits {
+  memoryBytes: number | null;
+  cpus: number | null;
+  pids: number | null;
+}
+
+export type RestartPolicy =
+  | { kind: 'no' }
+  | { kind: 'always' }
+  | { kind: 'unless-stopped' }
+  | { kind: 'on-failure'; maxRetries: number | null };
+
+export interface LogLine {
+  atMs: number;
+  stream: 'stdout' | 'stderr';
+  text: string;
+}
+
+export interface Network {
+  id: string;
+  name: string;
+  driver: 'bridge' | 'host' | 'null' | 'overlay';
+  subnet: string | null;
+  gateway: string | null;
+  isInternal: boolean;
+  createdAtMs: number;
+  labels: Record<string, string>;
+}
+
+export interface Volume {
+  name: string;
+  createdAtMs: number;
+  files: FileTree;
+  labels: Record<string, string>;
+}
+
+export interface BuildCacheEntry {
+  key: string;
+  layer: ImageLayer;
+  lastUsedAtMs: number;
+}
+
+export interface Registry {
+  host: string;
+  requiresLogin: boolean;
+  isLoggedIn: boolean;
+  /** Repository name to the images it holds, by tag. */
+  repositories: Record<string, Record<string, Image>>;
+}
+
+export interface HostSession {
+  kind: 'host';
+  user: string;
+  hostname: string;
+  currentDirectory: string;
+  env: Record<string, string>;
+}
+
+export interface ContainerSession {
+  kind: 'container';
+  containerId: string;
+  shell: 'sh' | 'bash';
+  currentDirectory: string;
+  /** True when leaving this shell also stops the container. */
+  isMainProcess: boolean;
+}
+
+export type ShellSession = HostSession | ContainerSession;
+```
+
+### Rules the machine always obeys
+
+These are checked by `assertMachineIsValid(machine)` in tests, after every step of every plan.
+
+1. Every container's `imageId` exists in `images`.
+2. Container names are unique, and so are network and volume names.
+3. No two running containers publish the same host IP, port and protocol.
+4. An IP address is used once per network and lies inside its subnet.
+5. `bridge`, `host` and `none` networks always exist.
+6. A running container has `startedAtMs` and no `finishedAtMs`. An exited one has both, and an `exitCode`.
+7. An image tag belongs to one image.
+8. Every named volume in a mount exists.
+
+## 2. Events
+
+Events say **what happened**, in the past tense. There are two kinds:
+
+- **State events** change the machine.
+- **Trace events** start with `trace.` and change nothing. They describe activity that students should see but that leaves no mark, such as a request to the daemon or a DNS lookup.
+
+```ts title="src/engine/types/events.ts"
+import type {
+  BuildCacheEntry,
+  Container,
+  FileEntry,
+  HealthStatus,
+  Image,
+  LogLine,
+  Network,
+  NetworkEndpoint,
+  ShellSession,
+  Volume,
+} from './machine';
+
+export type MachineEvent = StateEvent | TraceEvent;
+
+export type StateEvent =
+  // Images
+  | { type: 'image.added'; image: Image }
+  | { type: 'image.tagged'; imageId: string; tag: string }
+  | { type: 'image.untagged'; imageId: string; tag: string }
+  | { type: 'image.removed'; imageId: string }
+  | { type: 'build-cache.stored'; entry: BuildCacheEntry }
+  | { type: 'build-cache.cleared' }
+  // Registries
+  | { type: 'registry.logged-in'; host: string }
+  | { type: 'registry.logged-out'; host: string }
+  | { type: 'registry.image-pushed'; host: string; repository: string; tag: string; image: Image }
+  // Containers
+  | { type: 'container.created'; container: Container }
+  | { type: 'container.started'; containerId: string; atMs: number; exitsAtMs: number | null }
+  | { type: 'container.paused'; containerId: string }
+  | { type: 'container.unpaused'; containerId: string }
+  | { type: 'container.exited'; containerId: string; atMs: number; exitCode: number }
+  | { type: 'container.renamed'; containerId: string; name: string }
+  | { type: 'container.removed'; containerId: string }
+  | { type: 'container.health-changed'; containerId: string; health: HealthStatus }
+  | { type: 'container.logged'; containerId: string; lines: LogLine[] }
+  | { type: 'container.file-written'; containerId: string; path: string; entry: FileEntry }
+  | { type: 'container.file-deleted'; containerId: string; path: string }
+  // Networks
+  | { type: 'network.created'; network: Network }
+  | { type: 'network.removed'; networkId: string }
+  | { type: 'network.connected'; containerId: string; endpoint: NetworkEndpoint }
+  | { type: 'network.disconnected'; containerId: string; networkId: string }
+  // Volumes
+  | { type: 'volume.created'; volume: Volume }
+  | { type: 'volume.removed'; volumeName: string }
+  | { type: 'volume.file-written'; volumeName: string; path: string; entry: FileEntry }
+  | { type: 'volume.file-deleted'; volumeName: string; path: string }
+  // Student's computer and shell
+  | { type: 'host.file-written'; path: string; entry: FileEntry }
+  | { type: 'host.file-deleted'; path: string }
+  | { type: 'session.opened'; session: ShellSession }
+  | { type: 'session.closed' }
+  | { type: 'session.directory-changed'; path: string }
+  | { type: 'session.variable-set'; name: string; value: string };
+
+export type TraceEvent =
+  | { type: 'trace.api-request'; method: string; path: string }
+  | { type: 'trace.registry-request'; host: string; purpose: 'manifest' | 'login' | 'search' }
+  | { type: 'trace.layer-download'; host: string; digest: string; sizeBytes: number }
+  | { type: 'trace.layer-extract'; digest: string }
+  | { type: 'trace.layer-upload'; host: string; digest: string; alreadyExists: boolean }
+  | { type: 'trace.build-context-sent'; fileCount: number; sizeBytes: number }
+  | { type: 'trace.build-step'; instruction: string; layerDigest: string | null; isCached: boolean }
+  | { type: 'trace.namespaces-created'; containerId: string; namespaces: string[] }
+  | { type: 'trace.cgroup-created'; containerId: string }
+  | { type: 'trace.filesystem-mounted'; containerId: string; layerCount: number }
+  | { type: 'trace.process-signal'; containerId: string; signal: 'SIGTERM' | 'SIGKILL' | 'SIGINT' }
+  | { type: 'trace.port-conflict'; hostPort: number; holderContainerId: string }
+  | { type: 'trace.dns-lookup'; containerId: string; name: string; answer: string | null }
+  | {
+      type: 'trace.packet';
+      from: PacketEnd;
+      to: PacketEnd;
+      label: string;
+      isDelivered: boolean;
+    };
+
+export type PacketEnd =
+  { kind: 'host' } | { kind: 'internet' } | { kind: 'container'; containerId: string };
+```
+
+**Adding an event:** first check whether an existing one fits. If not, add it to the union. TypeScript then fails in the reducer and in `cuesForEvent` until both handle it.
+
+## 3. Plans
+
+```ts title="src/engine/types/plan.ts"
+import type { MachineEvent } from './events';
+
+export type OutputTone = 'normal' | 'error' | 'dim' | 'success' | 'warning' | 'info' | 'hint';
+
+export interface OutputLine {
+  stream: 'stdout' | 'stderr';
+  text: string;
+  tone: OutputTone;
+  /**
+   * Lines with the same key replace each other on screen, the way "docker pull"
+   * updates its progress. Null for ordinary lines.
+   */
+  replaceKey: string | null;
+}
+
+export interface ExecutionStep {
+  /** Short name for the step list, such as "Pull layer 2 of 3". */
+  title: string;
+  /** One plain sentence for the student. Null hides the step from step mode. */
+  narration: string | null;
+  events: MachineEvent[];
+  output: OutputLine[];
+  /** Duration at 1x speed. */
+  durationMs: number;
+}
+
+export type Attachment =
+  | { kind: 'foreground-container'; containerIds: string[] }
+  | { kind: 'following-logs'; containerIds: string[] };
+
+export interface CommandPlan {
+  steps: ExecutionStep[];
+  exitCode: number;
+  /** Set when the command keeps running after its last step. */
+  attachment: Attachment | null;
+}
+```
+
+**Durations.** A whole command should feel lively, not realistic: normally 0.6 to 4 seconds at 1x, and never more than 8. A pull that takes 30 seconds in real life takes about 3 here. Steps that only print text take 0.
+
+## 4. Applying events
+
+```ts title="src/engine/state/apply-event.ts"
+import { produce } from 'immer';
+import type { MachineEvent } from '../types/events';
+import type { Container, Machine } from '../types/machine';
+
+/** Returns the machine as it is after one event. The machine passed in is not changed. */
+export function applyEvent(machine: Machine, event: MachineEvent): Machine {
+  return produce(machine, (draft) => {
+    draft.eventCount += 1;
+    changeMachine(draft, event);
+  });
+}
+
+export function applyEvents(machine: Machine, events: readonly MachineEvent[]): Machine {
+  return events.reduce(applyEvent, machine);
+}
+
+/*
+ * This switch is long on purpose: it lists every change that can happen, in one place.
+ * When a case grows past a few lines, move its body to the matching "*-events.ts" file.
+ */
+// eslint-disable-next-line complexity
+function changeMachine(draft: Machine, event: MachineEvent): void {
+  switch (event.type) {
+    // Images
+    case 'image.added':
+      draft.images[event.image.id] = event.image;
+      return;
+    case 'image.tagged':
+      moveTag(draft, event.imageId, event.tag);
+      return;
+    case 'image.untagged': {
+      const image = requireEntry(draft.images, event.imageId, 'image');
+      image.tags = image.tags.filter((tag) => tag !== event.tag);
+      return;
+    }
+    case 'image.removed':
+      removeEntry(draft.images, event.imageId);
+      return;
+    case 'build-cache.stored':
+      draft.buildCache[event.entry.key] = event.entry;
+      return;
+    case 'build-cache.cleared':
+      draft.buildCache = {};
+      return;
+
+    // Registries
+    case 'registry.logged-in':
+      requireEntry(draft.registries, event.host, 'registry').isLoggedIn = true;
+      return;
+    case 'registry.logged-out':
+      requireEntry(draft.registries, event.host, 'registry').isLoggedIn = false;
+      return;
+    case 'registry.image-pushed': {
+      const registry = requireEntry(draft.registries, event.host, 'registry');
+      const tags = (registry.repositories[event.repository] ??= {});
+      tags[event.tag] = event.image;
+      return;
+    }
+
+    // Containers
+    case 'container.created':
+      draft.containers[event.container.id] = event.container;
+      return;
+    case 'container.started': {
+      const container = requireContainer(draft, event.containerId);
+      container.status = 'running';
+      container.startedAtMs = event.atMs;
+      container.finishedAtMs = null;
+      container.exitCode = null;
+      container.exitsAtMs = event.exitsAtMs;
+      return;
+    }
+    case 'container.paused':
+      requireContainer(draft, event.containerId).status = 'paused';
+      return;
+    case 'container.unpaused':
+      requireContainer(draft, event.containerId).status = 'running';
+      return;
+    case 'container.exited': {
+      const container = requireContainer(draft, event.containerId);
+      container.status = 'exited';
+      container.health = 'none';
+      container.exitCode = event.exitCode;
+      container.finishedAtMs = event.atMs;
+      container.exitsAtMs = null;
+      return;
+    }
+    case 'container.renamed':
+      requireContainer(draft, event.containerId).name = event.name;
+      return;
+    case 'container.removed':
+      removeEntry(draft.containers, event.containerId);
+      return;
+    case 'container.health-changed':
+      requireContainer(draft, event.containerId).health = event.health;
+      return;
+    case 'container.logged':
+      requireContainer(draft, event.containerId).logs.push(...event.lines);
+      return;
+    case 'container.file-written':
+      requireContainer(draft, event.containerId).writableLayer[event.path] = event.entry;
+      return;
+    case 'container.file-deleted':
+      removeEntry(requireContainer(draft, event.containerId).writableLayer, event.path);
+      return;
+
+    // Networks
+    case 'network.created':
+      draft.networks[event.network.id] = event.network;
+      return;
+    case 'network.removed':
+      removeEntry(draft.networks, event.networkId);
+      return;
+    case 'network.connected':
+      requireContainer(draft, event.containerId).endpoints.push(event.endpoint);
+      return;
+    case 'network.disconnected': {
+      const container = requireContainer(draft, event.containerId);
+      container.endpoints = container.endpoints.filter(
+        (endpoint) => endpoint.networkId !== event.networkId,
+      );
+      return;
+    }
+
+    // Volumes
+    case 'volume.created':
+      draft.volumes[event.volume.name] = event.volume;
+      return;
+    case 'volume.removed':
+      removeEntry(draft.volumes, event.volumeName);
+      return;
+    case 'volume.file-written':
+      requireEntry(draft.volumes, event.volumeName, 'volume').files[event.path] = event.entry;
+      return;
+    case 'volume.file-deleted':
+      removeEntry(requireEntry(draft.volumes, event.volumeName, 'volume').files, event.path);
+      return;
+
+    // Student's computer and shell
+    case 'host.file-written':
+      draft.hostFiles[event.path] = event.entry;
+      return;
+    case 'host.file-deleted':
+      removeEntry(draft.hostFiles, event.path);
+      return;
+    case 'session.opened':
+      draft.sessions.push(event.session);
+      return;
+    case 'session.closed':
+      if (draft.sessions.length === 1) {
+        throw new Error('The host shell cannot be closed.');
+      }
+      draft.sessions.pop();
+      return;
+    case 'session.directory-changed':
+      activeSession(draft).currentDirectory = event.path;
+      return;
+    case 'session.variable-set':
+      draft.sessions[0].env[event.name] = event.value;
+      return;
+
+    // Trace events describe activity that leaves no mark on the machine.
+    case 'trace.api-request':
+    case 'trace.registry-request':
+    case 'trace.layer-download':
+    case 'trace.layer-extract':
+    case 'trace.layer-upload':
+    case 'trace.build-context-sent':
+    case 'trace.build-step':
+    case 'trace.namespaces-created':
+    case 'trace.cgroup-created':
+    case 'trace.filesystem-mounted':
+    case 'trace.process-signal':
+    case 'trace.port-conflict':
+    case 'trace.dns-lookup':
+    case 'trace.packet':
+      return;
+  }
+}
+
+/** A tag points to one image, so giving it to a new image takes it from the old one. */
+function moveTag(draft: Machine, imageId: string, tag: string): void {
+  for (const image of Object.values(draft.images)) {
+    image.tags = image.tags.filter((existingTag) => existingTag !== tag);
+  }
+  requireEntry(draft.images, imageId, 'image').tags.push(tag);
+}
+
+function activeSession(draft: Machine): Machine['sessions'][number] {
+  return draft.sessions.at(-1) ?? draft.sessions[0];
+}
+
+function requireContainer(draft: Machine, containerId: string): Container {
+  return requireEntry(draft.containers, containerId, 'container');
+}
+
+/** Finds an entry or stops. A missing entry here is a bug in a handler, not a student mistake. */
+function requireEntry<Entry>(entries: Record<string, Entry>, key: string, label: string): Entry {
+  const entry = entries[key];
+  if (entry === undefined) {
+    throw new Error(`Event refers to a ${label} that does not exist: ${key}`);
+  }
+  return entry;
+}
+
+function removeEntry(entries: Record<string, unknown>, key: string): void {
+  // The keys are data created at run time, so a computed delete is the right tool.
+  // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+  delete entries[key];
+}
+```
+
+```ts title="src/engine/state/create-machine.ts"
+import { createId } from '../format/id';
+import type { Machine, Network } from '../types/machine';
+
+/** Creates a computer with Docker freshly installed and nothing pulled yet. */
+export function createMachine(seed: string, nowMs: number): Machine {
+  const builtInNetworks = [
+    createBuiltInNetwork(seed, 'bridge', 'bridge', nowMs),
+    createBuiltInNetwork(seed, 'host', 'host', nowMs),
+    createBuiltInNetwork(seed, 'none', 'null', nowMs),
+  ];
+
+  return {
+    seed,
+    eventCount: 0,
+    images: {},
+    containers: {},
+    networks: Object.fromEntries(builtInNetworks.map((network) => [network.id, network])),
+    volumes: {},
+    buildCache: {},
+    registries: {
+      'docker.io': {
+        host: 'docker.io',
+        requiresLogin: false,
+        isLoggedIn: false,
+        repositories: {},
+      },
+    },
+    hostFiles: {
+      '/home/student': { kind: 'directory', mode: 'drwxr-xr-x', owner: 'student' },
+    },
+    sessions: [
+      {
+        kind: 'host',
+        user: 'student',
+        hostname: 'hull',
+        currentDirectory: '/home/student',
+        env: { HOME: '/home/student', USER: 'student' },
+      },
+    ],
+  };
+}
+
+function createBuiltInNetwork(
+  seed: string,
+  name: string,
+  driver: Network['driver'],
+  nowMs: number,
+): Network {
+  const hasSubnet = driver === 'bridge';
+  return {
+    id: createId(seed, 0, `network:${name}`),
+    name,
+    driver,
+    subnet: hasSubnet ? '172.17.0.0/16' : null,
+    gateway: hasSubnet ? '172.17.0.1' : null,
+    isInternal: false,
+    createdAtMs: nowMs,
+    labels: {},
+  };
+}
+```
+
+```ts title="src/engine/format/id.ts"
+const ID_LENGTH = 64;
+const SHORT_ID_LENGTH = 12;
+const HEX_DIGITS_PER_ROUND = 8;
+
+/**
+ * Creates a 64-character hexadecimal ID, like the ones Docker prints.
+ * The same inputs always give the same ID, which keeps tests and saved labs stable.
+ * This is for display only and is not cryptographically secure.
+ */
+export function createId(seed: string, eventCount: number, purpose: string): string {
+  let id = '';
+  for (let round = 0; id.length < ID_LENGTH; round += 1) {
+    const hash = hashText(`${seed}|${String(eventCount)}|${purpose}|${String(round)}`);
+    id += hash.toString(16).padStart(HEX_DIGITS_PER_ROUND, '0');
+  }
+  return id;
+}
+
+export function shortenId(id: string): string {
+  return id.replace(/^sha256:/, '').slice(0, SHORT_ID_LENGTH);
+}
+
+/** FNV-1a followed by a final mix, so that similar inputs give very different results. */
+function hashText(text: string): number {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  hash ^= hash >>> 16;
+  hash = Math.imul(hash, 0x85ebca6b);
+  hash ^= hash >>> 13;
+  hash = Math.imul(hash, 0xc2b2ae35);
+  hash ^= hash >>> 16;
+  return hash >>> 0;
+}
+```
+
+## 5. Building a plan
+
+```ts title="src/engine/plan/plan-builder.ts"
+import { applyEvents } from '../state/apply-event';
+import type { MachineEvent } from '../types/events';
+import type { Machine } from '../types/machine';
+import type { Attachment, CommandPlan, ExecutionStep, OutputLine, OutputTone } from '../types/plan';
+
+export interface StepInput {
+  title: string;
+  narration?: string | null;
+  events?: MachineEvent[];
+  output?: OutputLine[];
+  durationMs?: number;
+}
+
+/**
+ * Collects the steps of one command.
+ *
+ * After each step, "machine" is the machine as it will be at that point, so a handler
+ * can create a network in one step and read it back in the next.
+ */
+export class PlanBuilder {
+  private readonly steps: ExecutionStep[] = [];
+  private workingMachine: Machine;
+
+  constructor(machine: Machine) {
+    this.workingMachine = machine;
+  }
+
+  get machine(): Machine {
+    return this.workingMachine;
+  }
+
+  addStep(input: StepInput): void {
+    const events = input.events ?? [];
+    this.workingMachine = applyEvents(this.workingMachine, events);
+    this.steps.push({
+      title: input.title,
+      narration: input.narration ?? null,
+      events,
+      output: input.output ?? [],
+      durationMs: input.durationMs ?? 0,
+    });
+  }
+
+  succeed(attachment: Attachment | null = null): CommandPlan {
+    return { steps: this.steps, exitCode: 0, attachment };
+  }
+
+  /** Ends the command with an error message, and an optional hint in our own words. */
+  fail(message: string, exitCode: number, hint?: string): CommandPlan {
+    const output = message.split('\n').map((text) => createLine(text, 'error', 'stderr'));
+    if (hint !== undefined) {
+      output.push(createLine(`hint: ${hint}`, 'hint', 'stderr'));
+    }
+    this.addStep({ title: 'Error', narration: hint ?? null, output });
+    return { steps: this.steps, exitCode, attachment: null };
+  }
+}
+
+export function createLine(
+  text: string,
+  tone: OutputTone = 'normal',
+  stream: OutputLine['stream'] = 'stdout',
+): OutputLine {
+  return { stream, text, tone, replaceKey: null };
+}
+```
+
+## 6. Commands
+
+```ts title="src/engine/types/command.ts"
+import type { Machine } from './machine';
+import type { CommandPlan } from './plan';
+
+export interface OptionDefinition {
+  /** Long name without dashes, such as "publish". */
+  name: string;
+  /** One letter, such as "p". */
+  shortName?: string;
+  kind: 'flag' | 'text' | 'number' | 'list' | 'key-value';
+  /** Shown in help, such as "string" or "list". */
+  valueLabel?: string;
+  description: string;
+}
+
+export interface CommandDefinition {
+  /** Full path, such as ["docker", "volume", "create"]. */
+  path: readonly string[];
+  /** Other paths that run the same command. */
+  aliases?: readonly (readonly string[])[];
+  summary: string;
+  usage: string;
+  options: readonly OptionDefinition[];
+  minArguments: number;
+  maxArguments: number | null;
+  plan: (input: ParsedCommand, context: CommandContext) => CommandPlan;
+}
+
+export interface ParsedCommand {
+  arguments: readonly string[];
+  options: Readonly<Record<string, OptionValue>>;
+}
+
+export type OptionValue = boolean | string | number | readonly string[];
+
+export interface CommandContext {
+  machine: Machine;
+  nowMs: number;
+  /** Text piped in from the command on the left, or null. */
+  stdin: string | null;
+}
+```
+
+### Example: a complete command
+
+Use this as the pattern for every handler.
+
+```ts title="src/engine/commands/docker/volume/create.ts"
+import { createId } from '../../../format/id';
+import { createLine, PlanBuilder } from '../../../plan/plan-builder';
+import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
+import type { CommandPlan } from '../../../types/plan';
+
+const VALID_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_.-]+$/;
+
+export const volumeCreateCommand: CommandDefinition = {
+  path: ['docker', 'volume', 'create'],
+  summary: 'Create a volume',
+  usage: 'docker volume create [OPTIONS] [VOLUME]',
+  options: [
+    {
+      name: 'label',
+      kind: 'key-value',
+      valueLabel: 'list',
+      description: 'Set metadata for a volume',
+    },
+  ],
+  minArguments: 0,
+  maxArguments: 1,
+  plan: planVolumeCreate,
+};
+
+function planVolumeCreate(input: ParsedCommand, context: CommandContext): CommandPlan {
+  const builder = new PlanBuilder(context.machine);
+  const { seed, eventCount } = context.machine;
+  const name = input.arguments[0] ?? createId(seed, eventCount, 'volume');
+
+  builder.addStep({
+    title: 'Ask the daemon',
+    narration: 'The docker command asks the Docker daemon to create a volume.',
+    events: [{ type: 'trace.api-request', method: 'POST', path: '/volumes/create' }],
+    durationMs: 400,
+  });
+
+  if (!VALID_NAME.test(name)) {
+    return builder.fail(
+      `Error response from daemon: create ${name}: "${name}" includes invalid characters for a local volume name, only "[a-zA-Z0-9][a-zA-Z0-9_.-]" are allowed. If you intended to pass a host directory, use absolute path`,
+      1,
+      'use letters, numbers, dots, dashes and underscores only.',
+    );
+  }
+
+  // Docker accepts the name of an existing volume and simply prints it again.
+  const alreadyExists = context.machine.volumes[name] !== undefined;
+
+  builder.addStep({
+    title: alreadyExists ? 'Volume already exists' : 'Create the volume',
+    narration: alreadyExists
+      ? `A volume named ${name} is already there, so Docker leaves it as it is.`
+      : `Docker makes a folder for ${name} that outlives any container.`,
+    events: alreadyExists
+      ? []
+      : [
+          {
+            type: 'volume.created',
+            volume: {
+              name,
+              createdAtMs: context.nowMs,
+              files: {},
+              labels: readLabels(input.options['label']),
+            },
+          },
+        ],
+    output: [createLine(name)],
+    durationMs: 500,
+  });
+
+  return builder.succeed();
+}
+
+function readLabels(value: ParsedCommand['options'][string] | undefined): Record<string, string> {
+  if (!Array.isArray(value)) {
+    return {};
+  }
+  return Object.fromEntries(
+    value.map((label: string) => {
+      const [key = '', ...rest] = label.split('=');
+      return [key, rest.join('=')];
+    }),
+  );
+}
+```
+
+```ts title="src/engine/commands/docker/volume/create.test.ts"
+import { applyEvents } from '../../../state/apply-event';
+import { createMachine } from '../../../state/create-machine';
+import type { Machine } from '../../../types/machine';
+import type { CommandPlan } from '../../../types/plan';
+import { volumeCreateCommand } from './create';
+
+const NOW_MS = Date.UTC(2027, 0, 1);
+
+function planCreate(machine: Machine, ...names: string[]): CommandPlan {
+  const input = { arguments: names, options: {} };
+  return volumeCreateCommand.plan(input, { machine, nowMs: NOW_MS, stdin: null });
+}
+
+function finish(machine: Machine, plan: CommandPlan): Machine {
+  return applyEvents(
+    machine,
+    plan.steps.flatMap((step) => step.events),
+  );
+}
+
+function readOutput(plan: CommandPlan): string[] {
+  return plan.steps.flatMap((step) => step.output.map((line) => line.text));
+}
+
+describe('docker volume create', () => {
+  it('creates the volume and prints its name', () => {
+    const machine = createMachine('test', NOW_MS);
+    const plan = planCreate(machine, 'appdata');
+
+    expect(readOutput(plan)).toEqual(['appdata']);
+    expect(plan.exitCode).toBe(0);
+    expect(finish(machine, plan).volumes['appdata']?.createdAtMs).toBe(NOW_MS);
+  });
+
+  it('keeps the files of a volume that already exists', () => {
+    const machine = createMachine('test', NOW_MS);
+    const first = finish(machine, planCreate(machine, 'appdata'));
+    const second = planCreate(first, 'appdata');
+
+    expect(readOutput(second)).toEqual(['appdata']);
+    expect(finish(first, second).volumes).toEqual(first.volumes);
+  });
+
+  it('makes up a 64-character name when none is given', () => {
+    const plan = planCreate(createMachine('test', NOW_MS));
+
+    expect(readOutput(plan)[0]).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('rejects a name with a slash', () => {
+    const machine = createMachine('test', NOW_MS);
+    const plan = planCreate(machine, 'my/data');
+
+    expect(plan.exitCode).toBe(1);
+    expect(readOutput(plan)[0]).toContain('includes invalid characters');
+    expect(finish(machine, plan).volumes).toEqual({});
+  });
+
+  it('does not change the machine it was given', () => {
+    const machine = createMachine('test', NOW_MS);
+    const before = structuredClone(machine);
+    planCreate(machine, 'appdata');
+
+    expect(machine).toEqual(before);
+  });
+});
+```
+
+## 7. Steps of the important commands
+
+Handlers must produce these steps in this order. The right column is what the student should learn from watching.
+
+### `docker run -d -p 8080:80 --name web nginx:alpine`
+
+| # | Step | Events | Lesson |
+|---|---|---|---|
+| 1 | Ask the daemon | `trace.api-request` | The CLI only sends a request. The daemon does the work. |
+| 2 | Look for the image | none | Local images come first |
+| 3 | Pull, if missing | As for `docker pull` | Images come from a registry |
+| 4 | Create the container | `container.created` | A container is an image plus a thin writable layer |
+| 5 | Mount volumes, if any | `volume.created` when missing | |
+| 6 | Prepare the filesystem | `trace.filesystem-mounted` | Layers are stacked, not copied |
+| 7 | Isolate the process | `trace.namespaces-created`, `trace.cgroup-created` | It is a normal process with its own view |
+| 8 | Connect the network | `network.connected` | It gets its own IP address |
+| 9 | Start the process | `container.started`, `container.logged` | The container lives as long as this process |
+| 10 | Print the ID, or attach | | `-d` returns the prompt |
+
+Failure points: name in use before step 4 (exit 125); port in use after step 4, which **leaves the container in Created state** and shows `trace.port-conflict` (exit 125); command not found at step 9 (exit 127).
+
+### `docker pull nginx:alpine`
+
+1. `trace.api-request`. 2. `trace.registry-request` for the manifest. 3. For each missing layer, `trace.layer-download`. Up to three run in the same step. Layers that already exist print `Already exists`. 4. For each layer, `trace.layer-extract`. 5. `image.added` and `image.tagged`, then digest and status lines.
+
+### `docker build -t app .`
+
+1. `trace.api-request`. 2. `trace.build-context-sent`, minus files matched by `.dockerignore`. 3. Per instruction: `trace.build-step`, then `build-cache.stored` when not cached. 4. `image.added` and `image.tagged`. If the tag was on another image, that one becomes dangling.
+
+### `docker stop web`
+
+1. `trace.api-request`. 2. `trace.process-signal` with SIGTERM. 3. If the behaviour ignores SIGTERM, wait, then SIGKILL (exit code 137). 4. `container.exited`. 5. With `--rm`, `container.removed`.
+
+### `curl localhost:8080` on the host
+
+1. `trace.packet` from host to container, with the published port in the label. 2. The behaviour decides the reply. 3. `trace.packet` back. 4. `container.logged` with an access log line. If nothing is published: `curl: (7) Failed to connect to localhost port 8080 after 0 ms: Couldn't connect to server`, exit code 7.
+
+### `ping cache` or `curl http://cache` inside a container
+
+1. `trace.dns-lookup`. The answer is null on the default `bridge` network, or when the two containers share no network. 2. Packets, or the error `ping: bad address 'cache'`.
+
+### `docker compose up -d`
+
+1. Read and validate the file. 2. Create the network. 3. Create the volumes. 4. Pull or build. 5. Create and start services in dependency order; services with no dependency between them share a step. 6. With `condition: service_healthy`, wait for `container.health-changed`. Running it again changes only what differs.
+
+## 8. Command list
+
+Everything the curriculum uses. **Phase** says when it is built. Anything not listed gives the "not supported" message.
+
+### Docker
+
+| Command | Options | Phase |
+|---|---|---|
+| `run` | `-d -i -t --name --rm -p -P -e --env-file -v --mount --tmpfs --network --network-alias -w -u --entrypoint -m --memory --cpus --pids-limit --restart --read-only --cap-add --cap-drop --security-opt --health-cmd --health-interval -l --hostname --init --pull` | 1, rest as lessons need |
+| `create` | Same as `run`, without `-d` | 1 |
+| `ps`, `container ls` | `-a -q -n -l -s --no-trunc --filter --format` | 1 |
+| `start`, `stop`, `restart`, `kill` | `-a -i`, `-t`, `-s` | 1 |
+| `rm`, `rename`, `pause`, `unpause`, `wait` | `-f -v` | 1 |
+| `logs` | `-f --tail --since -t` | 1 |
+| `exec` | `-d -i -t -e -u -w` | 1 |
+| `inspect` | `--format --type` | 1 |
+| `top`, `stats`, `port`, `diff`, `cp`, `update` | `--no-stream`, `--memory --cpus --restart` | 1 |
+| `pull`, `images`, `image ls` | `-a`, `-q --filter --format --digests --no-trunc --tree` | 1 |
+| `rmi`, `image prune`, `history`, `tag` | `-f`, `-a -f`, `--no-trunc` | 1 |
+| `container prune`, `system prune`, `system df` | `-f -a --volumes`, `-v` | 1 |
+| `version`, `info`, `--help` on every command | | 1 |
+| `build`, `buildx build` | `-t -f --build-arg --target --no-cache --progress --secret --platform --push --load` | 5 |
+| `builder prune`, `save`, `load`, `commit` | `-f`, `-o`, `-i`, `-m` | 5 |
+| `volume create`, `ls`, `inspect`, `rm`, `prune` | `-q --filter`, `-a -f` | 6 |
+| `network create`, `ls`, `inspect`, `rm`, `prune`, `connect`, `disconnect` | `-d --subnet --internal`, `--alias` | 6 |
+| `login`, `logout`, `push`, `search` | `-u --password-stdin`, `--limit` | 7 |
+| `context ls`, `buildx ls`, `buildx imagetools inspect` | | 9 |
+| `swarm init`, `swarm leave`, `node ls`, `service create`, `ls`, `ps`, `scale`, `rm`, `stack deploy`, `ls`, `rm` | `--replicas --name -p`, `-c` | 9 |
+
+### Docker Compose (phase 8)
+
+`up` (`-d --build --scale --wait --force-recreate`), `down` (`-v --rmi`), `ps`, `logs` (`-f --tail`), `exec`, `run --rm`, `build`, `pull`, `start`, `stop`, `restart`, `config`, `ls`, `images`, `top`, `watch`, `version`. Global options: `-f`, `-p`, `--profile`, `--env-file`.
+
+Supported Compose file keys: `name`, `services` (`image build command entrypoint environment env_file ports expose volumes networks depends_on healthcheck restart deploy.replicas deploy.resources profiles secrets configs container_name working_dir user develop.watch`), `volumes`, `networks`, `secrets`, `configs`. A valid key we do not simulate prints a dim note and is ignored. An invalid key gives Compose's validation error.
+
+### Host shell
+
+`ls cd pwd cat echo mkdir touch rm cp mv clear history whoami hostname date env export curl help`, plus `nano`, `vi`, `vim` and `code`, which open the file editor.
+
+### Inside a container
+
+`ls cd pwd cat echo mkdir touch rm env export whoami hostname id ps top ping curl wget nslookup ip apt-get apk sleep exit`, plus `psql`, `redis-cli`, `node` and `python` with a few fixed answers in images that have them. A command missing from the image fails, because `curl: not found` in a slim image is a lesson in itself.
+
+### Text filters
+
+`grep` (`-i -v -c`), `head -n`, `tail -n`, `wc -l`, `sort`, `uniq`, `xargs`.
+
+## 9. Simulated images
+
+| Image | Tags | Behaviour | Notes |
+|---|---|---|---|
+| `hello-world` | `latest` | one-shot | Prints the real message |
+| `alpine` | `latest`, `3.24` | interactive-shell | Has `sh`, `ping`, `wget`. No `bash`, no `curl`. |
+| `ubuntu` | `latest`, `24.04` | interactive-shell | Has `bash`. No `ping` or `curl` until installed. |
+| `busybox` | `latest` | interactive-shell | |
+| `nginx` | `latest`, `alpine` | web-server | Port 80, serves `/usr/share/nginx/html` |
+| `httpd` | `latest`, `alpine` | web-server | Port 80 |
+| `redis` | `latest`, `alpine` | cache | Port 6379, keeps data in `/data` |
+| `postgres` | `latest`, `17-alpine` | database | Port 5432. **Exits with code 1 without `POSTGRES_PASSWORD`**, as in real life |
+| `mysql` | `latest`, `8.4` | database | Port 3306. Needs `MYSQL_ROOT_PASSWORD` |
+| `node` | `latest`, `24-alpine`, `24-slim` | node-app | Base for the build lessons |
+| `python` | `latest`, `3.14-slim` | python-app | |
+| `golang` | `latest`, `1.27-alpine` | one-shot | For multi-stage builds |
+| `registry` | `2`, `3` | web-server | Port 5000. Running it makes `localhost:5000` a usable registry. |
+
+Copy real layer counts and sizes when adding an image, using `docker history` and `docker images` on a real computer. The `alpine`, `nginx:alpine` and `redis:alpine` values are in the captures. Before using a tag from this table, check that it exists on Docker Hub.
+
+## 10. Builds
+
+**Cache rule.** The key for a step is a hash of: the parent step's key, the instruction text after variables are filled in, and, for `COPY` and `ADD`, the paths and contents of the copied files. One miss means every later step in that stage misses too.
+
+**`RUN` recipes.** The simulator cannot really run commands, so `engine/dockerfile/run-recipes.ts` recognises common ones and gives believable output, files and size: `npm ci`, `npm install`, `pip install`, `apt-get update && apt-get install`, `apk add`, `go build`, `mkdir`, `echo ... > file`, `rm`, `chown`, `adduser`, `useradd`. Anything else succeeds with a small layer and the note `simulated: this RUN command was not really executed`. `RUN false` and `RUN exit N` fail.
+
+**Checks.** Produce the parser's real error for unknown instructions, including "did you mean". Also warn about `JSONArgsRecommended`, `FromAsCasing` and `SecretsUsedInArgOrEnv`.
+
+## 11. Output rules
+
+1. **Table columns** are as wide as their longest value plus three spaces. Headings are upper case.
+2. **Short IDs** are 12 characters. `docker run -d` prints all 64.
+3. **COMMAND** is quoted and cut to 20 characters, ending with `…`.
+4. **Ages:** "Less than a second ago", "5 seconds ago", "About a minute ago", "3 minutes ago", "About an hour ago", "2 hours ago", "3 days ago", "2 weeks ago".
+5. **Image sizes** use decimal units with three significant digits: `103MB`, `9.49kB`. **Memory** in `stats` uses binary units: `5.121MiB / 15.71GiB`.
+6. **Errors** go to stderr. `docker run` problems start with `docker: Error response from daemon:` and end with a blank line and `Run 'docker run --help' for more information`. Other commands start with `Error response from daemon:`.
+7. **Exit codes:** 0 success, 1 general error, 2 shell syntax error, 125 Docker could not start the container, 126 command not executable, 127 command not found, 130 Ctrl+C, 137 killed or out of memory, 143 stopped by SIGTERM. Otherwise the container's own code.
+8. **Hints are ours, not Docker's.** They start with `hint:` and use the hint color, so students can tell them apart.
+9. **Simulated host:** 4 CPUs, 8 GiB memory, user `student`, computer name `hull`, Linux x86_64, prompt `student@hull:~$`.
+
+## 12. Saved data
+
+All keys start with `hull:`. Every value is wrapped as `{ "version": 1, "data": ... }`.
+
+| Key | Data |
+|---|---|
+| `hull:progress` | `{ lessons: Record<lessonId, { completedAtMs, doneTaskIds }>, lastLessonId }` |
+| `hull:settings` | `{ speed: 0.5 \| 1 \| 2 \| "instant", isStepMode, terminalFontSize, motion: "system" \| "reduced" \| "full" }` |
+| `hull:lab:<labId>` | `{ machine, commandHistory }`. The five most recently used labs are kept. |
+
+If the version is older, run a migration. If data does not match its schema, ignore it and start fresh. Changing the shape of `Machine` means raising the version of `hull:lab` and dropping old copies; labs are short, so no migration is needed.
+
+## 13. Public functions
+
+`src/engine/index.ts` exports these and the types. Nothing else is used from outside.
+
+| Function | Purpose |
+|---|---|
+| `createMachine(seed, nowMs)` | A fresh computer |
+| `planLine(line, machine, nowMs)` | Plan for a shell line |
+| `planInterrupt(attachment, machine, nowMs)` | Plan for Ctrl+C on a running attachment |
+| `planElapsedTime(machine, nowMs)` | Events that are due by now |
+| `applyEvent(machine, event)`, `applyEvents(machine, events)` | Next machine |
+| `suggestCompletions(textBeforeCursor, machine)` | Tab completion |
+| `getPrompt(machine)` | Prompt text for the active session |
+| `listCommands()` | Data for the command reference page |

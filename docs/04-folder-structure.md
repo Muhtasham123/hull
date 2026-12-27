@@ -1,0 +1,185 @@
+# 04. Folder structure
+
+Where every file goes. Create folders when a phase needs them, not all at once.
+
+## 1. Full tree
+
+```text
+hull/
+├── CLAUDE.md                        Rules Claude Code reads in every session
+├── README.md                        Short introduction for people
+├── docs/                            These documents
+├── .gitignore
+├── .gitattributes                   Same line endings on every computer
+├── .github/workflows/verify.yml     Automatic checks
+├── package.json
+├── astro.config.mjs
+├── eslint.config.js
+├── prettier.config.js
+├── tsconfig.json
+├── vitest.config.ts
+├── playwright.config.ts
+│
+├── public/
+│   ├── _headers                     Response headers for the host
+│   ├── favicon.svg
+│   └── robots.txt
+│
+├── src/
+│   ├── content.config.ts            Shape of lesson and glossary files
+│   │
+│   ├── config/
+│   │   ├── site.ts                  Site name, address, description
+│   │   └── modules.ts               The nine modules: order, title, summary
+│   │
+│   ├── pages/
+│   │   ├── index.astro              Home
+│   │   ├── curriculum.astro         All modules and lessons
+│   │   ├── learn/[...lesson].astro  One page per lesson
+│   │   ├── playground.astro         Empty machine, no tasks
+│   │   ├── commands.astro           Command reference, built from the registry
+│   │   ├── glossary.astro
+│   │   ├── about.astro              What is simulated, legal notice
+│   │   └── 404.astro
+│   │
+│   ├── layouts/
+│   │   ├── base-layout.astro        <html>, metadata, fonts, header, footer
+│   │   └── lesson-layout.astro      Theory beside the workspace
+│   │
+│   ├── content/
+│   │   ├── lessons/
+│   │   │   ├── 01-foundations/
+│   │   │   │   ├── 01-why-containers.mdx
+│   │   │   │   └── ...
+│   │   │   └── 09-advanced/
+│   │   └── glossary/
+│   │       └── image.md             One term per file
+│   │
+│   ├── labs/
+│   │   ├── lab-types.ts             LabDefinition, LabTask
+│   │   ├── load-lab.ts              Finds and loads a lab by ID
+│   │   ├── solve-lab.ts             Runs a lab's solution, for tests
+│   │   ├── lab-solutions.test.ts    Proves every lab can be solved
+│   │   ├── fixtures/                Reusable starting machines
+│   │   └── 03-containers/
+│   │       └── port-publishing.lab.ts
+│   │
+│   ├── engine/                      Pure TypeScript simulator
+│   │   ├── index.ts                 The only entry point for other layers
+│   │   ├── types/
+│   │   │   ├── machine.ts           Image, Container, Network, Volume, Machine
+│   │   │   ├── events.ts            MachineEvent
+│   │   │   ├── plan.ts              ExecutionStep, CommandPlan, OutputLine
+│   │   │   └── command.ts           CommandDefinition, CommandContext
+│   │   ├── state/
+│   │   │   ├── create-machine.ts
+│   │   │   ├── apply-event.ts       Sends each event to its reducer
+│   │   │   ├── image-events.ts
+│   │   │   ├── container-events.ts
+│   │   │   ├── network-events.ts
+│   │   │   ├── volume-events.ts
+│   │   │   └── selectors.ts         Shared questions, such as findContainer
+│   │   ├── plan/
+│   │   │   ├── plan-builder.ts
+│   │   │   ├── plan-line.ts         Plans a full shell line
+│   │   │   └── plan-elapsed-time.ts
+│   │   ├── shell/
+│   │   │   ├── tokenizer.ts
+│   │   │   ├── parser.ts
+│   │   │   └── expansion.ts
+│   │   ├── commands/
+│   │   │   ├── registry.ts
+│   │   │   ├── option-parser.ts
+│   │   │   ├── docker/
+│   │   │   │   ├── container/       run.ts, ps.ts, stop.ts, logs.ts, exec.ts ...
+│   │   │   │   ├── image/           pull.ts, ls.ts, build.ts, history.ts ...
+│   │   │   │   ├── network/
+│   │   │   │   ├── volume/
+│   │   │   │   ├── registry/        login.ts, push.ts, search.ts
+│   │   │   │   ├── system/          info.ts, version.ts, df.ts, prune.ts
+│   │   │   │   └── swarm/
+│   │   │   ├── compose/             up.ts, down.ts, ps.ts, logs.ts ...
+│   │   │   ├── host/                ls.ts, cat.ts, cd.ts, curl.ts, clear.ts ...
+│   │   │   ├── in-container/        ps.ts, ping.ts, apt-get.ts ...
+│   │   │   └── text-filters/        grep.ts, head.ts, tail.ts, wc.ts
+│   │   ├── dockerfile/              parse, build-graph, cache-key, run-recipes
+│   │   ├── compose/                 parse, validate, start-order
+│   │   ├── catalogue/               One file per simulated image
+│   │   ├── behaviours/              web-server.ts, database.ts, one-shot.ts ...
+│   │   ├── files/                   Simulated file system
+│   │   ├── format/                  table.ts, size.ts, age.ts, id.ts
+│   │   └── suggest/
+│   │
+│   ├── stores/
+│   │   ├── workspace-store.ts
+│   │   ├── progress-store.ts
+│   │   └── settings-store.ts
+│   │
+│   ├── features/
+│   │   ├── workspace/               Workspace.tsx: puts the panels together
+│   │   ├── playback/                Playback logic and control bar
+│   │   ├── terminal/                xterm setup, line editing, history, completion
+│   │   ├── visualizer/
+│   │   │   ├── Visualizer.tsx
+│   │   │   ├── scenes/              overview.ts, layers.ts, build.ts, network.ts ...
+│   │   │   ├── cues/                cues-for-event.ts, motion settings
+│   │   │   ├── nodes/               ContainerNode.tsx, ImageNode.tsx ...
+│   │   │   └── inspector/           Details of the selected object
+│   │   ├── editor/                  File tabs and CodeMirror
+│   │   ├── lab/                     Task list, hints, reset
+│   │   └── progress/                Continue button, lesson marks, export and import
+│   │
+│   ├── components/                  Small shared pieces with no app knowledge
+│   │   ├── ui/                      Button, Panel, Tabs, Badge, Kbd, Tooltip ...
+│   │   └── content/                 Callout, CommandBlock, Compare, TryLocally
+│   │
+│   ├── lib/
+│   │   ├── storage.ts               The only file that touches localStorage
+│   │   └── assert-never.ts
+│   │
+│   └── styles/
+│       ├── global.css               Imports, base elements
+│       ├── tokens.css               Colors, sizes, fonts
+│       └── prose.css                Lesson text
+│
+└── tests/
+    ├── setup-ui.ts
+    └── e2e/
+        ├── first-container.spec.ts
+        ├── accessibility.spec.ts
+        └── no-javascript.spec.ts
+```
+
+## 2. Naming
+
+| Thing | Style | Example |
+|---|---|---|
+| Folders and most files | kebab-case | `plan-builder.ts` |
+| React component files | PascalCase | `ContainerNode.tsx` |
+| Astro files | kebab-case | `lesson-layout.astro` |
+| Tests | Same name plus `.test`, beside the file | `plan-builder.test.ts` |
+| Labs | `<name>.lab.ts` | `port-publishing.lab.ts` |
+| Lessons and module folders | Two-digit number, then name | `03-containers/04-ports.mdx` |
+
+Web addresses drop the numbers: `03-containers/04-ports.mdx` becomes `/learn/containers/ports`. Reordering lessons then never breaks a link.
+
+## 3. Placement rules
+
+1. **One command, one file.** `docker network create` is `src/engine/commands/docker/network/create.ts`. Aliases are listed inside the file.
+2. **Keep things together by feature.** A hook used only by the terminal lives in `features/terminal`, not in a global `hooks` folder.
+3. **Move to `components/` or `lib/` at the second use**, not in advance.
+4. **No `utils.ts`, `helpers.ts` or `common.ts`.** Name a file after what it does.
+5. **Outside the engine, import from `@/engine`**, never from a file deep inside it. `src/engine/index.ts` lists what is public.
+6. **Features do not import each other's inner files.** They share state through the stores. Only `features/workspace` may put several features together.
+7. **No index files elsewhere.** They hide where code lives and slow the tools down.
+
+## 4. "Where do I put...?"
+
+| I am adding | It goes in |
+|---|---|
+| A new Docker command | `src/engine/commands/docker/<group>/<verb>.ts` and a line in `registry.ts` |
+| The text of an error | The command's file. If three commands share it, `src/engine/commands/docker/errors.ts` |
+| A new kind of machine change | `types/events.ts`, the matching `state/*-events.ts` and `cues-for-event.ts`. TypeScript reports any you forget. |
+| A simulated image | `src/engine/catalogue/<image>.ts` |
+| A color or size | `src/styles/tokens.css`, never inside a component |
+| A lesson picture | Beside the lesson's `.mdx` file |

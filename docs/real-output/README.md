@@ -1,0 +1,24 @@
+# Real Docker output
+
+These files are the ground truth for the simulated shell. They were recorded by running real commands, so nobody has to guess what Docker prints.
+
+| File | Covers |
+|---|---|
+| [01-images-containers-volumes-networks.md](01-images-containers-volumes-networks.md) | Pull, run, ps, logs, exec, rm, volumes, networks, common errors |
+| [02-compose.md](02-compose.md) | Compose up, ps, logs, stop, down, config, invalid files |
+| [03-build-and-advanced.md](03-build-and-advanced.md) | Builds with and without cache, build failures, health checks, limits, pause, version, Swarm |
+| [04-registry-and-errors.md](04-registry-and-errors.md) | Private registry push and pull, inspection, exit codes, mistakes in flags |
+
+## Oddities to know before copying
+
+1. **`docker images` has a new look.** In a terminal, Docker 29 prints `IMAGE  ID  DISK USAGE  CONTENT SIZE  EXTRA`, with a right-aligned legend above it. Most tutorials online still show `REPOSITORY  TAG  IMAGE ID  CREATED  SIZE`. The simulator copies the new look, and lesson 2.3 explains the old one.
+2. **Animated output is recorded as its last frame.** `docker pull`, `docker build` and `docker compose up` redraw lines while they run. The files show what is left on screen at the end.
+3. **A pull can end with a `Download complete` line.** Those entries are image metadata, not filesystem layers. The simulator may leave them out.
+4. **`docker compose start web` also lists the cache service** because `web` depends on it being healthy.
+5. **The capture ran as root on a small virtual machine.** Memory limits, kernel version and user names in `docker info`, `docker stats` and `docker top` are that machine's. Use the simulated host values from [08-simulator-spec.md](../08-simulator-spec.md) instead.
+6. **`docker inspect` output in the simulator may be shorter.** Keep the real key names and nesting for every field that is shown.
+7. **Long lines wrap at 160 columns** in a few places. The real output is a single line.
+
+## Adding a new capture
+
+When you add a command that is not covered here, run it on a computer with real Docker, paste the result into the matching file in the same format, and then write the simulator code to match. If you cannot run it, follow the official reference at https://docs.docker.com/reference/cli/docker/ and mark the simulator test with `// Not verified against real Docker`.
