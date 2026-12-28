@@ -223,7 +223,7 @@ function hostConfigData(container: Container): TemplateValue {
     DeviceRequests: GO_NIL_LIST,
     MemoryReservation: 0,
     // With only --memory, Docker lets the container use as much swap again.
-    MemorySwap: memoryBytes * 2,
+    MemorySwap: container.limits.memorySwapBytes ?? memoryBytes * 2,
     MemorySwappiness: GO_NIL_POINTER,
     // Recorded as false for a container that never started, and as null once it has.
     OomKillDisable: container.startedAtMs === null ? false : GO_NIL_POINTER,

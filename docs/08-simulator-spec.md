@@ -192,6 +192,8 @@ export interface NetworkEndpoint {
 
 export interface ResourceLimits {
   memoryBytes: number | null;
+  /** Memory plus swap. Null for Docker's default, twice the memory; -1 for no limit. */
+  memorySwapBytes: number | null;
   cpus: number | null;
   pids: number | null;
 }
@@ -332,6 +334,13 @@ export type StateEvent =
   | { type: 'container.unpaused'; containerId: string }
   | { type: 'container.exited'; containerId: string; atMs: number; exitCode: number }
   | { type: 'container.renamed'; containerId: string; name: string }
+  /** "docker update": new limits or a new restart policy. */
+  | {
+      type: 'container.updated';
+      containerId: string;
+      limits: ResourceLimits;
+      restartPolicy: RestartPolicy;
+    }
   | { type: 'container.removed'; containerId: string }
   | { type: 'container.health-changed'; containerId: string; health: HealthStatus }
   | { type: 'container.logged'; containerId: string; lines: LogLine[] }
@@ -532,6 +541,12 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     case 'container.renamed':
       requireContainer(draft, event.containerId).name = event.name;
       return;
+    case 'container.updated': {
+      const container = requireContainer(draft, event.containerId);
+      container.limits = event.limits;
+      container.restartPolicy = event.restartPolicy;
+      return;
+    }
     case 'container.removed':
       removeEntry(draft.containers, event.containerId);
       return;
@@ -1173,7 +1188,7 @@ Everything the curriculum uses. **Phase** says when it is built. Anything not li
 | `logs` | `-f --tail --since -t` | 1 |
 | `exec` | `-d -i -t -e -u -w` | 1 |
 | `inspect` | `--format --type` | 1 |
-| `top`, `stats`, `port`, `diff`, `cp`, `update` | `--no-stream`, `--memory --cpus --restart` | 1 |
+| `top`, `stats`, `port`, `diff`, `cp`, `update` | `--no-stream`, `-q`, `--memory --memory-swap --cpus --restart` | 1 |
 | `pull`, `images`, `image ls` | `-a`, `-q --filter --format --digests --no-trunc --tree` | 1 |
 | `rmi`, `image prune`, `history`, `tag` | `-f`, `-a -f`, `--no-trunc` | 1 |
 | `container prune`, `system prune`, `system df` | `-f -a --volumes`, `-v` | 1 |

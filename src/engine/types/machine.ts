@@ -183,6 +183,8 @@ export interface NetworkEndpoint {
 
 export interface ResourceLimits {
   memoryBytes: number | null;
+  /** Memory plus swap. Null for Docker's default, twice the memory; -1 for no limit. */
+  memorySwapBytes: number | null;
   cpus: number | null;
   pids: number | null;
 }

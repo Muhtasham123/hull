@@ -35,8 +35,8 @@ export const RUN_OPTIONS: readonly OptionDefinition[] = [
 ];
 
 /** The simulated host, from 08-simulator-spec.md section 11. */
-const HOST_CPUS = 4;
-const MINIMUM_MEMORY_BYTES = 6 * 1024 * 1024;
+export const HOST_CPUS = 4;
+export const MINIMUM_MEMORY_BYTES = 6 * 1024 * 1024;
 const PULL_POLICIES = ['always', 'missing', 'never'] as const;
 
 export type PullPolicy = (typeof PULL_POLICIES)[number];
@@ -273,6 +273,22 @@ function readCpus(value: OptionValues[string] | undefined): number | null {
     });
   }
   return value;
+}
+
+/** A restart policy as "docker update --restart" reads it, or the error Docker gives. */
+export function parseRestartPolicy(
+  text: string,
+):
+  | { kind: 'policy'; policy: RestartPolicy }
+  | { kind: 'daemon-error' | 'client-error'; message: string } {
+  try {
+    return { kind: 'policy', policy: readRestartPolicy(text) };
+  } catch (error) {
+    if (error instanceof ReadingStop && error.reading.kind !== 'unsupported') {
+      return { kind: error.reading.kind, message: error.reading.message };
+    }
+    throw error;
+  }
 }
 
 function readRestartPolicy(text: string | null): RestartPolicy {

@@ -8,6 +8,8 @@ import type {
   Network,
   NetworkEndpoint,
   PlannedExit,
+  ResourceLimits,
+  RestartPolicy,
   ShellSession,
   Volume,
 } from './machine';
@@ -38,6 +40,13 @@ export type StateEvent =
   | { type: 'container.unpaused'; containerId: string }
   | { type: 'container.exited'; containerId: string; atMs: number; exitCode: number }
   | { type: 'container.renamed'; containerId: string; name: string }
+  /** "docker update": new limits or a new restart policy. */
+  | {
+      type: 'container.updated';
+      containerId: string;
+      limits: ResourceLimits;
+      restartPolicy: RestartPolicy;
+    }
   | { type: 'container.removed'; containerId: string }
   | { type: 'container.health-changed'; containerId: string; health: HealthStatus }
   | { type: 'container.logged'; containerId: string; lines: LogLine[] }

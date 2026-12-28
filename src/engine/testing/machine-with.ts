@@ -79,7 +79,7 @@ export function createTestContainer(image: Image, overrides: Partial<Container> 
     ports: [],
     mounts: [],
     endpoints: [],
-    limits: { memoryBytes: null, cpus: null, pids: null },
+    limits: { memoryBytes: null, memorySwapBytes: null, cpus: null, pids: null },
     restartPolicy: { kind: 'no' },
     isAutoRemoved: false,
     isDetached: true,

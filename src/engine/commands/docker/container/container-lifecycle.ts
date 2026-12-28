@@ -95,7 +95,12 @@ export function buildContainer(
     ports: choosePorts(request.ports, image.config.exposedPorts, request.publishesAll, takenPorts),
     mounts: [],
     endpoints: [],
-    limits: { memoryBytes: request.memoryBytes, cpus: request.cpus, pids: request.pidsLimit },
+    limits: {
+      memoryBytes: request.memoryBytes,
+      memorySwapBytes: null,
+      cpus: request.cpus,
+      pids: request.pidsLimit,
+    },
     restartPolicy: request.restartPolicy,
     isAutoRemoved: request.isAutoRemoved,
     isDetached: request.isDetached,
