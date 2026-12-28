@@ -14,6 +14,7 @@ import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../
 import type { Container, Machine } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
 import { planUnsupported } from '../errors';
+import { HOST_MEMORY_BYTES } from './container-options';
 import { noSuchContainer } from './each-container';
 
 /*
@@ -51,7 +52,6 @@ export const statsCommand: CommandDefinition = {
   plan: planStats,
 };
 
-const HOST_MEMORY_BYTES = 8 * 1024 ** 3;
 const ZERO_TEXT = { cpu: '0.00%', pair: '0B / 0B' };
 
 /** The headings a "table" format gives each field, from the default table's headings. */

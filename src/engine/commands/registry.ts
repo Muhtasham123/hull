@@ -26,6 +26,8 @@ import { tagCommand } from './docker/image/tag';
 import { rmiCommand } from './docker/image/rmi';
 import { historyCommand } from './docker/image/history';
 import { systemDfCommand } from './docker/system/df';
+import { infoCommand } from './docker/system/info';
+import { versionCommand } from './docker/system/version';
 import {
   containerPruneCommand,
   imagePruneCommand,
@@ -70,6 +72,8 @@ export const DOCKER_COMMANDS: readonly CommandDefinition[] = [
   containerPruneCommand,
   systemPruneCommand,
   systemDfCommand,
+  versionCommand,
+  infoCommand,
   inspectCommand,
 ];
 

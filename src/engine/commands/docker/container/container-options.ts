@@ -36,6 +36,8 @@ export const RUN_OPTIONS: readonly OptionDefinition[] = [
 
 /** The simulated host, from 08-simulator-spec.md section 11. */
 export const HOST_CPUS = 4;
+/** The simulated host's memory, from 08-simulator-spec.md, section 11. */
+export const HOST_MEMORY_BYTES = 8 * 1024 ** 3;
 export const MINIMUM_MEMORY_BYTES = 6 * 1024 * 1024;
 const PULL_POLICIES = ['always', 'missing', 'never'] as const;
 
