@@ -17,7 +17,7 @@ export const ALPINE_LATEST: CatalogueImage = {
       {
         digest: 'sha256:da0a1c98e295b19bf90c5840431e659b00b7b814a34fb0f154b38040131cf2a1',
         createdBy: 'ADD alpine-minirootfs-3.25.1-x86_64.tar.gz / # buildkit',
-        sizeBytes: 9_120_000,
+        sizeBytes: 9_121_792,
         downloadSizeBytes: 3_873_817,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 16, 1, 13, 48, 0),
@@ -700,7 +700,7 @@ export const ALPINE_3_24: CatalogueImage = {
       {
         digest: 'sha256:881fc932939efef04ca120ad44bbd2c0917851eb247aa4995428afb1e80ede17',
         createdBy: 'ADD alpine-minirootfs-3.24.4-x86_64.tar.gz / # buildkit',
-        sizeBytes: 9_090_000,
+        sizeBytes: 9_089_024,
         downloadSizeBytes: 3_853_673,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 10, 5, 18, 0, 28, 0),

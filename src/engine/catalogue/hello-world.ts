@@ -17,7 +17,7 @@ export const HELLO_WORLD_LATEST: CatalogueImage = {
       {
         digest: 'sha256:4f55086f7dd096d48b0e49be066971a8ed996521c2e190aa21b2435a847198b4',
         createdBy: 'COPY hello / # buildkit',
-        sizeBytes: 16_400,
+        sizeBytes: 16_384,
         downloadSizeBytes: 2415,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 2, 23, 21, 33, 59, 0),

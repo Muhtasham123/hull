@@ -17,7 +17,7 @@ export const BUSYBOX_LATEST: CatalogueImage = {
       {
         digest: 'sha256:0fbb91084aa0b4193020582db25b9cd84a56fb1cb6eb0cadd5b365d2da7004c4',
         createdBy: 'BusyBox 1.38.0 (glibc), Debian 13',
-        sizeBytes: 4_580_000,
+        sizeBytes: 4_575_232,
         downloadSizeBytes: 2_225_642,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 4, 13, 2, 21, 49, 0),

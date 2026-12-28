@@ -24,6 +24,7 @@ import { pullCommand } from './docker/image/pull';
 import { imagesCommand } from './docker/image/images';
 import { tagCommand } from './docker/image/tag';
 import { rmiCommand } from './docker/image/rmi';
+import { historyCommand } from './docker/image/history';
 import { imageInspectCommand } from './docker/image/inspect';
 import { inspectCommand } from './docker/inspect';
 
@@ -58,6 +59,7 @@ export const DOCKER_COMMANDS: readonly CommandDefinition[] = [
   tagCommand,
   rmiCommand,
   imageInspectCommand,
+  historyCommand,
   inspectCommand,
 ];
 

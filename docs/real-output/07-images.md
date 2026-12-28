@@ -2417,3 +2417,251 @@ Deleted: sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 Error response from daemon: No such image: nginx:alpine
 [exit 1]
 ```
+
+## More of `docker history`
+
+Recorded later, on 28 December 2026 at about 19:43 UTC, in the same isolated engine with the same images, without a terminal. `-H=false` turns both CreatedSince and CreatedAt into timestamps. `--format json` lists the fields in alphabetical order and writes `<missing>` with Go's JSON escapes.
+
+## `docker history --format '{{.ID}}|{{.CreatedSince}}|{{.CreatedBy}}|{{.Size}}' alpine`
+
+```text
+deacde40308b|12 days ago|CMD ["/bin/sh"]|0B
+<missing>|12 days ago|ADD alpine-minirootfs-3.25.1-x86_64.tar.gz /…|9.12MB
+[exit 0]
+```
+
+## `docker history -q --no-trunc alpine`
+
+```text
+sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+<missing>
+[exit 0]
+```
+
+## `docker history --format 'table {{.ID}}\t{{.CreatedBy}}' alpine`
+
+```text
+IMAGE          CREATED BY
+deacde40308b   CMD ["/bin/sh"]
+<missing>      ADD alpine-minirootfs-3.25.1-x86_64.tar.gz /…
+[exit 0]
+```
+
+## `docker history -H=false --format '{{.CreatedSince}}|{{.CreatedAt}}|{{.Size}}' alpine`
+
+```text
+2026-12-16T01:13:48Z|2026-12-16T01:13:48Z|0
+2026-12-16T01:13:48Z|2026-12-16T01:13:48Z|9121792
+[exit 0]
+```
+
+## `docker history --format json alpine`
+
+```text
+{"Comment":"buildkit.dockerfile.v0","CreatedAt":"2026-12-16T01:13:48Z","CreatedBy":"CMD [\"/bin/sh\"]","CreatedSince":"12 days ago","ID":"deacde40308b","Size":"0B"}
+{"Comment":"buildkit.dockerfile.v0","CreatedAt":"2026-12-16T01:13:48Z","CreatedBy":"ADD alpine-minirootfs-3.25.1-x86_64.tar.gz /…","CreatedSince":"12 days ago","ID":"\u003cmissing\u003e","Size":"9.12MB"}
+[exit 0]
+```
+
+The exact layer sizes of every catalogue image, newest step first, recorded at the same time for the catalogue:
+
+## `docker history -H=false --format '{{.Size}}' hello-world`
+
+```text
+0
+16384
+[exit 0]
+```
+
+## `docker history -H=false --format '{{.Size}}' alpine`
+
+```text
+0
+9121792
+[exit 0]
+```
+
+## `docker history -H=false --format '{{.Size}}' alpine:3.24`
+
+```text
+0
+9089024
+[exit 0]
+```
+
+## `docker history -H=false --format '{{.Size}}' nginx:alpine`
+
+```text
+52330496
+0
+0
+0
+0
+0
+0
+0
+16384
+12288
+12288
+12288
+8192
+11874304
+0
+0
+0
+0
+0
+9089024
+[exit 0]
+```
+
+## `docker history -H=false --format '{{.Size}}' nginx`
+
+```text
+0
+0
+0
+0
+16384
+12288
+12288
+12288
+8192
+88944640
+0
+0
+0
+0
+0
+0
+0
+87961600
+[exit 0]
+```
+
+## `docker history -H=false --format '{{.Size}}' redis:alpine`
+
+```text
+0
+0
+0
+24576
+4096
+8192
+125968384
+0
+0
+0
+1748992
+40960
+0
+9084928
+[exit 0]
+```
+
+## `docker history -H=false --format '{{.Size}}' redis`
+
+```text
+0
+0
+0
+24576
+4096
+8192
+75792384
+0
+0
+0
+45056
+40960
+87961600
+[exit 0]
+```
+
+## `docker history -H=false --format '{{.Size}}' busybox`
+
+```text
+4575232
+[exit 0]
+```
+
+## `docker history -H=false --format '{{.Size}}' ubuntu`
+
+```text
+12288
+0
+0
+0
+0
+0
+116789248
+[exit 0]
+```
+
+## `docker history -H=false --format '{{.Size}}' ubuntu:24.04`
+
+```text
+0
+87654400
+0
+0
+0
+[exit 0]
+```
+
+## `docker history -H=false --format '{{.Size}}' postgres`
+
+```text
+0
+0
+0
+0
+16384
+36864
+0
+0
+139264
+364695552
+0
+0
+0
+24576
+8192
+3829760
+0
+27308032
+3756032
+0
+16941056
+81920
+87961600
+[exit 0]
+```
+
+## `docker history -H=false --format '{{.Size}}' postgres:17-alpine`
+
+```text
+0
+0
+0
+0
+16384
+36864
+0
+20480
+0
+86016
+307167232
+0
+0
+0
+0
+8192
+0
+2052096
+0
+53248
+0
+9121792
+[exit 0]
+```

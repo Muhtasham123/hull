@@ -18,7 +18,7 @@ export const UBUNTU_LATEST: CatalogueImage = {
         digest: 'sha256:07873f573b71b12308b6c7fe38318dd9970613a2c6bc77b3bfe5cb60a7bee04f',
         createdBy:
           'umoci raw add-layer --image /home/buildd/rockcraft-ubuntu-49a17f033f402ec29c094cfd7caf5354/images/ubuntu:rockcraft-base /home/buildd/rockcraft-ubuntu-49a17f033f402ec29c094cfd7caf5354/images/.temp_layer.8938.tar --tag 26.04',
-        sizeBytes: 117_000_000,
+        sizeBytes: 116_789_248,
         downloadSizeBytes: 42_167_406,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 10, 23, 15, 48, 40, 0),
@@ -78,7 +78,7 @@ export const UBUNTU_LATEST: CatalogueImage = {
         digest: 'sha256:061e132f606220c8d42ae98242ab863bbc69f6f6c8c843fe203da74664d22264',
         createdBy:
           'umoci raw add-layer --image /home/buildd/rockcraft-ubuntu-49a17f033f402ec29c094cfd7caf5354/images/ubuntu:26.04 /home/buildd/rockcraft-ubuntu-49a17f033f402ec29c094cfd7caf5354/images/.temp_layer.control_data.8938.tar',
-        sizeBytes: 12_300,
+        sizeBytes: 12_288,
         downloadSizeBytes: 407,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 10, 23, 15, 48, 40, 0),
@@ -1219,7 +1219,7 @@ export const UBUNTU_24_04: CatalogueImage = {
         digest: 'sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55',
         createdBy:
           '/bin/sh -c #(nop) ADD file:386e8095830c34a79fdb0d6c794ef42edc41f22d265be423b66bf5f7812db703 in / ',
-        sizeBytes: 87_700_000,
+        sizeBytes: 87_654_400,
         downloadSizeBytes: 29_795_825,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 14, 21, 28, 36, 0),
