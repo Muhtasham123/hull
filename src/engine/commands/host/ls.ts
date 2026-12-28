@@ -1,0 +1,210 @@
+import {
+  findEntry,
+  knowsAllOf,
+  linkCountOf,
+  listNames,
+  lookUp,
+  type ExistingFileEntry,
+  type FileView,
+} from '../../files/file-view';
+import { fileViewOf } from '../../files/file-target';
+import { childPath, parentDirectory, resolvePath } from '../../files/paths';
+import { hasAccess } from '../../files/permissions';
+import type { ShellCommand, ShellCommandContext } from '../../types/command';
+import type { CommandPlan } from '../../types/plan';
+import { planUnsupported } from '../docker/errors';
+import { planShellResult, ShellOutput } from '../shell-output';
+import { readShortFlags } from '../short-flags';
+import { formatGnuColumns, formatGnuLongListing, totalBlocks, type ListedFile } from './ls-format';
+
+interface ListingOptions {
+  showsHidden: boolean;
+  isLong: boolean;
+  isRecursive: boolean;
+}
+
+interface Operand {
+  /** As the student typed it, which is how ls prints it. */
+  typed: string;
+  path: string;
+  entry: ExistingFileEntry;
+}
+
+/** GNU ls exits with 2 when a name it was given does not exist. */
+const MISSING_OPERAND_EXIT_CODE = 2;
+
+export const lsCommand: ShellCommand = {
+  name: 'ls',
+  plan: (words, context) => {
+    const { flags, operands, unknownOption } = readShortFlags(words, 'alR');
+    if (unknownOption !== null) {
+      return planUnsupported(context.machine, `ls ${unknownOption}`);
+    }
+    const options: ListingOptions = {
+      showsHidden: flags.has('a'),
+      isLong: flags.has('l'),
+      isRecursive: flags.has('R'),
+    };
+    return planListing(operands.length === 0 ? ['.'] : operands, options, context);
+  },
+};
+
+function planListing(
+  typedOperands: readonly string[],
+  options: ListingOptions,
+  context: ShellCommandContext,
+): CommandPlan {
+  const view = fileViewOf(context.machine, context.files);
+  const output = new ShellOutput();
+  const files: Operand[] = [];
+  const directories: Operand[] = [];
+  let exitCode = 0;
+
+  for (const typed of typedOperands) {
+    const path = resolvePath(typed, context.currentDirectory, context.homeDirectory);
+    const found = lookUp(view, path);
+    if (found.kind === 'unknown') {
+      return planUnsupported(context.machine, `ls ${typed}`);
+    }
+    if (found.kind === 'missing') {
+      output.error(`ls: cannot access '${typed}': No such file or directory`);
+      exitCode = MISSING_OPERAND_EXIT_CODE;
+      continue;
+    }
+    const operand = { typed, path, entry: found.entry };
+    (found.entry.kind === 'directory' ? directories : files).push(operand);
+  }
+
+  const unknownDirectory = directories.find(
+    (directory) =>
+      !knowsAllOf(view, directory.path) || !hasAccess(directory.entry, context.user, 'read'),
+  );
+  if (unknownDirectory !== undefined) {
+    return planUnsupported(context.machine, `ls ${unknownDirectory.typed}`);
+  }
+
+  printFiles(files, options, view, context, output);
+  const showsHeadings = typedOperands.length > 1 || options.isRecursive;
+  directories.forEach((directory, index) => {
+    const isFirstBlock = index === 0 && files.length === 0;
+    printDirectory(
+      directory.typed,
+      directory.path,
+      { isFirstBlock, showsHeadings },
+      options,
+      view,
+      context,
+      output,
+    );
+  });
+
+  return planShellResult(context.machine, { output, exitCode, title: 'List files' });
+}
+
+function printFiles(
+  files: readonly Operand[],
+  options: ListingOptions,
+  view: FileView,
+  context: ShellCommandContext,
+  output: ShellOutput,
+): void {
+  const listed = files.map((file) => toListedFile(file.typed, file.path, file.entry, view));
+  printNames(listed, options, context, output);
+}
+
+interface BlockPlace {
+  isFirstBlock: boolean;
+  showsHeadings: boolean;
+}
+
+function printDirectory(
+  shownName: string,
+  path: string,
+  place: BlockPlace,
+  options: ListingOptions,
+  view: FileView,
+  context: ShellCommandContext,
+  output: ShellOutput,
+): void {
+  if (!place.isFirstBlock) {
+    output.out('\n');
+  }
+  if (place.showsHeadings) {
+    output.out(`${shownName}:\n`);
+  }
+  const listed = listDirectory(path, options, view);
+  if (options.isLong) {
+    output.out(`total ${totalBlocks(listed)}\n`);
+  }
+  printNames(listed, options, context, output);
+
+  if (!options.isRecursive) {
+    return;
+  }
+  for (const file of listed) {
+    if (file.entry.kind !== 'directory' || file.name === '.' || file.name === '..') {
+      continue;
+    }
+    const childPlace = { isFirstBlock: false, showsHeadings: true };
+    printDirectory(
+      childPath(shownName, file.name),
+      childPath(path, file.name),
+      childPlace,
+      options,
+      view,
+      context,
+      output,
+    );
+  }
+}
+
+function printNames(
+  listed: readonly ListedFile[],
+  options: ListingOptions,
+  context: ShellCommandContext,
+  output: ShellOutput,
+): void {
+  if (listed.length === 0) {
+    return;
+  }
+  const lines = options.isLong
+    ? formatGnuLongListing(listed, context.nowMs)
+    : namesAsLines(
+        listed.map((file) => file.name),
+        context,
+      );
+  output.out(`${lines.join('\n')}\n`);
+}
+
+function namesAsLines(names: readonly string[], context: ShellCommandContext): string[] {
+  return context.isTerminal ? formatGnuColumns(names, context.terminalColumns) : [...names];
+}
+
+function listDirectory(path: string, options: ListingOptions, view: FileView): ListedFile[] {
+  const names = listNames(view, path).filter(
+    (name) => options.showsHidden || !name.startsWith('.'),
+  );
+  const listed = names.flatMap((name) => {
+    const entry = findEntry(view, childPath(path, name));
+    return entry === null ? [] : [toListedFile(name, childPath(path, name), entry, view)];
+  });
+  if (!options.showsHidden) {
+    return listed;
+  }
+  const self = findEntry(view, path);
+  const parent = findEntry(view, parentDirectory(path));
+  const dotEntries = [
+    ...(self === null ? [] : [toListedFile('.', path, self, view)]),
+    ...(parent === null ? [] : [toListedFile('..', parentDirectory(path), parent, view)]),
+  ];
+  return [...dotEntries, ...listed];
+}
+
+function toListedFile(
+  name: string,
+  path: string,
+  entry: ExistingFileEntry,
+  view: FileView,
+): ListedFile {
+  return { name, entry, linkCount: linkCountOf(view, path, entry) };
+}

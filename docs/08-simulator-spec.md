@@ -28,15 +28,30 @@ export interface Machine {
 
 export type FileTree = Record<string, FileEntry>;
 
+/** "mode" is the text "ls -l" prints, such as "drwxr-xr-x". */
 export type FileEntry =
-  | { kind: 'directory'; mode: string; owner: string }
-  | { kind: 'file'; mode: string; owner: string; content: string; sizeBytes: number };
+  | { kind: 'directory'; mode: string; owner: string; group: string; modifiedAtMs: number }
+  | {
+      kind: 'file';
+      mode: string;
+      owner: string;
+      group: string;
+      /** Null when the recording did not keep the contents, such as for a program. */
+      content: string | null;
+      sizeBytes: number;
+      modifiedAtMs: number;
+    }
+  /** A symbolic link, such as "/bin" pointing to "usr/bin" in Ubuntu. */
+  | { kind: 'symlink'; owner: string; group: string; target: string; modifiedAtMs: number }
+  /** Only in a container's writable layer: a file of the image that was deleted. */
+  | { kind: 'deleted' };
 
 export interface Image {
   /** Full digest, starting with "sha256:". */
   id: string;
   /** Full names such as "nginx:alpine". Empty when the image is dangling. */
   tags: string[];
+  /** Oldest first, as they are stacked. "docker history" lists them newest first. */
   layers: ImageLayer[];
   /** Compressed size, as downloaded. */
   contentSizeBytes: number;
@@ -46,15 +61,28 @@ export interface Image {
   config: ImageConfig;
   /** What the main process does when a container starts. */
   behaviourId: BehaviourId;
+  /**
+   * Layers this image found on the computer instead of downloading them. Docker keeps a
+   * downloaded layer only while an image that downloaded it is here, so after that image
+   * is removed the next pull downloads the layer again.
+   */
+  reusedLayerDigests: string[];
 }
 
 export interface ImageLayer {
+  /** Digest of the compressed layer. Empty for a metadata-only step. */
   digest: string;
   /** The Dockerfile instruction, as shown by "docker history". */
   createdBy: string;
+  /** Size of the unpacked files, as "docker history" shows it. */
   sizeBytes: number;
+  /** Compressed size, as downloaded. Zero for a metadata-only step. */
+  downloadSizeBytes: number;
   /** True for ENV, CMD and similar, which add settings but no files. */
   isMetadataOnly: boolean;
+  createdAtMs: number;
+  /** The COMMENT column of "docker history", such as "buildkit.dockerfile.v0". */
+  comment: string;
 }
 
 export interface ImageConfig {
@@ -91,21 +119,30 @@ export type BehaviourId =
 export type ContainerStatus = 'created' | 'running' | 'paused' | 'restarting' | 'exited' | 'dead';
 export type HealthStatus = 'none' | 'starting' | 'healthy' | 'unhealthy';
 
+/** A main process that ends by itself, such as "sleep 5", ends at atMs with exitCode. */
+export interface PlannedExit {
+  atMs: number;
+  exitCode: number;
+}
+
 export interface Container {
   id: string;
   name: string;
   imageId: string;
   /** The name the student typed, shown in the IMAGE column. */
   imageReference: string;
+  /** The whole command line of the main process: the entrypoint, then the command. */
   command: string[];
+  /** The first 12 characters of the ID, unless --hostname gave another. */
+  hostname: string;
   status: ContainerStatus;
   health: HealthStatus;
   exitCode: number | null;
   createdAtMs: number;
   startedAtMs: number | null;
   finishedAtMs: number | null;
-  /** When the main process will end by itself. Null when it runs until stopped. */
-  exitsAtMs: number | null;
+  /** When and how the main process will end by itself. Null when it runs until stopped. */
+  plannedExit: PlannedExit | null;
   env: Record<string, string>;
   workingDir: string;
   user: string;
@@ -196,7 +233,12 @@ export interface HostSession {
   user: string;
   hostname: string;
   currentDirectory: string;
+  /** Exported variables, which programs such as "env" see. */
   env: Record<string, string>;
+  /** Variables set without "export", such as "NAME=web". Only the shell sees them. */
+  shellVariables: Record<string, string>;
+  /** What "$?" gives: the exit code of the last command. */
+  lastExitCode: number;
 }
 
 export interface ContainerSession {
@@ -206,6 +248,8 @@ export interface ContainerSession {
   currentDirectory: string;
   /** True when leaving this shell also stops the container. */
   isMainProcess: boolean;
+  /** What "$?" gives: the exit code of the last command. */
+  lastExitCode: number;
 }
 
 export type ShellSession = HostSession | ContainerSession;
@@ -241,6 +285,7 @@ import type {
   LogLine,
   Network,
   NetworkEndpoint,
+  PlannedExit,
   ShellSession,
   Volume,
 } from './machine';
@@ -261,7 +306,12 @@ export type StateEvent =
   | { type: 'registry.image-pushed'; host: string; repository: string; tag: string; image: Image }
   // Containers
   | { type: 'container.created'; container: Container }
-  | { type: 'container.started'; containerId: string; atMs: number; exitsAtMs: number | null }
+  | {
+      type: 'container.started';
+      containerId: string;
+      atMs: number;
+      plannedExit: PlannedExit | null;
+    }
   | { type: 'container.paused'; containerId: string }
   | { type: 'container.unpaused'; containerId: string }
   | { type: 'container.exited'; containerId: string; atMs: number; exitCode: number }
@@ -287,7 +337,12 @@ export type StateEvent =
   | { type: 'session.opened'; session: ShellSession }
   | { type: 'session.closed' }
   | { type: 'session.directory-changed'; path: string }
-  | { type: 'session.variable-set'; name: string; value: string };
+  /** Sets an exported variable of the host shell, as "export NAME=value" does. */
+  | { type: 'session.variable-set'; name: string; value: string }
+  /** Sets a variable of the host shell that programs do not see, as "NAME=value" does. */
+  | { type: 'session.shell-variable-set'; name: string; value: string }
+  /** Remembers the exit code of a line in the active shell, for "$?". */
+  | { type: 'session.exit-code-set'; exitCode: number };
 
 export type TraceEvent =
   | { type: 'trace.api-request'; method: string; path: string }
@@ -333,6 +388,11 @@ export interface OutputLine {
    * updates its progress. Null for ordinary lines.
    */
   replaceKey: string | null;
+  /**
+   * False when the text does not end its line, as after "echo -n": the next output or
+   * the prompt follows on the same line, and a pipe or a file gets no newline.
+   */
+  hasNewline: boolean;
 }
 
 export interface ExecutionStep {
@@ -432,7 +492,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       container.startedAtMs = event.atMs;
       container.finishedAtMs = null;
       container.exitCode = null;
-      container.exitsAtMs = event.exitsAtMs;
+      container.plannedExit = event.plannedExit;
       return;
     }
     case 'container.paused':
@@ -447,7 +507,11 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       container.health = 'none';
       container.exitCode = event.exitCode;
       container.finishedAtMs = event.atMs;
-      container.exitsAtMs = null;
+      container.plannedExit = null;
+      // A stopped container keeps its networks but gives its addresses back.
+      for (const endpoint of container.endpoints) {
+        endpoint.ipAddress = '';
+      }
       return;
     }
     case 'container.renamed':
@@ -476,9 +540,15 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     case 'network.removed':
       removeEntry(draft.networks, event.networkId);
       return;
-    case 'network.connected':
-      requireContainer(draft, event.containerId).endpoints.push(event.endpoint);
+    case 'network.connected': {
+      // Starting again reconnects a network the container is already on.
+      const container = requireContainer(draft, event.containerId);
+      container.endpoints = [
+        ...container.endpoints.filter((endpoint) => endpoint.networkId !== event.endpoint.networkId),
+        event.endpoint,
+      ];
       return;
+    }
     case 'network.disconnected': {
       const container = requireContainer(draft, event.containerId);
       container.endpoints = container.endpoints.filter(
@@ -517,11 +587,24 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       }
       draft.sessions.pop();
       return;
-    case 'session.directory-changed':
-      activeSession(draft).currentDirectory = event.path;
+    case 'session.directory-changed': {
+      const session = activeSession(draft);
+      // bash keeps PWD and OLDPWD in step with "cd".
+      if (session.kind === 'host') {
+        session.env['OLDPWD'] = session.currentDirectory;
+        session.env['PWD'] = event.path;
+      }
+      session.currentDirectory = event.path;
       return;
+    }
     case 'session.variable-set':
       draft.sessions[0].env[event.name] = event.value;
+      return;
+    case 'session.shell-variable-set':
+      draft.sessions[0].shellVariables[event.name] = event.value;
+      return;
+    case 'session.exit-code-set':
+      activeSession(draft).lastExitCode = event.exitCode;
       return;
 
     // Trace events describe activity that leaves no mark on the machine.
@@ -578,6 +661,8 @@ function removeEntry(entries: Record<string, unknown>, key: string): void {
 ```ts title="src/engine/state/create-machine.ts"
 import { createId } from '../format/id';
 import type { Machine, Network } from '../types/machine';
+import { HOST_ENVIRONMENT } from './host-environment';
+import { createStudentHome } from './student-home';
 
 /** Creates a computer with Docker freshly installed and nothing pulled yet. */
 export function createMachine(seed: string, nowMs: number): Machine {
@@ -603,16 +688,14 @@ export function createMachine(seed: string, nowMs: number): Machine {
         repositories: {},
       },
     },
-    hostFiles: {
-      '/home/student': { kind: 'directory', mode: 'drwxr-xr-x', owner: 'student' },
-    },
+    hostFiles: createStudentHome(nowMs),
     sessions: [
       {
         kind: 'host',
         user: 'student',
         hostname: 'hull',
         currentDirectory: '/home/student',
-        env: { HOME: '/home/student', USER: 'student' },
+        env: { ...HOST_ENVIRONMENT },
       },
     ],
   };
@@ -743,7 +826,7 @@ export function createLine(
   tone: OutputTone = 'normal',
   stream: OutputLine['stream'] = 'stdout',
 ): OutputLine {
-  return { stream, text, tone, replaceKey: null };
+  return { stream, text, tone, replaceKey: null, hasNewline: true };
 }
 ```
 
@@ -758,7 +841,12 @@ export interface OptionDefinition {
   name: string;
   /** One letter, such as "p". */
   shortName?: string;
-  kind: 'flag' | 'text' | 'number' | 'list' | 'key-value';
+  /**
+   * How the value is read. "size" takes memory sizes such as "512m", "decimal" takes
+   * numbers such as "1.5" and "filter" takes "name=value". A "list", "key-value" or
+   * "filter" option keeps every value it is given.
+   */
+  kind: 'flag' | 'text' | 'number' | 'list' | 'key-value' | 'size' | 'decimal' | 'filter';
   /** Shown in help, such as "string" or "list". */
   valueLabel?: string;
   description: string;
@@ -774,6 +862,13 @@ export interface CommandDefinition {
   options: readonly OptionDefinition[];
   minArguments: number;
   maxArguments: number | null;
+  /** True for "docker run", "docker create" and "docker exec": options end at the first argument. */
+  stopsAtFirstArgument?: boolean;
+  /**
+   * What Tab offers for the arguments: container names, local images, or the images of
+   * the simulated registry. Only the first argument when the command takes a fixed number.
+   */
+  completes?: 'containers' | 'images' | 'catalogue';
   plan: (input: ParsedCommand, context: CommandContext) => CommandPlan;
 }
 
@@ -789,6 +884,52 @@ export interface CommandContext {
   nowMs: number;
   /** Text piped in from the command on the left, or null. */
   stdin: string | null;
+  /**
+   * The command as Docker names it in messages, such as "docker container run" when
+   * the student typed that instead of "docker run".
+   */
+  commandPath: string;
+  /** Width of the terminal. "docker images" aligns its legend to it. */
+  terminalColumns: number;
+  /** False when the output goes into a pipe or a file. "docker images" then leaves out its legend. */
+  isTerminal: boolean;
+}
+
+/** Whose files a shell command reads and changes. */
+export type FileTarget = { kind: 'host' } | { kind: 'container'; containerId: string };
+
+/**
+ * The programs that answer a shell command, which decide its messages: GNU on the
+ * host and in Debian or Ubuntu images, BusyBox in Alpine and BusyBox images.
+ */
+export type ToolSet = 'gnu' | 'busybox';
+
+/** A command of the shell itself or a program on the computer, such as "ls" or "grep". */
+export interface ShellCommand {
+  name: string;
+  /** "words" are the expanded words after the command name. */
+  plan: (words: readonly string[], context: ShellCommandContext) => CommandPlan;
+}
+
+export interface ShellCommandContext {
+  machine: Machine;
+  nowMs: number;
+  /** Text piped or redirected in, or null when the command reads the keyboard. */
+  stdin: string | null;
+  files: FileTarget;
+  tools: ToolSet;
+  /** How the shell names itself in its messages, such as "bash" or "sh". */
+  shellName: string;
+  currentDirectory: string;
+  homeDirectory: string;
+  user: string;
+  hostname: string;
+  env: Readonly<Record<string, string>>;
+  terminalColumns: number;
+  /** False when the output goes into a pipe or a file. "ls" prints columns only to a terminal. */
+  isTerminal: boolean;
+  /** Plans another command, word by word, on a given machine, for "xargs". */
+  planWords: (words: readonly string[], stdin: string | null, machine: Machine) => CommandPlan;
 }
 ```
 
@@ -893,7 +1034,12 @@ const NOW_MS = Date.UTC(2027, 0, 1);
 
 function planCreate(machine: Machine, ...names: string[]): CommandPlan {
   const input = { arguments: names, options: {} };
-  return volumeCreateCommand.plan(input, { machine, nowMs: NOW_MS, stdin: null });
+  return volumeCreateCommand.plan(input, {
+    machine,
+    nowMs: NOW_MS,
+    stdin: null,
+    commandPath: 'docker volume create',
+  });
 }
 
 function finish(machine: Machine, plan: CommandPlan): Machine {
@@ -1073,7 +1219,7 @@ Copy real layer counts and sizes when adding an image, using `docker history` an
 
 ## 11. Output rules
 
-1. **Table columns** are as wide as their longest value plus three spaces. Headings are upper case.
+1. **Table columns** are laid out as Go's tabwriter does: as wide as their longest value plus three spaces, but never narrower than 10 characters (20 in `docker top`). The last column is not padded. `docker images` has its own layout, fitted to the terminal width, from the Docker CLI's `tree.go`. Headings are upper case.
 2. **Short IDs** are 12 characters. `docker run -d` prints all 64.
 3. **COMMAND** is quoted and cut to 20 characters, ending with `…`.
 4. **Ages:** "Less than a second ago", "5 seconds ago", "About a minute ago", "3 minutes ago", "About an hour ago", "2 hours ago", "3 days ago", "2 weeks ago".
@@ -1102,7 +1248,7 @@ If the version is older, run a migration. If data does not match its schema, ign
 | Function | Purpose |
 |---|---|
 | `createMachine(seed, nowMs)` | A fresh computer |
-| `planLine(line, machine, nowMs)` | Plan for a shell line |
+| `planLine(line, machine, nowMs, options?)` | Plan for a shell line. `options.terminalColumns` is the width of the terminal, 80 when left out |
 | `planInterrupt(attachment, machine, nowMs)` | Plan for Ctrl+C on a running attachment |
 | `planElapsedTime(machine, nowMs)` | Events that are due by now |
 | `applyEvent(machine, event)`, `applyEvents(machine, events)` | Next machine |

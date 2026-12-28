@@ -1,0 +1,246 @@
+/** Everything that exists on the simulated computer. Plain data, safe to save as JSON. */
+export interface Machine {
+  /** Makes generated IDs different between labs but the same between runs. */
+  seed: string;
+  /** Goes up by one for every applied event. Used to generate unique IDs. */
+  eventCount: number;
+  images: Record<string, Image>;
+  containers: Record<string, Container>;
+  networks: Record<string, Network>;
+  volumes: Record<string, Volume>;
+  buildCache: Record<string, BuildCacheEntry>;
+  /** Registries the simulated computer can reach, by host name. */
+  registries: Record<string, Registry>;
+  /** Files on the student's own computer, by absolute path. */
+  hostFiles: FileTree;
+  /** The shells that are open. The last one is active. The first is always the host. */
+  sessions: [HostSession, ...ShellSession[]];
+}
+
+export type FileTree = Record<string, FileEntry>;
+
+/** "mode" is the text "ls -l" prints, such as "drwxr-xr-x". */
+export type FileEntry =
+  | { kind: 'directory'; mode: string; owner: string; group: string; modifiedAtMs: number }
+  | {
+      kind: 'file';
+      mode: string;
+      owner: string;
+      group: string;
+      /** Null when the recording did not keep the contents, such as for a program. */
+      content: string | null;
+      sizeBytes: number;
+      modifiedAtMs: number;
+    }
+  /** A symbolic link, such as "/bin" pointing to "usr/bin" in Ubuntu. */
+  | { kind: 'symlink'; owner: string; group: string; target: string; modifiedAtMs: number }
+  /** Only in a container's writable layer: a file of the image that was deleted. */
+  | { kind: 'deleted' };
+
+export interface Image {
+  /** Full digest, starting with "sha256:". */
+  id: string;
+  /** Full names such as "nginx:alpine". Empty when the image is dangling. */
+  tags: string[];
+  /** Oldest first, as they are stacked. "docker history" lists them newest first. */
+  layers: ImageLayer[];
+  /** Compressed size, as downloaded. */
+  contentSizeBytes: number;
+  /** Size on disk after unpacking, including the compressed copy. */
+  diskUsageBytes: number;
+  createdAtMs: number;
+  config: ImageConfig;
+  /** What the main process does when a container starts. */
+  behaviourId: BehaviourId;
+  /**
+   * Layers this image found on the computer instead of downloading them. Docker keeps a
+   * downloaded layer only while an image that downloaded it is here, so after that image
+   * is removed the next pull downloads the layer again.
+   */
+  reusedLayerDigests: string[];
+}
+
+export interface ImageLayer {
+  /** Digest of the compressed layer. Empty for a metadata-only step. */
+  digest: string;
+  /** The Dockerfile instruction, as shown by "docker history". */
+  createdBy: string;
+  /** Size of the unpacked files, as "docker history" shows it. */
+  sizeBytes: number;
+  /** Compressed size, as downloaded. Zero for a metadata-only step. */
+  downloadSizeBytes: number;
+  /** True for ENV, CMD and similar, which add settings but no files. */
+  isMetadataOnly: boolean;
+  createdAtMs: number;
+  /** The COMMENT column of "docker history", such as "buildkit.dockerfile.v0". */
+  comment: string;
+}
+
+export interface ImageConfig {
+  env: Record<string, string>;
+  entrypoint: string[];
+  cmd: string[];
+  workingDir: string;
+  user: string;
+  /** For example "80/tcp". */
+  exposedPorts: string[];
+  volumePaths: string[];
+  labels: Record<string, string>;
+  healthcheck: Healthcheck | null;
+}
+
+export interface Healthcheck {
+  test: string[];
+  intervalMs: number;
+  timeoutMs: number;
+  retries: number;
+  startPeriodMs: number;
+}
+
+export type BehaviourId =
+  | 'one-shot'
+  | 'interactive-shell'
+  | 'web-server'
+  | 'database'
+  | 'cache'
+  | 'node-app'
+  | 'python-app'
+  | 'crash-on-start';
+
+export type ContainerStatus = 'created' | 'running' | 'paused' | 'restarting' | 'exited' | 'dead';
+export type HealthStatus = 'none' | 'starting' | 'healthy' | 'unhealthy';
+
+/** A main process that ends by itself, such as "sleep 5", ends at atMs with exitCode. */
+export interface PlannedExit {
+  atMs: number;
+  exitCode: number;
+}
+
+export interface Container {
+  id: string;
+  name: string;
+  imageId: string;
+  /** The name the student typed, shown in the IMAGE column. */
+  imageReference: string;
+  /** The whole command line of the main process: the entrypoint, then the command. */
+  command: string[];
+  /** The first 12 characters of the ID, unless --hostname gave another. */
+  hostname: string;
+  status: ContainerStatus;
+  health: HealthStatus;
+  exitCode: number | null;
+  createdAtMs: number;
+  startedAtMs: number | null;
+  finishedAtMs: number | null;
+  /** When and how the main process will end by itself. Null when it runs until stopped. */
+  plannedExit: PlannedExit | null;
+  env: Record<string, string>;
+  workingDir: string;
+  user: string;
+  ports: PublishedPort[];
+  mounts: Mount[];
+  endpoints: NetworkEndpoint[];
+  limits: ResourceLimits;
+  restartPolicy: RestartPolicy;
+  isAutoRemoved: boolean;
+  isDetached: boolean;
+  hasTty: boolean;
+  labels: Record<string, string>;
+  /** Files added or changed since the image: the writable layer. */
+  writableLayer: FileTree;
+  logs: LogLine[];
+}
+
+export interface PublishedPort {
+  hostIp: string;
+  hostPort: number;
+  containerPort: number;
+  protocol: 'tcp' | 'udp';
+}
+
+export type Mount =
+  | { kind: 'volume'; volumeName: string; target: string; isReadOnly: boolean }
+  | { kind: 'bind'; hostPath: string; target: string; isReadOnly: boolean }
+  | { kind: 'tmpfs'; target: string; sizeBytes: number | null };
+
+export interface NetworkEndpoint {
+  networkId: string;
+  ipAddress: string;
+  aliases: string[];
+}
+
+export interface ResourceLimits {
+  memoryBytes: number | null;
+  cpus: number | null;
+  pids: number | null;
+}
+
+export type RestartPolicy =
+  | { kind: 'no' }
+  | { kind: 'always' }
+  | { kind: 'unless-stopped' }
+  | { kind: 'on-failure'; maxRetries: number | null };
+
+export interface LogLine {
+  atMs: number;
+  stream: 'stdout' | 'stderr';
+  text: string;
+}
+
+export interface Network {
+  id: string;
+  name: string;
+  driver: 'bridge' | 'host' | 'null' | 'overlay';
+  subnet: string | null;
+  gateway: string | null;
+  isInternal: boolean;
+  createdAtMs: number;
+  labels: Record<string, string>;
+}
+
+export interface Volume {
+  name: string;
+  createdAtMs: number;
+  files: FileTree;
+  labels: Record<string, string>;
+}
+
+export interface BuildCacheEntry {
+  key: string;
+  layer: ImageLayer;
+  lastUsedAtMs: number;
+}
+
+export interface Registry {
+  host: string;
+  requiresLogin: boolean;
+  isLoggedIn: boolean;
+  /** Repository name to the images it holds, by tag. */
+  repositories: Record<string, Record<string, Image>>;
+}
+
+export interface HostSession {
+  kind: 'host';
+  user: string;
+  hostname: string;
+  currentDirectory: string;
+  /** Exported variables, which programs such as "env" see. */
+  env: Record<string, string>;
+  /** Variables set without "export", such as "NAME=web". Only the shell sees them. */
+  shellVariables: Record<string, string>;
+  /** What "$?" gives: the exit code of the last command. */
+  lastExitCode: number;
+}
+
+export interface ContainerSession {
+  kind: 'container';
+  containerId: string;
+  shell: 'sh' | 'bash';
+  currentDirectory: string;
+  /** True when leaving this shell also stops the container. */
+  isMainProcess: boolean;
+  /** What "$?" gives: the exit code of the last command. */
+  lastExitCode: number;
+}
+
+export type ShellSession = HostSession | ContainerSession;

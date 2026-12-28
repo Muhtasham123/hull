@@ -1,0 +1,115 @@
+import { PlanBuilder } from '../../plan/plan-builder';
+import type { Machine } from '../../types/machine';
+import type { CommandPlan } from '../../types/plan';
+
+/*
+ * Error texts that many Docker commands share. Each one is copied from
+ * docs/real-output/06-help-and-flags.md.
+ */
+
+/** Docker exits with this code when it cannot read the options of a command. */
+export const FLAG_ERROR_EXIT_CODE = 125;
+
+/** Where students can see everything the simulator can do. */
+const COMMAND_REFERENCE_HINT = 'the command reference at /commands lists what works here.';
+
+/**
+ * A flag problem, such as "unknown flag: --nme", followed by the usage line.
+ * Exit code 125.
+ */
+export function planFlagError(
+  machine: Machine,
+  message: string,
+  commandPath: string,
+  usage: string,
+): CommandPlan {
+  const text = [
+    message,
+    '',
+    `Usage:  ${usage}`,
+    '',
+    `Run '${commandPath} --help' for more information`,
+  ].join('\n');
+  return new PlanBuilder(machine).fail(text, FLAG_ERROR_EXIT_CODE);
+}
+
+export interface ArgumentRule {
+  minArguments: number;
+  maxArguments: number | null;
+}
+
+/**
+ * The error for a wrong number of arguments, such as
+ * "docker: 'docker stop' requires at least 1 argument", or null when the count is fine.
+ */
+export function describeArgumentCountError(
+  rule: ArgumentRule,
+  argumentCount: number,
+  commandPath: string,
+  usage: string,
+): string | null {
+  const { minArguments, maxArguments } = rule;
+  const isTooFew = argumentCount < minArguments;
+  const isTooMany = maxArguments !== null && argumentCount > maxArguments;
+  if (!isTooFew && !isTooMany) {
+    return null;
+  }
+  // Docker says "See" only after "requires at least", and "Run" after every other rule.
+  const verb = maxArguments === null ? 'See' : 'Run';
+  return [
+    `docker: '${commandPath}' ${describeRule(rule)}`,
+    '',
+    `Usage:  ${usage}`,
+    '',
+    `${verb} '${commandPath} --help' for more information`,
+  ].join('\n');
+}
+
+function describeRule({ minArguments, maxArguments }: ArgumentRule): string {
+  if (maxArguments === 0) {
+    return 'accepts no arguments';
+  }
+  if (maxArguments === null) {
+    return `requires at least ${countArguments(minArguments)}`;
+  }
+  if (minArguments === maxArguments) {
+    return `requires ${countArguments(minArguments)}`;
+  }
+  if (minArguments === 0) {
+    return `requires at most ${countArguments(maxArguments)}`;
+  }
+  return `requires at least ${minArguments} and at most ${countArguments(maxArguments)}`;
+}
+
+function countArguments(count: number): string {
+  return count === 1 ? '1 argument' : `${count} arguments`;
+}
+
+/**
+ * "docker: unknown command: docker foo". Inside a group such as "docker container",
+ * Docker also prints the group's usage line.
+ */
+export function planUnknownCommand(
+  machine: Machine,
+  typedPath: string,
+  groupPath: string,
+): CommandPlan {
+  const lines = [`docker: unknown command: ${typedPath}`, ''];
+  if (groupPath !== 'docker') {
+    lines.push(`Usage:  ${groupPath}`, '');
+  }
+  lines.push(`Run '${groupPath} --help' for more information`);
+  return new PlanBuilder(machine).fail(lines.join('\n'), 1);
+}
+
+/**
+ * Our own message for a real Docker command or option that the simulator does not
+ * have yet. It never pretends the command worked.
+ */
+export function planUnsupported(machine: Machine, what: string): CommandPlan {
+  return new PlanBuilder(machine).fail(
+    `This simulator does not support \`${what}\` yet.`,
+    1,
+    COMMAND_REFERENCE_HINT,
+  );
+}

@@ -83,7 +83,7 @@ Each layer may only import from layers below it. ESLint enforces the important o
 2. Take the first command. Expand variables. For each `$(...)`, plan the inner command quietly, keep its events and use its text.
 3. Find the handler from the current session: the host shell, or a container's shell after `docker exec -it`.
 4. Ask the handler for a plan, working on the machine as it is after everything so far.
-5. For a pipe, send the left side's final text to the text filter on the right. The left side's events stay, but its output is not printed.
+5. For a pipe, send the left side's stdout to the command on the right as its input. The left side's events stay and its stderr is still printed, as in bash (`ls nope | wc -l` shows the error, then `0`); only its stdout is not.
 6. For `&&`, `||` and `;`, decide from the exit code whether to continue, then repeat.
 7. Join all steps into a single plan.
 

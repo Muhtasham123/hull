@@ -1,0 +1,92 @@
+import type {
+  BuildCacheEntry,
+  Container,
+  FileEntry,
+  HealthStatus,
+  Image,
+  LogLine,
+  Network,
+  NetworkEndpoint,
+  PlannedExit,
+  ShellSession,
+  Volume,
+} from './machine';
+
+export type MachineEvent = StateEvent | TraceEvent;
+
+export type StateEvent =
+  // Images
+  | { type: 'image.added'; image: Image }
+  | { type: 'image.tagged'; imageId: string; tag: string }
+  | { type: 'image.untagged'; imageId: string; tag: string }
+  | { type: 'image.removed'; imageId: string }
+  | { type: 'build-cache.stored'; entry: BuildCacheEntry }
+  | { type: 'build-cache.cleared' }
+  // Registries
+  | { type: 'registry.logged-in'; host: string }
+  | { type: 'registry.logged-out'; host: string }
+  | { type: 'registry.image-pushed'; host: string; repository: string; tag: string; image: Image }
+  // Containers
+  | { type: 'container.created'; container: Container }
+  | {
+      type: 'container.started';
+      containerId: string;
+      atMs: number;
+      plannedExit: PlannedExit | null;
+    }
+  | { type: 'container.paused'; containerId: string }
+  | { type: 'container.unpaused'; containerId: string }
+  | { type: 'container.exited'; containerId: string; atMs: number; exitCode: number }
+  | { type: 'container.renamed'; containerId: string; name: string }
+  | { type: 'container.removed'; containerId: string }
+  | { type: 'container.health-changed'; containerId: string; health: HealthStatus }
+  | { type: 'container.logged'; containerId: string; lines: LogLine[] }
+  | { type: 'container.file-written'; containerId: string; path: string; entry: FileEntry }
+  | { type: 'container.file-deleted'; containerId: string; path: string }
+  // Networks
+  | { type: 'network.created'; network: Network }
+  | { type: 'network.removed'; networkId: string }
+  | { type: 'network.connected'; containerId: string; endpoint: NetworkEndpoint }
+  | { type: 'network.disconnected'; containerId: string; networkId: string }
+  // Volumes
+  | { type: 'volume.created'; volume: Volume }
+  | { type: 'volume.removed'; volumeName: string }
+  | { type: 'volume.file-written'; volumeName: string; path: string; entry: FileEntry }
+  | { type: 'volume.file-deleted'; volumeName: string; path: string }
+  // Student's computer and shell
+  | { type: 'host.file-written'; path: string; entry: FileEntry }
+  | { type: 'host.file-deleted'; path: string }
+  | { type: 'session.opened'; session: ShellSession }
+  | { type: 'session.closed' }
+  | { type: 'session.directory-changed'; path: string }
+  /** Sets an exported variable of the host shell, as "export NAME=value" does. */
+  | { type: 'session.variable-set'; name: string; value: string }
+  /** Sets a variable of the host shell that programs do not see, as "NAME=value" does. */
+  | { type: 'session.shell-variable-set'; name: string; value: string }
+  /** Remembers the exit code of a line in the active shell, for "$?". */
+  | { type: 'session.exit-code-set'; exitCode: number };
+
+export type TraceEvent =
+  | { type: 'trace.api-request'; method: string; path: string }
+  | { type: 'trace.registry-request'; host: string; purpose: 'manifest' | 'login' | 'search' }
+  | { type: 'trace.layer-download'; host: string; digest: string; sizeBytes: number }
+  | { type: 'trace.layer-extract'; digest: string }
+  | { type: 'trace.layer-upload'; host: string; digest: string; alreadyExists: boolean }
+  | { type: 'trace.build-context-sent'; fileCount: number; sizeBytes: number }
+  | { type: 'trace.build-step'; instruction: string; layerDigest: string | null; isCached: boolean }
+  | { type: 'trace.namespaces-created'; containerId: string; namespaces: string[] }
+  | { type: 'trace.cgroup-created'; containerId: string }
+  | { type: 'trace.filesystem-mounted'; containerId: string; layerCount: number }
+  | { type: 'trace.process-signal'; containerId: string; signal: 'SIGTERM' | 'SIGKILL' | 'SIGINT' }
+  | { type: 'trace.port-conflict'; hostPort: number; holderContainerId: string }
+  | { type: 'trace.dns-lookup'; containerId: string; name: string; answer: string | null }
+  | {
+      type: 'trace.packet';
+      from: PacketEnd;
+      to: PacketEnd;
+      label: string;
+      isDelivered: boolean;
+    };
+
+export type PacketEnd =
+  { kind: 'host' } | { kind: 'internet' } | { kind: 'container'; containerId: string };

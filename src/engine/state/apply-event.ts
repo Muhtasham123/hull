@@ -1,0 +1,235 @@
+import { produce } from 'immer';
+import type { MachineEvent } from '../types/events';
+import type { Container, Machine } from '../types/machine';
+
+/** Returns the machine as it is after one event. The machine passed in is not changed. */
+export function applyEvent(machine: Machine, event: MachineEvent): Machine {
+  return produce(machine, (draft) => {
+    draft.eventCount += 1;
+    changeMachine(draft, event);
+  });
+}
+
+export function applyEvents(machine: Machine, events: readonly MachineEvent[]): Machine {
+  return events.reduce(applyEvent, machine);
+}
+
+/*
+ * This switch is long on purpose: it lists every change that can happen, in one place.
+ * When a case grows past a few lines, move its body to the matching "*-events.ts" file.
+ */
+// eslint-disable-next-line complexity
+function changeMachine(draft: Machine, event: MachineEvent): void {
+  switch (event.type) {
+    // Images
+    case 'image.added':
+      draft.images[event.image.id] = event.image;
+      return;
+    case 'image.tagged':
+      moveTag(draft, event.imageId, event.tag);
+      return;
+    case 'image.untagged': {
+      const image = requireEntry(draft.images, event.imageId, 'image');
+      image.tags = image.tags.filter((tag) => tag !== event.tag);
+      return;
+    }
+    case 'image.removed':
+      removeEntry(draft.images, event.imageId);
+      return;
+    case 'build-cache.stored':
+      draft.buildCache[event.entry.key] = event.entry;
+      return;
+    case 'build-cache.cleared':
+      draft.buildCache = {};
+      return;
+
+    // Registries
+    case 'registry.logged-in':
+      requireEntry(draft.registries, event.host, 'registry').isLoggedIn = true;
+      return;
+    case 'registry.logged-out':
+      requireEntry(draft.registries, event.host, 'registry').isLoggedIn = false;
+      return;
+    case 'registry.image-pushed': {
+      const registry = requireEntry(draft.registries, event.host, 'registry');
+      const tags = (registry.repositories[event.repository] ??= {});
+      tags[event.tag] = event.image;
+      return;
+    }
+
+    // Containers
+    case 'container.created':
+      draft.containers[event.container.id] = event.container;
+      return;
+    case 'container.started': {
+      const container = requireContainer(draft, event.containerId);
+      container.status = 'running';
+      container.startedAtMs = event.atMs;
+      container.finishedAtMs = null;
+      container.exitCode = null;
+      container.plannedExit = event.plannedExit;
+      return;
+    }
+    case 'container.paused':
+      requireContainer(draft, event.containerId).status = 'paused';
+      return;
+    case 'container.unpaused':
+      requireContainer(draft, event.containerId).status = 'running';
+      return;
+    case 'container.exited': {
+      const container = requireContainer(draft, event.containerId);
+      container.status = 'exited';
+      container.health = 'none';
+      container.exitCode = event.exitCode;
+      container.finishedAtMs = event.atMs;
+      container.plannedExit = null;
+      // A stopped container keeps its networks but gives its addresses back.
+      for (const endpoint of container.endpoints) {
+        endpoint.ipAddress = '';
+      }
+      return;
+    }
+    case 'container.renamed':
+      requireContainer(draft, event.containerId).name = event.name;
+      return;
+    case 'container.removed':
+      removeEntry(draft.containers, event.containerId);
+      return;
+    case 'container.health-changed':
+      requireContainer(draft, event.containerId).health = event.health;
+      return;
+    case 'container.logged':
+      requireContainer(draft, event.containerId).logs.push(...event.lines);
+      return;
+    case 'container.file-written':
+      requireContainer(draft, event.containerId).writableLayer[event.path] = event.entry;
+      return;
+    case 'container.file-deleted':
+      removeEntry(requireContainer(draft, event.containerId).writableLayer, event.path);
+      return;
+
+    // Networks
+    case 'network.created':
+      draft.networks[event.network.id] = event.network;
+      return;
+    case 'network.removed':
+      removeEntry(draft.networks, event.networkId);
+      return;
+    case 'network.connected': {
+      // Starting again reconnects a network the container is already on.
+      const container = requireContainer(draft, event.containerId);
+      container.endpoints = [
+        ...container.endpoints.filter(
+          (endpoint) => endpoint.networkId !== event.endpoint.networkId,
+        ),
+        event.endpoint,
+      ];
+      return;
+    }
+    case 'network.disconnected': {
+      const container = requireContainer(draft, event.containerId);
+      container.endpoints = container.endpoints.filter(
+        (endpoint) => endpoint.networkId !== event.networkId,
+      );
+      return;
+    }
+
+    // Volumes
+    case 'volume.created':
+      draft.volumes[event.volume.name] = event.volume;
+      return;
+    case 'volume.removed':
+      removeEntry(draft.volumes, event.volumeName);
+      return;
+    case 'volume.file-written':
+      requireEntry(draft.volumes, event.volumeName, 'volume').files[event.path] = event.entry;
+      return;
+    case 'volume.file-deleted':
+      removeEntry(requireEntry(draft.volumes, event.volumeName, 'volume').files, event.path);
+      return;
+
+    // Student's computer and shell
+    case 'host.file-written':
+      draft.hostFiles[event.path] = event.entry;
+      return;
+    case 'host.file-deleted':
+      removeEntry(draft.hostFiles, event.path);
+      return;
+    case 'session.opened':
+      draft.sessions.push(event.session);
+      return;
+    case 'session.closed':
+      if (draft.sessions.length === 1) {
+        throw new Error('The host shell cannot be closed.');
+      }
+      draft.sessions.pop();
+      return;
+    case 'session.directory-changed': {
+      const session = activeSession(draft);
+      // bash keeps PWD and OLDPWD in step with "cd".
+      if (session.kind === 'host') {
+        session.env['OLDPWD'] = session.currentDirectory;
+        session.env['PWD'] = event.path;
+      }
+      session.currentDirectory = event.path;
+      return;
+    }
+    case 'session.variable-set':
+      draft.sessions[0].env[event.name] = event.value;
+      return;
+    case 'session.shell-variable-set':
+      draft.sessions[0].shellVariables[event.name] = event.value;
+      return;
+    case 'session.exit-code-set':
+      activeSession(draft).lastExitCode = event.exitCode;
+      return;
+
+    // Trace events describe activity that leaves no mark on the machine.
+    case 'trace.api-request':
+    case 'trace.registry-request':
+    case 'trace.layer-download':
+    case 'trace.layer-extract':
+    case 'trace.layer-upload':
+    case 'trace.build-context-sent':
+    case 'trace.build-step':
+    case 'trace.namespaces-created':
+    case 'trace.cgroup-created':
+    case 'trace.filesystem-mounted':
+    case 'trace.process-signal':
+    case 'trace.port-conflict':
+    case 'trace.dns-lookup':
+    case 'trace.packet':
+      return;
+  }
+}
+
+/** A tag points to one image, so giving it to a new image takes it from the old one. */
+function moveTag(draft: Machine, imageId: string, tag: string): void {
+  for (const image of Object.values(draft.images)) {
+    image.tags = image.tags.filter((existingTag) => existingTag !== tag);
+  }
+  requireEntry(draft.images, imageId, 'image').tags.push(tag);
+}
+
+function activeSession(draft: Machine): Machine['sessions'][number] {
+  return draft.sessions.at(-1) ?? draft.sessions[0];
+}
+
+function requireContainer(draft: Machine, containerId: string): Container {
+  return requireEntry(draft.containers, containerId, 'container');
+}
+
+/** Finds an entry or stops. A missing entry here is a bug in a handler, not a student mistake. */
+function requireEntry<Entry>(entries: Record<string, Entry>, key: string, label: string): Entry {
+  const entry = entries[key];
+  if (entry === undefined) {
+    throw new Error(`Event refers to a ${label} that does not exist: ${key}`);
+  }
+  return entry;
+}
+
+function removeEntry(entries: Record<string, unknown>, key: string): void {
+  // The keys are data created at run time, so a computed delete is the right tool.
+  // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+  delete entries[key];
+}

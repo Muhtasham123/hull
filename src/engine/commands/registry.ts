@@ -1,0 +1,79 @@
+import type { CommandDefinition } from '../types/command';
+import { createCommand, runCommand } from './docker/container/run';
+import { psCommand } from './docker/container/ps';
+import { startCommand } from './docker/container/start';
+import { stopCommand } from './docker/container/stop';
+import { restartCommand } from './docker/container/restart';
+import { killCommand } from './docker/container/kill';
+import { rmCommand } from './docker/container/rm';
+import { renameCommand } from './docker/container/rename';
+import { pauseCommand } from './docker/container/pause';
+import { unpauseCommand } from './docker/container/unpause';
+import { waitCommand } from './docker/container/wait';
+import { logsCommand } from './docker/container/logs';
+
+import { pullCommand } from './docker/image/pull';
+import { imagesCommand } from './docker/image/images';
+import { tagCommand } from './docker/image/tag';
+import { rmiCommand } from './docker/image/rmi';
+
+/**
+ * Every Docker command the simulator runs. A real Docker command that is missing here
+ * says "not supported"; anything else gives Docker's "unknown command" error.
+ */
+export const DOCKER_COMMANDS: readonly CommandDefinition[] = [
+  runCommand,
+  createCommand,
+  psCommand,
+  startCommand,
+  stopCommand,
+  restartCommand,
+  killCommand,
+  rmCommand,
+  renameCommand,
+  pauseCommand,
+  unpauseCommand,
+  waitCommand,
+  logsCommand,
+  pullCommand,
+  imagesCommand,
+  tagCommand,
+  rmiCommand,
+];
+
+export interface CommandEntry {
+  definition: CommandDefinition;
+  /** The path Docker prints in messages for what was typed, such as "docker container ls". */
+  commandPath: string;
+}
+
+/** Finds commands by the path the student typed, such as "docker container list". */
+export function indexCommands(
+  definitions: readonly CommandDefinition[],
+): ReadonlyMap<string, CommandEntry> {
+  const index = new Map<string, CommandEntry>();
+  for (const definition of definitions) {
+    for (const typedPath of [definition.path, ...(definition.aliases ?? [])]) {
+      const key = typedPath.join(' ');
+      if (index.has(key)) {
+        throw new Error(`Two commands are registered as "${key}".`);
+      }
+      index.set(key, { definition, commandPath: printedPath(definition.path, typedPath) });
+    }
+  }
+  return index;
+}
+
+/**
+ * Docker prints the main name for an alias in the same group ("docker container list"
+ * prints as "docker container ls") but keeps a top-level shortcut such as "docker ps".
+ */
+function printedPath(mainPath: readonly string[], typedPath: readonly string[]): string {
+  const isSameGroup = mainPath.slice(0, -1).join(' ') === typedPath.slice(0, -1).join(' ');
+  return (isSameGroup ? mainPath : typedPath).join(' ');
+}
+
+/** Every path a command can be typed as, main path first. */
+export function listTypedPaths(definition: CommandDefinition): string[] {
+  return [definition.path, ...(definition.aliases ?? [])].map((path) => path.join(' '));
+}
