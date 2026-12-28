@@ -177,10 +177,22 @@ export function planProgram(words: readonly string[], context: ProgramContext): 
       return ranWith(shellContext, new ShellOutput(), name === 'true' ? 0 : 1);
     case 'sh':
     case 'bash':
-      return planShell(name, argumentsAfter, context);
+      return planShellIfPresent(name, argumentsAfter, context);
     default:
       return planOther(name, context);
   }
+}
+
+// bash is missing from BusyBox images, even when it is only asked to run one command.
+function planShellIfPresent(
+  name: string,
+  argumentsAfter: readonly string[],
+  context: ProgramContext,
+): ProgramPlan {
+  if (isMissingFromImage(name, context)) {
+    return { kind: 'not-found', program: name };
+  }
+  return planShell(name, argumentsAfter, context);
 }
 
 function planOther(name: string, context: ProgramContext): ProgramPlan {
@@ -209,7 +221,7 @@ function isMissingFromImage(name: string, context: ProgramContext): boolean {
 export function createShellContext(context: ProgramContext): ShellCommandContext {
   const { container, machine } = context;
   const tools = toolsOf(machine, container);
-  const env = processEnvironment(container, context.extraEnv);
+  const env = processEnvironment(container, context.extraEnv, context.user);
   return {
     machine,
     nowMs: context.nowMs,
@@ -329,7 +341,7 @@ function shouldRun(
 }
 
 function shellExpansion(context: ProgramContext, run: ShellRun) {
-  const env = processEnvironment(context.container, context.extraEnv);
+  const env = processEnvironment(context.container, context.extraEnv, context.user);
   return {
     readVariable: (variable: string) => (variable === '?' ? String(run.exitCode) : env[variable]),
     homeDirectory: env['HOME'] ?? '/root',

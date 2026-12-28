@@ -241,6 +241,10 @@ export interface ContainerSession {
   isMainProcess: boolean;
   /** What "$?" gives: the exit code of the last command. */
   lastExitCode: number;
+  /** Who the shell runs as: "docker exec -u", or else the container's own user. */
+  user: string;
+  /** Variables "docker exec -e" gave this shell, on top of the container's own. */
+  env: Record<string, string>;
 }
 
 export type ShellSession = HostSession | ContainerSession;

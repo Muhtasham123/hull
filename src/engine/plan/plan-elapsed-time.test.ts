@@ -124,6 +124,8 @@ describe('planElapsedTime', () => {
           currentDirectory: '/',
           isMainProcess: false,
           lastExitCode: 0,
+          user: '',
+          env: {},
         },
       },
     ]);

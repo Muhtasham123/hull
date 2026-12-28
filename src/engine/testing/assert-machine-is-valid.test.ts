@@ -165,6 +165,8 @@ describe('assertMachineIsValid', () => {
         currentDirectory: '/',
         isMainProcess: false,
         lastExitCode: 0,
+        user: '',
+        env: {},
       },
     });
 

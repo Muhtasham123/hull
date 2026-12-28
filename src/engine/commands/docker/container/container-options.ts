@@ -181,8 +181,17 @@ function readEnvironment(options: OptionValues, machine: Machine): Record<string
   for (const path of listOption(options['env-file'])) {
     Object.assign(environment, readEnvFile(path, machine));
   }
+  return { ...environment, ...readEnvironmentList(listOption(options['env']), machine) };
+}
+
+/** The "-e" values of "docker run" and "docker exec", in the order they were typed. */
+export function readEnvironmentList(
+  entries: readonly string[],
+  machine: Machine,
+): Record<string, string> {
+  const environment: Record<string, string> = {};
   const hostEnvironment = machine.sessions[0].env;
-  for (const entry of listOption(options['env'])) {
+  for (const entry of entries) {
     const separator = entry.indexOf('=');
     if (separator !== -1) {
       environment[entry.slice(0, separator)] = entry.slice(separator + 1);

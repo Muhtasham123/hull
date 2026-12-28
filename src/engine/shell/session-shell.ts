@@ -93,7 +93,8 @@ export class SessionShell {
     if (this.session.kind === 'host') {
       return this.session.env[name] ?? this.session.shellVariables[name];
     }
-    return processEnvironment(this.containerOf(this.session), {})[name];
+    const { env, user } = this.session;
+    return processEnvironment(this.containerOf(this.session), env, user)[name];
   }
 
   homeDirectory(): string {
@@ -241,9 +242,9 @@ export class SessionShell {
       nowMs: input.nowMs,
       isTerminal: input.isTerminal,
       terminalColumns: this.terminalColumns,
-      user: container.user,
+      user: session.user,
       workingDir: session.currentDirectory,
-      extraEnv: {},
+      extraEnv: session.env,
       stdin: input.stdin,
       shellName: session.shell,
     };

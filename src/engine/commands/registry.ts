@@ -11,6 +11,7 @@ import { pauseCommand } from './docker/container/pause';
 import { unpauseCommand } from './docker/container/unpause';
 import { waitCommand } from './docker/container/wait';
 import { logsCommand } from './docker/container/logs';
+import { execCommand } from './docker/container/exec';
 
 import { pullCommand } from './docker/image/pull';
 import { imagesCommand } from './docker/image/images';
@@ -35,6 +36,7 @@ export const DOCKER_COMMANDS: readonly CommandDefinition[] = [
   unpauseCommand,
   waitCommand,
   logsCommand,
+  execCommand,
   pullCommand,
   imagesCommand,
   tagCommand,

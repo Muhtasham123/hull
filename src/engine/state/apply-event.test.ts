@@ -267,6 +267,8 @@ describe('host and session events', () => {
       currentDirectory: '/',
       isMainProcess: false,
       lastExitCode: 0,
+      user: '',
+      env: {},
     };
     const opened = applyEvents(machineWithContainer(), [
       { type: 'session.opened', session },

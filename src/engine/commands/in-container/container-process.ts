@@ -12,9 +12,14 @@ const DEFAULT_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/b
 /**
  * The environment Docker gives a process, in the order "env" printed it in
  * 08-containers.md: PATH, HOSTNAME, TERM when there is a terminal, the image's and
- * the student's variables, and HOME last when nothing set it.
+ * the student's variables, and HOME last when nothing set it. "user" is who the process
+ * runs as, such as "docker exec -u nobody"; it decides HOME.
  */
-export function processEnvironment(container: Container, extra: Record<string, string> = {}) {
+export function processEnvironment(
+  container: Container,
+  extra: Record<string, string> = {},
+  user: string = container.user,
+): Record<string, string> {
   const variables = { ...container.env, ...extra };
   const environment: Record<string, string> = {
     PATH: variables['PATH'] ?? DEFAULT_PATH,
@@ -28,7 +33,7 @@ export function processEnvironment(container: Container, extra: Record<string, s
       environment[name] = value;
     }
   }
-  environment['HOME'] ??= homeOf(container.user);
+  environment['HOME'] ??= homeOf(user);
   return environment;
 }
 

@@ -25,6 +25,7 @@ These files are the ground truth for the simulated shell. They were recorded by 
 7. **Long lines wrap at 160 columns** in a few places. The real output is a single line.
 8. **Files 05 to 08 were recorded in an engine with IPv6 on.** Their published ports show an extra `[::]` binding. The simulated host has no IPv6, so it prints only the `0.0.0.0` part, as in file 01.
 9. **Help texts wrap at 80 columns without a terminal**, for example in `docker ps --help | head`. The simulator always prints the terminal form.
+10. **Spaces at the end of a line were not kept** in these files. nginx's `index.html` really has two lines that end in a space, as the byte-exact copy in [09-image-files.md](09-image-files.md) shows, but `cat` of it in 08 shows none.
 
 ## Adding a new capture
 

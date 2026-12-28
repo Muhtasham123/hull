@@ -226,6 +226,8 @@ function openShell(builder: PlanBuilder, containerId: string): CommandPlan {
           currentDirectory: container.workingDir === '' ? '/' : container.workingDir,
           isMainProcess: true,
           lastExitCode: 0,
+          user: container.user,
+          env: {},
         },
       },
     ],
