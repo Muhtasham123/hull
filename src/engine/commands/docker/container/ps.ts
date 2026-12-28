@@ -39,6 +39,8 @@ export const psCommand: CommandDefinition = {
   plan: planPs,
 };
 
+const JSON_OF_ALL_FIELDS = /\{\{\s*json\s+\.\s*\}\}/;
+
 const HEADINGS = ['CONTAINER ID', 'IMAGE', 'COMMAND', 'CREATED', 'STATUS', 'PORTS', 'NAMES'];
 
 /** The heading Docker gives each field in a "table" format. */
@@ -55,8 +57,34 @@ const FIELD_HEADINGS: Readonly<Record<string, string>> = {
   Labels: 'LABELS',
 };
 
+/** Every filter "docker ps" knows. The daemon refuses any other. */
+const FILTER_KEYS = new Set([
+  'ancestor',
+  'before',
+  'exited',
+  'expose',
+  'health',
+  'id',
+  'is-task',
+  'isolation',
+  'label',
+  'name',
+  'network',
+  'publish',
+  'since',
+  'status',
+  'volume',
+]);
+
 function planPs(parsed: ParsedCommand, context: CommandContext): CommandPlan {
   const { options } = parsed;
+  const unknownKey = readFilters(options).find((filter) => !FILTER_KEYS.has(filterKey(filter)));
+  if (unknownKey !== undefined) {
+    return new PlanBuilder(context.machine).fail(
+      `Error response from daemon: invalid filter '${filterKey(unknownKey)}'`,
+      1,
+    );
+  }
   const selected = selectContainers(parsed, context);
   if (selected === null) {
     return planUnsupported(
@@ -95,8 +123,7 @@ function selectContainers(parsed: ParsedCommand, context: CommandContext): Conta
       (container) => container.status === 'running' || container.status === 'paused',
     );
   }
-  const filters = Array.isArray(options['filter']) ? (options['filter'] as readonly string[]) : [];
-  for (const filter of filters) {
+  for (const filter of readFilters(options)) {
     const matcher = readFilter(filter, context);
     if (matcher === null) {
       return null;
@@ -104,6 +131,14 @@ function selectContainers(parsed: ParsedCommand, context: CommandContext): Conta
     containers = containers.filter(matcher);
   }
   return last > 0 ? containers.slice(0, last) : containers;
+}
+
+function readFilters(options: ParsedCommand['options']): readonly string[] {
+  return Array.isArray(options['filter']) ? (options['filter'] as readonly string[]) : [];
+}
+
+function filterKey(filter: string): string {
+  return filter.slice(0, filter.indexOf('='));
 }
 
 /** "-n 3" shows the 3 newest containers, "-l" the newest one, whatever their state. */
@@ -149,10 +184,15 @@ function isAncestor(container: Container, text: string, context: CommandContext)
   if (image === undefined) {
     return false;
   }
+  const idText = image.id.replace('sha256:', '');
+  // A short image ID such as "62223d644fa2" is also a valid name, so it is tried first.
+  if (/^[0-9a-f]+$/.test(text) && idText.startsWith(text)) {
+    return true;
+  }
   if (reading.kind === 'name') {
     return image.tags.includes(shortName(reading.reference));
   }
-  return image.id.replace('sha256:', '').startsWith(text);
+  return idText.startsWith(text.replace('sha256:', ''));
 }
 
 function formatLines(
@@ -193,6 +233,10 @@ function formatWithTemplate(
 ): string[] | null {
   const isTable = format.startsWith('table ');
   const template = isTable ? format.slice('table '.length) : format;
+  // Docker's JSON also has sizes, mounts, networks and the platform, which are not simulated.
+  if (JSON_OF_ALL_FIELDS.test(template)) {
+    return null;
+  }
   const rendered: string[] = [];
   for (const container of containers) {
     const result = renderTemplate(template, templateData(container, context, isTruncated));
