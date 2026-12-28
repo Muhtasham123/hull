@@ -12,11 +12,14 @@ import { unpauseCommand } from './docker/container/unpause';
 import { waitCommand } from './docker/container/wait';
 import { logsCommand } from './docker/container/logs';
 import { execCommand } from './docker/container/exec';
+import { containerInspectCommand } from './docker/container/inspect';
 
 import { pullCommand } from './docker/image/pull';
 import { imagesCommand } from './docker/image/images';
 import { tagCommand } from './docker/image/tag';
 import { rmiCommand } from './docker/image/rmi';
+import { imageInspectCommand } from './docker/image/inspect';
+import { inspectCommand } from './docker/inspect';
 
 /**
  * Every Docker command the simulator runs. A real Docker command that is missing here
@@ -37,10 +40,13 @@ export const DOCKER_COMMANDS: readonly CommandDefinition[] = [
   waitCommand,
   logsCommand,
   execCommand,
+  containerInspectCommand,
   pullCommand,
   imagesCommand,
   tagCommand,
   rmiCommand,
+  imageInspectCommand,
+  inspectCommand,
 ];
 
 export interface CommandEntry {

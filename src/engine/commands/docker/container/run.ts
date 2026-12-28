@@ -1,7 +1,7 @@
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
 import { lookUpImage } from '../../../state/selectors';
 import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
-import type { Image } from '../../../types/machine';
+import type { Container, Image } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
 import { planUnsupported } from '../errors';
 import { readImageReference, shortName } from '../image-reference';
@@ -110,24 +110,47 @@ function planRunOrCreate(parsed: ParsedCommand, context: CommandContext, mode: M
     return errors.daemon(nameConflictMessage(request.name ?? '', built.holder));
   }
   const { container } = built;
-  addCreateStep(builder, container);
-  if (mode === 'create' || request.isDetached) {
-    builder.addStep({ title: 'Print the ID', output: [createLine(container.id)] });
+  if (readsOpenInput(container, image, request)) {
+    return planUnsupported(context.machine, `${mode} -i with ${container.command.join(' ')}`);
   }
-  if (mode === 'create') {
-    return builder.succeed();
-  }
-  return planStart(builder, container.id, request, context, errors);
+  return createThenStart(builder, container, { request, context, errors, mode });
 }
 
-function findUnsupportedCombination(request: ContainerRequest, mode: Mode): string | null {
-  if (request.isInteractive !== request.hasTty) {
-    return `${mode} with only one of -i and -t`;
+function createThenStart(
+  builder: PlanBuilder,
+  container: Container,
+  run: { request: ContainerRequest; context: CommandContext; errors: RunErrors; mode: Mode },
+): CommandPlan {
+  addCreateStep(builder, container);
+  if (run.mode === 'create' || run.request.isDetached) {
+    builder.addStep({ title: 'Print the ID', output: [createLine(container.id)] });
   }
-  if (request.isDetached && request.isInteractive) {
-    return `${mode} with -d and -it together`;
+  if (run.mode === 'create') {
+    return builder.succeed();
+  }
+  return planStart(builder, container.id, run.request, run.context, run.errors);
+}
+
+/**
+ * Input from the keyboard without a terminal, and a terminal without input, were not
+ * recorded. In the background, -i only keeps a shell's input open, so the shell waits.
+ */
+function findUnsupportedCombination(request: ContainerRequest, mode: Mode): string | null {
+  const isInBackground = mode === 'create' || request.isDetached;
+  if (request.hasTty && !request.isInteractive) {
+    return `${mode} with -t but without -i`;
+  }
+  if (request.isInteractive && !request.hasTty && !isInBackground) {
+    return `${mode} with -i but without -t`;
   }
   return null;
+}
+
+/** A program other than a shell would read the open input, which is not simulated. */
+function readsOpenInput(container: Container, image: Image, request: ContainerRequest): boolean {
+  const isInBackground = request.isDetached || !request.hasTty;
+  const words = container.command.slice(image.config.entrypoint.length);
+  return request.isInteractive && isInBackground && !isInteractiveShell(words);
 }
 
 /** The image, after a pull when needed, or the plan that ends the command. */

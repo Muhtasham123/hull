@@ -65,7 +65,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       const container = requireContainer(draft, event.containerId);
       container.status = 'running';
       container.startedAtMs = event.atMs;
-      container.finishedAtMs = null;
+      // Docker keeps the time of the last exit, which "docker inspect" still shows.
       container.exitCode = null;
       container.plannedExit = event.plannedExit;
       return;

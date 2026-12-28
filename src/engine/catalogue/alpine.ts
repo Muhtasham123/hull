@@ -72,6 +72,7 @@ export const ALPINE_LATEST: CatalogueImage = {
     sizeBytes: 12_997_242,
     rootFsLayers: ['sha256:192ef72f2d77ba1ab2ecf129e48326122398b53a3b67f8b5301e97c807a02eb3'],
     descriptorSizeBytes: 9218,
+    stopSignal: '',
   },
   platforms: [
     {
@@ -754,6 +755,7 @@ export const ALPINE_3_24: CatalogueImage = {
     sizeBytes: 12_944_330,
     rootFsLayers: ['sha256:75f1d9657d880da5f75298e8f40e9928bb6e260c50d26f97af196845307e3064'],
     descriptorSizeBytes: 9218,
+    stopSignal: '',
   },
   platforms: [
     {

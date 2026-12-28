@@ -333,6 +333,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
       'sha256:3726d851cc47ddc925c87af55f48d25bccb473915d6ecde1ec66ccd4eadd55ee',
     ],
     descriptorSizeBytes: 10_229,
+    stopSignal: 'SIGINT',
   },
   platforms: [
     {
@@ -1909,6 +1910,7 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
       'sha256:1a39b61d207a810f919f870de14a9cae6e1b20718eba7c5d94ceea7b990a074b',
     ],
     descriptorSizeBytes: 10_301,
+    stopSignal: 'SIGINT',
   },
   platforms: [
     {

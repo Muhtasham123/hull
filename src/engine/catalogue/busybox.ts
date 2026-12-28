@@ -59,6 +59,7 @@ export const BUSYBOX_LATEST: CatalogueImage = {
     sizeBytes: 6_801_943,
     rootFsLayers: ['sha256:4dd7911f7abf83cb83ef7d469bbd84ef71234e070bd8c93421282c3f82c098c2'],
     descriptorSizeBytes: 9535,
+    stopSignal: '',
   },
   platforms: [
     {

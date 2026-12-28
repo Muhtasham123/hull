@@ -144,7 +144,11 @@ export interface Container {
   restartPolicy: RestartPolicy;
   isAutoRemoved: boolean;
   isDetached: boolean;
+  /** "-i": the main process keeps its input open. */
+  isInteractive: boolean;
   hasTty: boolean;
+  /** "-P": every exposed port is published on a free host port. */
+  publishesAllPorts: boolean;
   labels: Record<string, string>;
   /** Files added or changed since the image: the writable layer. */
   writableLayer: FileTree;
@@ -156,6 +160,14 @@ export interface PublishedPort {
   hostPort: number;
   containerPort: number;
   protocol: 'tcp' | 'udp';
+  /** What "-p" asked for, as "docker inspect" shows it in PortBindings. Null for "-P". */
+  binding: PortBinding | null;
+}
+
+/** Empty text where "-p" left the address or the host port out, as in "-p 80". */
+export interface PortBinding {
+  hostIp: string;
+  hostPort: string;
 }
 
 export type Mount =

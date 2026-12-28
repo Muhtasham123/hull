@@ -45,6 +45,8 @@ export interface ImageInspectDetails {
   rootFsLayers: readonly string[];
   /** "Descriptor": the size of the image index. */
   descriptorSizeBytes: number;
+  /** "Config.StopSignal": the signal "docker stop" sends first. Empty for SIGTERM. */
+  stopSignal: string;
 }
 
 export interface PlatformRow {

@@ -88,7 +88,7 @@ export function buildContainer(
     startedAtMs: null,
     finishedAtMs: null,
     plannedExit: null,
-    env: { ...image.config.env, ...request.env },
+    env: mergeEnvironment(request.env, image.config.env),
     workingDir: request.workingDir ?? image.config.workingDir,
     user: request.user ?? image.config.user,
     ports: choosePorts(request.ports, image.config.exposedPorts, request.publishesAll, takenPorts),
@@ -98,12 +98,29 @@ export function buildContainer(
     restartPolicy: request.restartPolicy,
     isAutoRemoved: request.isAutoRemoved,
     isDetached: request.isDetached,
+    isInteractive: request.isInteractive,
     hasTty: request.hasTty,
+    publishesAllPorts: request.publishesAll,
     labels: { ...image.config.labels, ...request.labels },
     writableLayer: {},
     logs: [],
   };
   return { kind: 'built', container };
+}
+
+/**
+ * Docker puts the variables the student gave first, then the image's own that they did
+ * not replace, as "docker inspect" shows in Config.Env.
+ */
+function mergeEnvironment(
+  given: Readonly<Record<string, string>>,
+  fromImage: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const environment = { ...given };
+  for (const [name, value] of Object.entries(fromImage)) {
+    environment[name] ??= value;
+  }
+  return environment;
 }
 
 export function addCreateStep(builder: PlanBuilder, container: Container): void {
@@ -257,7 +274,8 @@ function startProgram(
   options: { nowMs: number; isAttached: boolean; terminalColumns: number },
 ): StartResult {
   const words = container.command.slice(image.config.entrypoint.length);
-  if (container.hasTty && isInteractiveShell(words)) {
+  // With its input open, through a terminal or -i alone, a shell waits for commands.
+  if ((container.hasTty || container.isInteractive) && isInteractiveShell(words)) {
     builder.addStep({
       title: 'Start the shell',
       narration: 'The shell starts and waits for commands from the terminal.',

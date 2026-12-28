@@ -13,6 +13,7 @@ These files are the ground truth for the simulated shell. They were recorded by 
 | [07-images.md](07-images.md) | Pulls of every catalogue image, `images` with each option, `history`, `inspect`, `tag`, `rmi`, `image prune`, `system df` |
 | [08-containers.md](08-containers.md) | `run`, `create`, `ps`, `logs`, `exec`, `top`, `stats`, `port`, `diff`, `cp`, `update`, `inspect`, the life cycle commands and their errors, catalogue images at work |
 | [09-image-files.md](09-image-files.md) | Files inside each catalogue image: names, owners, sizes, times, link counts and the text of a few files, as data for the catalogue |
+| [10-inspect.md](10-inspect.md) | `docker inspect` of containers that are created, running, paused and exited, with and without published ports and `run` options; template errors; images with two names; each catalogue image's manifest descriptor |
 
 ## Oddities to know before copying
 
@@ -21,7 +22,7 @@ These files are the ground truth for the simulated shell. They were recorded by 
 3. **A pull can end with a `Download complete` line.** Those entries are image metadata, not filesystem layers. The simulator may leave them out.
 4. **`docker compose start web` also lists the cache service** because `web` depends on it being healthy.
 5. **The capture ran as root on a small virtual machine.** Memory limits, kernel version and user names in `docker info`, `docker stats` and `docker top` are that machine's. Use the simulated host values from [08-simulator-spec.md](../08-simulator-spec.md) instead.
-6. **`docker inspect` output in the simulator may be shorter.** Keep the real key names and nesting for every field that is shown.
+6. **`docker inspect` output in the simulator may be shorter.** Keep the real key names and nesting for every field that is shown. The simulator leaves out `HostConfig.ConsoleSize`, `ImageManifestDescriptor` and the image's `Metadata`.
 7. **Long lines wrap at 160 columns** in a few places. The real output is a single line.
 8. **Files 05 to 08 were recorded in an engine with IPv6 on.** Their published ports show an extra `[::]` binding. The simulated host has no IPv6, so it prints only the `0.0.0.0` part, as in file 01.
 9. **Help texts wrap at 80 columns without a terminal**, for example in `docker ps --help | head`. The simulator always prints the terminal form.

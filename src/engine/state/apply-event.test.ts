@@ -159,16 +159,17 @@ describe('container events', () => {
     });
   });
 
-  it('clears the old exit when a container starts again', () => {
+  it('clears the old exit code but keeps the exit time when a container starts again', () => {
     const exited = applyEvents(machineWithContainer(), [
       { type: 'container.started', containerId: container.id, atMs: 10, plannedExit: null },
       { type: 'container.exited', containerId: container.id, atMs: 20, exitCode: 0 },
       { type: 'container.started', containerId: container.id, atMs: 30, plannedExit: null },
     ]);
 
+    // docker inspect still shows the last exit in State.FinishedAt; see 10-inspect.md.
     expect(readContainer(exited)).toMatchObject({
       exitCode: null,
-      finishedAtMs: null,
+      finishedAtMs: 20,
       startedAtMs: 30,
     });
   });

@@ -12,7 +12,7 @@ const CONTAINERS = '08-containers.md';
 const SKIPPED: readonly { pattern: RegExp; reason: string }[] = [
   { pattern: /^docker ps/, reason: 'the engine also printed IPv6 bindings; ps.test.ts covers ps' },
   {
-    pattern: /^docker (exec|top|stats|inspect|port|system|container prune)/,
+    pattern: /^docker (top|stats|port|system|container prune)/,
     reason: 'these commands are not simulated yet',
   },
   {
@@ -20,7 +20,7 @@ const SKIPPED: readonly { pattern: RegExp; reason: string }[] = [
     reason: "the container's random host name, or a file the recording host had",
   },
   {
-    pattern: /os-release|uname|alpine ps$|tail \/dev\/zero|--restart|rm -f (lim|crash)$/,
+    pattern: /os-release|uname|alpine ps$|tail \/dev\/zero|--restart|(lim|crash)$|psql|redis-cli/,
     reason: 'programs and restart policies the simulator says it does not support',
   },
   {
@@ -59,6 +59,36 @@ describe('the small containers of 08-containers.md', () => {
         lines: result.lines.map((line) => ids.apply(line)),
         exitCode: result.exitCode,
       }).toEqual({ command: block.command, lines: block.lines, exitCode: block.exitCode });
+    }
+  });
+});
+
+describe('docker run with -i in the background', () => {
+  it('keeps a shell waiting with -dit or -di, so the container stays up', () => {
+    const session = new DockerSession({ terminalColumns: 160 });
+    session.run('docker pull alpine');
+    const withTerminal = session.run('docker run -dit --name box alpine');
+    const withoutTerminal = session.run('docker run -di --name quiet alpine');
+
+    expect(withTerminal.lines).toEqual([expect.stringMatching(/^[0-9a-f]{64}$/)]);
+    expect(withoutTerminal.exitCode).toBe(0);
+    expect(Object.values(session.machine.containers).map((container) => container.status)).toEqual([
+      'running',
+      'running',
+    ]);
+    expect(session.run('docker exec box echo hi').lines).toEqual(['hi']);
+  });
+
+  it('says what it does not support about -i and -t', () => {
+    const session = new DockerSession({ terminalColumns: 160 });
+    session.run('docker pull alpine');
+    for (const line of [
+      'docker run -di alpine cat',
+      'docker run -i alpine',
+      'docker run -t alpine',
+      'docker run -dt alpine',
+    ]) {
+      expect(session.run(line).lines[0]).toMatch(/^This simulator does not support/);
     }
   });
 });

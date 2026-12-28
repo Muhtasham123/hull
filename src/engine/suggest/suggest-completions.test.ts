@@ -34,6 +34,7 @@ describe('suggestCompletions', () => {
       sharedStart: 'image',
     });
     expect(candidatesFor(session, 'docker image ')).toEqual([
+      'inspect',
       'list',
       'ls',
       'pull',

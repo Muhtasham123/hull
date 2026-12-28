@@ -153,7 +153,11 @@ export interface Container {
   restartPolicy: RestartPolicy;
   isAutoRemoved: boolean;
   isDetached: boolean;
+  /** "-i": the main process keeps its input open. */
+  isInteractive: boolean;
   hasTty: boolean;
+  /** "-P": every exposed port is published on a free host port. */
+  publishesAllPorts: boolean;
   labels: Record<string, string>;
   /** Files added or changed since the image: the writable layer. */
   writableLayer: FileTree;
@@ -165,6 +169,14 @@ export interface PublishedPort {
   hostPort: number;
   containerPort: number;
   protocol: 'tcp' | 'udp';
+  /** What "-p" asked for, as "docker inspect" shows it in PortBindings. Null for "-P". */
+  binding: PortBinding | null;
+}
+
+/** Empty text where "-p" left the address or the host port out, as in "-p 80". */
+export interface PortBinding {
+  hostIp: string;
+  hostPort: string;
 }
 
 export type Mount =
@@ -268,7 +280,7 @@ These are checked by `assertMachineIsValid(machine)` in tests, after every step 
 3. No two running containers publish the same host IP, port and protocol.
 4. An IP address is used once per network and lies inside its subnet.
 5. `bridge`, `host` and `none` networks always exist.
-6. A running container has `startedAtMs` and no `finishedAtMs`. An exited one has both, and an `exitCode`.
+6. A running container has `startedAtMs`. An exited one also has `finishedAtMs` and an `exitCode`. A container that starts again keeps the `finishedAtMs` of its last exit, as `docker inspect` shows in `State.FinishedAt` (recorded in `docs/real-output/10-inspect.md`).
 7. An image tag belongs to one image.
 8. Every named volume in a mount exists.
 
@@ -494,7 +506,6 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       const container = requireContainer(draft, event.containerId);
       container.status = 'running';
       container.startedAtMs = event.atMs;
-      container.finishedAtMs = null;
       container.exitCode = null;
       container.plannedExit = event.plannedExit;
       return;

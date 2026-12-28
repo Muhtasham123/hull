@@ -133,6 +133,7 @@ export const UBUNTU_LATEST: CatalogueImage = {
       'sha256:2faec1a7ba5675d02a8054de36490762767e2835908df06b02bb211480fea98c',
     ],
     descriptorSizeBytes: 6694,
+    stopSignal: '',
   },
   platforms: [
     {
@@ -1271,6 +1272,7 @@ export const UBUNTU_24_04: CatalogueImage = {
     sizeBytes: 117_452_701,
     rootFsLayers: ['sha256:855889d32447ce372fa8c98ee62f260af318983a1580b4470812cfb1e5a75124'],
     descriptorSizeBytes: 6688,
+    stopSignal: '',
   },
   platforms: [
     {

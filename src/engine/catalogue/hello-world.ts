@@ -68,6 +68,7 @@ export const HELLO_WORLD_LATEST: CatalogueImage = {
     sizeBytes: 20_399,
     rootFsLayers: ['sha256:897b3f2a7c1bc2f3d02432f7892fe31c6272c521ad4d70257df624504a3238b4'],
     descriptorSizeBytes: 11_062,
+    stopSignal: '',
   },
   platforms: [
     {

@@ -1,7 +1,7 @@
 import { hostFileView, lookUp } from '../../../files/file-view';
 import { resolvePath } from '../../../files/paths';
 import type { OptionDefinition, ParsedCommand } from '../../../types/command';
-import type { Machine, PublishedPort, RestartPolicy } from '../../../types/machine';
+import type { Machine, PortBinding, PublishedPort, RestartPolicy } from '../../../types/machine';
 
 /*
  * The options of "docker run" and "docker create", read into the container the
@@ -47,6 +47,8 @@ export interface PortRequest {
   hostPort: number | null;
   containerPort: number;
   protocol: 'tcp' | 'udp';
+  /** What was typed, for "docker inspect". Null for a port that "-P" adds. */
+  binding: PortBinding | null;
 }
 
 export interface ContainerRequest {
@@ -148,6 +150,7 @@ function readPort(text: string): PortRequest {
     hostPort: hostText === '' ? null : readPortNumber(hostText, 'hostPort'),
     containerPort: readPortNumber(containerText, 'containerPort'),
     protocol: protocolText,
+    binding: { hostIp: ipText, hostPort: hostText },
   };
 }
 
@@ -321,15 +324,7 @@ export function choosePorts(
 ): PublishedPort[] {
   const wanted: PortRequest[] = [...requests];
   if (publishesAll) {
-    for (const exposed of exposedPorts) {
-      const [port = '', protocol = 'tcp'] = exposed.split('/');
-      wanted.push({
-        hostIp: '0.0.0.0',
-        hostPort: null,
-        containerPort: Number(port),
-        protocol: protocol === 'udp' ? 'udp' : 'tcp',
-      });
-    }
+    wanted.push(...portsOfPublishAll(requests, exposedPorts));
   }
   const used = new Set(takenPorts);
   return wanted.map((request) => {
@@ -337,6 +332,26 @@ export function choosePorts(
     used.add(hostPort);
     return { ...request, hostPort };
   });
+}
+
+/** "-P" publishes each exposed port that "-p" did not already publish. */
+function portsOfPublishAll(
+  requests: readonly PortRequest[],
+  exposedPorts: readonly string[],
+): PortRequest[] {
+  const added: PortRequest[] = [];
+  for (const exposed of exposedPorts) {
+    const [port = '', protocolText = 'tcp'] = exposed.split('/');
+    const containerPort = Number(port);
+    const protocol = protocolText === 'udp' ? 'udp' : 'tcp';
+    const isRequested = requests.some(
+      (request) => request.containerPort === containerPort && request.protocol === protocol,
+    );
+    if (!isRequested) {
+      added.push({ hostIp: '0.0.0.0', hostPort: null, containerPort, protocol, binding: null });
+    }
+  }
+  return added;
 }
 
 /** Docker hands out free ports from 32768 up, as "docker port pub" shows. */

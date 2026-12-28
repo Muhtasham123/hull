@@ -281,6 +281,7 @@ export const NGINX_ALPINE: CatalogueImage = {
       'sha256:93fcd1b9836f63dbb1ce4eb0ac2aa20d72a5ca68cbc3dc5a899cacded2ab5101',
     ],
     descriptorSizeBytes: 10_349,
+    stopSignal: 'SIGQUIT',
   },
   platforms: [
     {
@@ -1406,6 +1407,7 @@ export const NGINX_LATEST: CatalogueImage = {
       'sha256:71c7f081c820e825bbdba0938bd16994f2bb032b0c31654575eb3022b12776ab',
     ],
     descriptorSizeBytes: 10_236,
+    stopSignal: 'SIGQUIT',
   },
   platforms: [
     {

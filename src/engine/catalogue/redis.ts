@@ -218,6 +218,7 @@ export const REDIS_ALPINE: CatalogueImage = {
       'sha256:757ee75ab20abdd6f7d3c9a2d58d569ed0cc364b1351e68ed4898e46a817b870',
     ],
     descriptorSizeBytes: 10_213,
+    stopSignal: '',
   },
   platforms: [
     {
@@ -1156,6 +1157,7 @@ export const REDIS_LATEST: CatalogueImage = {
       'sha256:cac4c162247ef89511049f02153fa9f8cdbecb80cac4d220db1df98f7cf67546',
     ],
     descriptorSizeBytes: 10_213,
+    stopSignal: '',
   },
   platforms: [
     {
