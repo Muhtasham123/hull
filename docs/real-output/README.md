@@ -14,6 +14,7 @@ These files are the ground truth for the simulated shell. They were recorded by 
 | [08-containers.md](08-containers.md) | `run`, `create`, `ps`, `logs`, `exec`, `top`, `stats`, `port`, `diff`, `cp`, `update`, `inspect`, the life cycle commands and their errors, catalogue images at work |
 | [09-image-files.md](09-image-files.md) | Files inside each catalogue image: names, owners, sizes, times, link counts and the text of a few files, as data for the catalogue |
 | [10-inspect.md](10-inspect.md) | `docker inspect` of containers that are created, running, paused and exited, with and without published ports and `run` options; template errors; images with two names; each catalogue image's manifest descriptor |
+| [11-container-tools.md](11-container-tools.md) | `diff`, `top`, `stats`, `port`, `cp` and `update` for every catalogue image and their errors; the files nginx writes when it starts; `cp` sizes in a terminal |
 
 ## Oddities to know before copying
 
