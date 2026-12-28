@@ -1572,3 +1572,172 @@ A /run/postgresql/.s.PGSQL.5432.lock
 A /run/postgresql/.s.PGSQL.5432
 [exit 0]
 ```
+
+## More of `docker cp`
+
+Recorded right after the blocks above, in a terminal, in the same folder. `2>/dev/null` and `>/dev/null` both hide the `Successfully copied` line: it goes to stderr, and only when stdout is a terminal. By now `/tmp/td` in `web` and `tdback` in the folder already existed from the blocks above, so the copies went inside them.
+
+## `docker cp one web:/tmp/s1 2>/dev/null`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker cp one web:/tmp/s2 >/dev/null`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker cp one web:/tmp/s3 | cat`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker cp d web:/tmp/td`
+
+```text
+Successfully copied 706B (transferred 4.61kB) to web:/tmp/td
+[exit 0]
+```
+
+## `docker cp d/. web:/tmp/dc`
+
+```text
+Successfully copied 706B (transferred 4.61kB) to web:/tmp/dc
+[exit 0]
+```
+
+## `docker cp one web:/tmp`
+
+```text
+Successfully copied 1B (transferred 2.05kB) to web:/tmp
+[exit 0]
+```
+
+## `docker cp web:/etc/hostname .`
+
+```text
+Successfully copied 13B (transferred 2.05kB) to /home/student/notes/.
+[exit 0]
+```
+
+## `docker cp web:/tmp/td ./tdback`
+
+```text
+Successfully copied 8.19kB to /home/student/notes/tdback
+[exit 0]
+```
+
+## `docker cp web:/tmp/d/. ./tdot`
+
+```text
+Successfully copied 4.61kB to /home/student/notes/tdot
+[exit 0]
+```
+
+## `docker cp web:/tmp/one ./d`
+
+```text
+Successfully copied 1B (transferred 2.05kB) to /home/student/notes/d
+[exit 0]
+```
+
+## `docker cp web:/tmp/d ./one`
+
+```text
+cannot copy directory
+[exit 1]
+```
+
+## `docker cp d web:/tmp/one`
+
+```text
+cannot copy directory
+[exit 1]
+```
+
+## `docker cp one web:/tmp/nothere/`
+
+```text
+no such directory
+[exit 1]
+```
+
+## `docker cp web:/tmp/one ./nothere/`
+
+```text
+no such directory
+[exit 1]
+```
+
+## `docker exec web ls -la /tmp/td /tmp/dc`
+
+```text
+/tmp/dc:
+total 16
+drwxr-xr-x    3 root     root          4096 Dec 28 18:08 .
+drwxrwxrwt    1 root     root          4096 Dec 28 18:35 ..
+-rw-r--r--    1 root     root             6 Dec 28 18:08 a.txt
+drwxr-xr-x    2 root     root          4096 Dec 28 18:08 sub
+
+/tmp/td:
+total 20
+drwxr-xr-x    4 root     root          4096 Dec 28 18:35 .
+drwxrwxrwt    1 root     root          4096 Dec 28 18:35 ..
+-rw-r--r--    1 root     root             6 Dec 28 18:08 a.txt
+drwxr-xr-x    3 root     root          4096 Dec 28 18:08 d
+drwxr-xr-x    2 root     root          4096 Dec 28 18:08 sub
+[exit 0]
+```
+
+## `ls -la /home/student/notes /home/student/notes/tdback /home/student/notes/tdot`
+
+```text
+/home/student/notes:
+total 92
+drwxr-xr-x 9 root root 4096 Dec 28 18:35 .
+drwxr-xr-x 3 root root 4096 Dec 28 16:52 ..
+-rw-r--r-- 1 root root    1 Dec 28 18:08 back1
+-rw-r--r-- 1 root root 3000 Dec 28 18:08 back3000
+drwxr-xr-x 2 root root 4096 Dec 28 18:05 confd
+drwxr-xr-x 3 root root 4096 Dec 28 18:35 d
+drwxr-xr-x 3 root root 4096 Dec 28 18:08 dback
+drwxr-xr-x 3 root root 4096 Dec 28 18:08 dot
+-rw-r--r-- 1 root root 3000 Dec 28 18:08 f3000
+-rw-r--r-- 1 root root  511 Dec 28 18:08 f511
+-rw-r--r-- 1 root root  512 Dec 28 18:08 f512
+-rw-r--r-- 1 root root  513 Dec 28 18:08 f513
+-rw-r--r-- 1 root root   13 Dec 28 18:05 hostname
+-rw-r--r-- 1 root root  644 Dec  2 18:21 nc
+-rw-r--r-- 1 root root    1 Dec 28 18:08 one
+-rw-r--r-- 1 root root    1 Dec 28 18:08 tback1
+-rw-r--r-- 1 root root 3000 Dec 28 18:08 tback3000
+drwxr-xr-x 2 root root 4096 Dec 28 18:05 tconfd
+drwxr-xr-x 4 root root 4096 Dec 28 18:35 tdback
+drwxr-xr-x 3 root root 4096 Dec 28 18:08 tdot
+-rw-r--r-- 1 root root   13 Dec 28 18:05 th
+-rw-r--r-- 1 root root  644 Dec  2 18:21 tnc
+lrwxrwxrwx 1 root root   21 Nov  5 09:19 tos -> ../usr/lib/os-release
+-rw-r--r-- 1 root root    1 Dec 28 18:08 two
+
+/home/student/notes/tdback:
+total 20
+drwxr-xr-x 4 root root 4096 Dec 28 18:35 .
+drwxr-xr-x 9 root root 4096 Dec 28 18:35 ..
+-rw-r--r-- 1 root root    6 Dec 28 18:08 a.txt
+drwxr-xr-x 2 root root 4096 Dec 28 18:08 sub
+drwxr-xr-x 4 root root 4096 Dec 28 18:35 td
+
+/home/student/notes/tdot:
+total 16
+drwxr-xr-x 3 root root 4096 Dec 28 18:08 .
+drwxr-xr-x 9 root root 4096 Dec 28 18:35 ..
+-rw-r--r-- 1 root root    6 Dec 28 18:08 a.txt
+drwxr-xr-x 2 root root 4096 Dec 28 18:08 sub
+[exit 0]
+```

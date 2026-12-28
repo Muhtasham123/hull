@@ -21,7 +21,13 @@ const HOST_DIRECTORY_MODE = 'drwxrwxr-x';
 const CONTAINER_FILE_MODE = '-rw-r--r--';
 const CONTAINER_DIRECTORY_MODE = 'drwxr-xr-x';
 
-export function newFile(context: ShellCommandContext, content: string): FileEntry {
+/** What a set of file changes needs to know: whose files, where, by whom and when. */
+export type FileChangesContext = Pick<
+  ShellCommandContext,
+  'machine' | 'files' | 'currentDirectory' | 'homeDirectory' | 'user' | 'nowMs'
+>;
+
+export function newFile(context: FileChangesContext, content: string): FileEntry {
   return {
     kind: 'file',
     mode: context.files.kind === 'host' ? HOST_FILE_MODE : CONTAINER_FILE_MODE,
@@ -33,7 +39,7 @@ export function newFile(context: ShellCommandContext, content: string): FileEntr
   };
 }
 
-export function newDirectory(context: ShellCommandContext): FileEntry {
+export function newDirectory(context: FileChangesContext): FileEntry {
   return {
     kind: 'directory',
     mode: context.files.kind === 'host' ? HOST_DIRECTORY_MODE : CONTAINER_DIRECTORY_MODE,
@@ -45,17 +51,17 @@ export function newDirectory(context: ShellCommandContext): FileEntry {
 
 const DOCKER_WRITTEN_PATHS = ['/.dockerenv', '/etc/hostname', '/etc/hosts', '/etc/resolv.conf'];
 
-function isDockerWritten(path: string, context: ShellCommandContext): boolean {
+function isDockerWritten(path: string, context: FileChangesContext): boolean {
   return context.files.kind === 'container' && DOCKER_WRITTEN_PATHS.includes(path);
 }
 
 /** Collects the file changes of one command, reading its own changes back as it goes. */
 export class FileChanges {
   readonly events: MachineEvent[] = [];
-  private readonly context: ShellCommandContext;
+  private readonly context: FileChangesContext;
   private view: FileView;
 
-  constructor(context: ShellCommandContext) {
+  constructor(context: FileChangesContext) {
     this.context = context;
     this.view = fileViewOf(context.machine, context.files);
   }
@@ -86,6 +92,14 @@ export class FileChanges {
   /** Writes an entry. Its directory changes too, as in a real file system. */
   write(path: string, entry: FileEntry): void {
     this.push([writeFileEvent(this.context.files, path, entry), ...this.parentTouched(path)]);
+  }
+
+  /**
+   * Writes an entry inside a folder this command is filling, such as one "docker cp"
+   * unpacks: the folder keeps the time it was given, as tar restores it.
+   */
+  writeKeepingFolderTime(path: string, entry: FileEntry): void {
+    this.push([writeFileEvent(this.context.files, path, entry)]);
   }
 
   /** Removes a path with everything below it. */
