@@ -25,7 +25,7 @@ export const BUSYBOX_LATEST: CatalogueImage = {
       },
     ],
     contentSizeBytes: 2_230_000,
-    diskUsageBytes: 6_800_000,
+    diskUsageBytes: 6_804_695,
     createdAtMs: Date.UTC(2026, 4, 13, 2, 21, 49, 0),
     config: {
       env: {
@@ -52,6 +52,10 @@ export const BUSYBOX_LATEST: CatalogueImage = {
       shortId: '4b6f5f3bbe4c',
       isLayer: false,
     },
+  ],
+  removedManifestDigests: [
+    'sha256:60b3536cdae28c42a469bc8291dbedbf721fee7507b4ddb0f6e1b8a79e88e339',
+    'sha256:1acb596b865307322cc4686749b129381103dc5ad6137878be5d8f51d7683469',
   ],
   inspect: {
     createdText: '2026-05-13T02:21:49Z',

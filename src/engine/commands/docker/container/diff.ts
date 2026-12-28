@@ -1,6 +1,6 @@
 import { findCatalogueImageById } from '../../../catalogue/catalogue';
 import type { CatalogueImage } from '../../../catalogue/catalogue-image';
-import { isSameOrInside, parentDirectory, ROOT_DIRECTORY } from '../../../files/paths';
+import { parentDirectory, ROOT_DIRECTORY } from '../../../files/paths';
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
 import { lookUpContainer } from '../../../state/selectors';
 import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
@@ -8,6 +8,7 @@ import type { Container } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
 import { planUnsupported } from '../errors';
 import { noSuchContainer } from './each-container';
+import { describeImagePath } from '../../../behaviours/image-paths';
 
 /*
  * "docker diff": what the container changed in its writable layer, compared with its
@@ -36,7 +37,6 @@ export const diffCommand: CommandDefinition = {
 type ChangeKind = 'A' | 'C' | 'D';
 
 /** Whether the image has a path: known yes, known no, or not recorded. */
-type ImageKnowledge = 'has' | 'lacks' | 'unknown';
 
 function planDiff(parsed: ParsedCommand, context: CommandContext): CommandPlan {
   const [typed = ''] = parsed.arguments;
@@ -123,28 +123,6 @@ function hasNewMetadata(
   return (
     original.mode !== entry.mode || original.owner !== entry.owner || original.group !== entry.group
   );
-}
-
-function describeImagePath(
-  image: CatalogueImage | null,
-  container: Container,
-  path: string,
-): ImageKnowledge {
-  const files = image?.files ?? {};
-  const hasPathOrBelow = Object.keys(files).some((imagePath) => isSameOrInside(imagePath, path));
-  if (hasPathOrBelow) {
-    return 'has';
-  }
-  const folder = parentDirectory(path);
-  if (image?.listedDirectories.includes(folder) === true) {
-    return 'lacks';
-  }
-  // A path inside a folder the container added cannot be in the image either.
-  const folderEntry = container.writableLayer[folder];
-  if (folderEntry !== undefined && folderEntry.kind !== 'deleted') {
-    return describeImagePath(image, container, folder) === 'lacks' ? 'lacks' : 'unknown';
-  }
-  return 'unknown';
 }
 
 /** The folders that hold a path, from the top, without "/" itself. */

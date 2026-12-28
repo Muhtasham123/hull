@@ -86,7 +86,7 @@ export const UBUNTU_LATEST: CatalogueImage = {
       },
     ],
     contentSizeBytes: 45_900_000,
-    diskUsageBytes: 163_000_000,
+    diskUsageBytes: 162_722_451,
     createdAtMs: Date.UTC(1970, 0, 1, 0, 0, 0, 0),
     config: {
       env: {
@@ -123,6 +123,10 @@ export const UBUNTU_LATEST: CatalogueImage = {
       shortId: '9598104fee80',
       isLayer: false,
     },
+  ],
+  removedManifestDigests: [
+    'sha256:59ece4bf6b7ecc5850550e13c2703fd252715fa4b0108bddb402651f68274c4c',
+    'sha256:18607bf17d6139450ce4798af944cffff4914c349e3f950b015091d1e3eba6bb',
   ],
   inspect: {
     createdText: '1970-01-01T00:00:00Z',
@@ -1236,7 +1240,7 @@ export const UBUNTU_24_04: CatalogueImage = {
       },
     ],
     contentSizeBytes: 31_700_000,
-    diskUsageBytes: 119_000_000,
+    diskUsageBytes: 119_402_911,
     createdAtMs: Date.UTC(2026, 11, 14, 21, 28, 37, 364),
     config: {
       env: {
@@ -1265,6 +1269,10 @@ export const UBUNTU_24_04: CatalogueImage = {
       shortId: '88657e69aee8',
       isLayer: false,
     },
+  ],
+  removedManifestDigests: [
+    'sha256:2cdbdced2e493da98397988c0b9d4da21e8d4e4294a9bda51ee17d2df95e246a',
+    'sha256:c06e6bc7799d269fbcdfec7705b38fd4ec7539865a2abc8e78560bb775f691c3',
   ],
   inspect: {
     createdText: '2026-12-14T21:28:37.364119692Z',

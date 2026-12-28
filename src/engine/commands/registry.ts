@@ -25,6 +25,12 @@ import { imagesCommand } from './docker/image/images';
 import { tagCommand } from './docker/image/tag';
 import { rmiCommand } from './docker/image/rmi';
 import { historyCommand } from './docker/image/history';
+import { systemDfCommand } from './docker/system/df';
+import {
+  containerPruneCommand,
+  imagePruneCommand,
+  systemPruneCommand,
+} from './docker/system/prune';
 import { imageInspectCommand } from './docker/image/inspect';
 import { inspectCommand } from './docker/inspect';
 
@@ -60,6 +66,10 @@ export const DOCKER_COMMANDS: readonly CommandDefinition[] = [
   rmiCommand,
   imageInspectCommand,
   historyCommand,
+  imagePruneCommand,
+  containerPruneCommand,
+  systemPruneCommand,
+  systemDfCommand,
   inspectCommand,
 ];
 

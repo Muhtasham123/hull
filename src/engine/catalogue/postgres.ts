@@ -233,7 +233,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
       },
     ],
     contentSizeBytes: 176_000_000,
-    diskUsageBytes: 681_000_000,
+    diskUsageBytes: 681_233_984,
     createdAtMs: Date.UTC(2026, 11, 19, 2, 30, 59, 171),
     config: {
       env: {
@@ -313,6 +313,10 @@ export const POSTGRES_LATEST: CatalogueImage = {
       shortId: 'fb6e144a3322',
       isLayer: false,
     },
+  ],
+  removedManifestDigests: [
+    'sha256:d455254c50c665d80688ad9e17f061fcb1ce9c317a213ef8a3816022f10efd81',
+    'sha256:5749de7593762f0e2574b99390d161bcb7e16139c1d126bbf4388dd0bac0c79b',
   ],
   inspect: {
     createdText: '2026-12-19T02:30:59.1711196Z',
@@ -1832,7 +1836,7 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
       },
     ],
     contentSizeBytes: 121_000_000,
-    diskUsageBytes: 439_000_000,
+    diskUsageBytes: 439_368_127,
     createdAtMs: Date.UTC(2026, 11, 16, 2, 25, 28, 296),
     config: {
       env: {
@@ -1902,6 +1906,10 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
       shortId: '67093b58b34e',
       isLayer: false,
     },
+  ],
+  removedManifestDigests: [
+    'sha256:a14efa697bb582f59212a4f2005ba9429e8d5d1211c0473420c5355b81413006',
+    'sha256:d8a028afd952435ee6b6da7b9a59c303dab8be50670b0241a4e776f072f7adfe',
   ],
   inspect: {
     createdText: '2026-12-16T02:25:28.29641059Z',

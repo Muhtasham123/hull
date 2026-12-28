@@ -198,7 +198,7 @@ export const NGINX_ALPINE: CatalogueImage = {
       },
     ],
     contentSizeBytes: 29_700_000,
-    diskUsageBytes: 103_000_000,
+    diskUsageBytes: 103_055_215,
     createdAtMs: Date.UTC(2026, 11, 9, 21, 18, 33, 198),
     config: {
       env: {
@@ -265,6 +265,10 @@ export const NGINX_ALPINE: CatalogueImage = {
       shortId: '176c7c726bc3',
       isLayer: false,
     },
+  ],
+  removedManifestDigests: [
+    'sha256:fce2b71d84902b403d4049ba71a7d04131a6f22e9d3229bca6bbd9e9bb367b3e',
+    'sha256:a0ec32abb9f43888bf6f581c11464ca7d4eb3a6fd07f0cbb884605614793cee1',
   ],
   inspect: {
     createdText: '2026-12-09T21:18:33.198352844Z',
@@ -1347,7 +1351,7 @@ export const NGINX_LATEST: CatalogueImage = {
       },
     ],
     contentSizeBytes: 66_900_000,
-    diskUsageBytes: 244_000_000,
+    diskUsageBytes: 243_892_999,
     createdAtMs: Date.UTC(2026, 11, 19, 2, 17, 17, 916),
     config: {
       env: {
@@ -1410,6 +1414,10 @@ export const NGINX_LATEST: CatalogueImage = {
       shortId: '181cb2a0ac2e',
       isLayer: false,
     },
+  ],
+  removedManifestDigests: [
+    'sha256:144b24fd704def7924df78fac0fc838b95c576bdf332d36884b285eca2a010ad',
+    'sha256:912af3c9c9073ec9f3f1dc45c7eda0c3ee21a862a87c52d4dc5260e049b6ee6c',
   ],
   inspect: {
     createdText: '2026-12-19T02:17:17.916414205Z',

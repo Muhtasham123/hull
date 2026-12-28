@@ -34,7 +34,7 @@ export const HELLO_WORLD_LATEST: CatalogueImage = {
       },
     ],
     contentSizeBytes: 9490,
-    diskUsageBytes: 25_900,
+    diskUsageBytes: 25_874,
     createdAtMs: Date.UTC(2026, 2, 23, 21, 33, 59, 562),
     config: {
       env: {
@@ -61,6 +61,10 @@ export const HELLO_WORLD_LATEST: CatalogueImage = {
       shortId: 'd5e71e642bf5',
       isLayer: false,
     },
+  ],
+  removedManifestDigests: [
+    'sha256:d1a8d0a4eeb63aff09f5f34d4d80505e0ba81905f36158cc3970d8e07179e59e',
+    'sha256:8e752a1cddeafc02597e756f4a0ec96e29f63ac4bc4af87682daf3f1de843bb7',
   ],
   inspect: {
     createdText: '2026-03-23T21:33:59.562202219Z',

@@ -147,7 +147,7 @@ export const REDIS_ALPINE: CatalogueImage = {
       },
     ],
     contentSizeBytes: 45_900_000,
-    diskUsageBytes: 183_000_000,
+    diskUsageBytes: 182_810_424,
     createdAtMs: Date.UTC(2026, 11, 8, 18, 21, 30, 370),
     config: {
       env: {
@@ -203,6 +203,10 @@ export const REDIS_ALPINE: CatalogueImage = {
       shortId: 'a17ebae9b79a',
       isLayer: false,
     },
+  ],
+  removedManifestDigests: [
+    'sha256:784c64a831a6005c2f37c2a3442beb9713360aa91f4c8c89e85af2a0e8428c1d',
+    'sha256:6ea2b218b52eb9da58909cd95a8e8ea240bee1eeac64b9f9554fc755dda9a2fa',
   ],
   inspect: {
     createdText: '2026-12-08T18:21:30.370640532Z',
@@ -1086,7 +1090,7 @@ export const REDIS_LATEST: CatalogueImage = {
       },
     ],
     contentSizeBytes: 61_000_000,
-    diskUsageBytes: 225_000_000,
+    diskUsageBytes: 224_879_870,
     createdAtMs: Date.UTC(2026, 11, 19, 2, 39, 42, 187),
     config: {
       env: {
@@ -1142,6 +1146,10 @@ export const REDIS_LATEST: CatalogueImage = {
       shortId: 'b71a1c764e7d',
       isLayer: false,
     },
+  ],
+  removedManifestDigests: [
+    'sha256:2b35f3c18edf60c6c7ba74d3f1515c2bd975b1b7b67222d6f248f63bb123da7a',
+    'sha256:8695b239f96f136181bcf55e3ce0bd2c11fd6ad23bf772699b6b65777ac30373',
   ],
   inspect: {
     createdText: '2026-12-19T02:39:42.187825243Z',

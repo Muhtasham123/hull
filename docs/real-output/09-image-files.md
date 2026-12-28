@@ -1685,3 +1685,28 @@ entry|/run/postgresql|drwxrwsrwt|postgres|postgres|4096|1797387761|2|
 entry|/var/run|lrwxrwxrwx|root|root|6|1797335055|1|../run
 [exit 0]
 ```
+
+## `/etc/profile.d` of the alpine images, recorded later
+
+Recorded on 2026-12-28 in the same way, with `list-more.sh` changed to `DIRS="/etc/profile.d"` and saved as `/in/list-profile.sh`, so `docker system df` can tell which files a container added there.
+
+list-more.sh
+## `docker run --rm -v /capture/inputs:/in:ro --entrypoint sh alpine:latest /in/list-profile.sh`
+
+```text
+entry|/etc/profile.d|drwxr-xr-x|root|root|4096|1797335055|2|
+entry|/etc/profile.d/20locale.sh|-rw-r--r--|root|root|97|1795976648|1|
+entry|/etc/profile.d/README|-rw-r--r--|root|root|249|1795976648|1|
+entry|/etc/profile.d/color_prompt.sh.disabled|-rw-r--r--|root|root|447|1795976648|1|
+[exit 0]
+```
+
+## `docker run --rm -v /capture/inputs:/in:ro --entrypoint sh alpine:3.24 /in/list-profile.sh`
+
+```text
+entry|/etc/profile.d|drwxr-xr-x|root|root|4096|1793870342|2|
+entry|/etc/profile.d/20locale.sh|-rw-r--r--|root|root|97|1774381254|1|
+entry|/etc/profile.d/README|-rw-r--r--|root|root|249|1774381254|1|
+entry|/etc/profile.d/color_prompt.sh.disabled|-rw-r--r--|root|root|447|1774381254|1|
+[exit 0]
+```
