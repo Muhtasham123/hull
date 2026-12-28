@@ -1219,7 +1219,7 @@ Copy real layer counts and sizes when adding an image, using `docker history` an
 
 ## 11. Output rules
 
-1. **Table columns** are as wide as their longest value plus three spaces. Headings are upper case.
+1. **Table columns** are laid out as Go's tabwriter does: as wide as their longest value plus three spaces, but never narrower than 10 characters (20 in `docker top`). The last column is not padded. `docker images` has its own layout, fitted to the terminal width, from the Docker CLI's `tree.go`. Headings are upper case.
 2. **Short IDs** are 12 characters. `docker run -d` prints all 64.
 3. **COMMAND** is quoted and cut to 20 characters, ending with `…`.
 4. **Ages:** "Less than a second ago", "5 seconds ago", "About a minute ago", "3 minutes ago", "About an hour ago", "2 hours ago", "3 days ago", "2 weeks ago".

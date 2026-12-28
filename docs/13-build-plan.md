@@ -44,15 +44,15 @@ Every phase starts on a new branch from an up-to-date `main` and ends with a mer
 
 ## Phase 1. Simulator core
 
-- [ ] Types, reducer, plan builder and IDs from [08-simulator-spec.md](08-simulator-spec.md)
-- [ ] `assertMachineIsValid` and the test helpers
-- [ ] Shell language: words, quotes, variables, `$(...)`, `&&`, `||`, `;`, pipes, `>`, `>>`
-- [ ] Command registry and option parser, with Docker's flag errors and `--help`
-- [ ] Formatters: tables, sizes, ages
-- [ ] Simulated files and the host commands
-- [ ] Catalogue: `hello-world`, `alpine`, `ubuntu`, `busybox`, `nginx`, `redis`, `postgres`
+- [x] Types, reducer, plan builder and IDs from [08-simulator-spec.md](08-simulator-spec.md)
+- [x] `assertMachineIsValid` and the test helpers
+- [x] Shell language: words, quotes, variables, `$(...)`, `&&`, `||`, `;`, pipes, `>`, `>>`
+- [x] Command registry and option parser, with Docker's flag errors and `--help`
+- [x] Formatters: tables, sizes, ages
+- [x] Simulated files and the host commands
+- [x] Catalogue: `hello-world`, `alpine`, `ubuntu`, `busybox`, `nginx`, `redis`, `postgres`
 - [ ] Every command marked phase 1
-- [ ] `planLine`, `planInterrupt`, `planElapsedTime`, `suggestCompletions`
+- [x] `planLine`, `planInterrupt`, `planElapsedTime`, `suggestCompletions`
 - [ ] Commands inside a container
 
 **Finished when** a test runs this whole story and every line matches the captures: pull nginx, run it with a port, list it, fail on the same name, fail on the same port, read logs, stop, remove, remove the image. Engine line coverage is at least 90%.
