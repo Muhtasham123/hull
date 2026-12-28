@@ -14,6 +14,7 @@ import { logsCommand } from './docker/container/logs';
 import { execCommand } from './docker/container/exec';
 import { containerInspectCommand } from './docker/container/inspect';
 import { portCommand } from './docker/container/port';
+import { diffCommand } from './docker/container/diff';
 
 import { pullCommand } from './docker/image/pull';
 import { imagesCommand } from './docker/image/images';
@@ -43,6 +44,7 @@ export const DOCKER_COMMANDS: readonly CommandDefinition[] = [
   execCommand,
   containerInspectCommand,
   portCommand,
+  diffCommand,
   pullCommand,
   imagesCommand,
   tagCommand,

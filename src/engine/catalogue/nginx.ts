@@ -893,6 +893,20 @@ export const NGINX_ALPINE: CatalogueImage = {
       group: 'root',
       modifiedAtMs: 1_793_870_342_000,
     },
+    '/run/lock': {
+      kind: 'directory',
+      mode: 'drwxr-xr-x',
+      owner: 'root',
+      group: 'root',
+      modifiedAtMs: 1_793_870_342_000,
+    },
+    '/var/cache/nginx': {
+      kind: 'directory',
+      mode: 'drwxr-xr-x',
+      owner: 'root',
+      group: 'root',
+      modifiedAtMs: 1_796_850_890_000,
+    },
     '/sbin': {
       kind: 'directory',
       mode: 'drwxr-xr-x',
@@ -1084,6 +1098,8 @@ export const NGINX_ALPINE: CatalogueImage = {
   },
   listedDirectories: [
     '/',
+    '/run',
+    '/var/cache/nginx',
     '/etc',
     '/tmp',
     '/root',
@@ -1097,6 +1113,8 @@ export const NGINX_ALPINE: CatalogueImage = {
     '/docker-entrypoint.d',
   ],
   linkCounts: {
+    '/run/lock': 2,
+    '/var/cache/nginx': 2,
     '/': 1,
     '/bin': 2,
     '/dev': 5,
@@ -2264,6 +2282,20 @@ export const NGINX_LATEST: CatalogueImage = {
       group: 'root',
       modifiedAtMs: 1_797_552_000_000,
     },
+    '/run/lock': {
+      kind: 'directory',
+      mode: 'drwxrwxrwt',
+      owner: 'root',
+      group: 'root',
+      modifiedAtMs: 1_797_552_000_000,
+    },
+    '/var/cache/nginx': {
+      kind: 'directory',
+      mode: 'drwxr-xr-x',
+      owner: 'root',
+      group: 'root',
+      modifiedAtMs: 1_796_234_971_000,
+    },
     '/sbin': {
       kind: 'symlink',
       owner: 'root',
@@ -2490,6 +2522,8 @@ export const NGINX_LATEST: CatalogueImage = {
   },
   listedDirectories: [
     '/',
+    '/run',
+    '/var/cache/nginx',
     '/etc',
     '/etc/skel',
     '/tmp',
@@ -2504,6 +2538,8 @@ export const NGINX_LATEST: CatalogueImage = {
     '/docker-entrypoint.d',
   ],
   linkCounts: {
+    '/run/lock': 2,
+    '/var/cache/nginx': 2,
     '/': 1,
     '/boot': 2,
     '/dev': 5,

@@ -1276,6 +1276,13 @@ export const POSTGRES_LATEST: CatalogueImage = {
       group: 'root',
       modifiedAtMs: 1_797_647_447_000,
     },
+    '/run/postgresql': {
+      kind: 'directory',
+      mode: 'drwxrwsrwt',
+      owner: 'postgres',
+      group: 'postgres',
+      modifiedAtMs: 1_797_647_419_000,
+    },
     '/sbin': {
       kind: 'symlink',
       owner: 'root',
@@ -1516,6 +1523,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
   },
   listedDirectories: [
     '/',
+    '/run/postgresql',
     '/etc',
     '/etc/skel',
     '/tmp',
@@ -1527,6 +1535,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
     '/var/lib/postgresql',
   ],
   linkCounts: {
+    '/run/postgresql': 2,
     '/': 1,
     '/boot': 2,
     '/dev': 5,
@@ -2386,6 +2395,13 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
       group: 'root',
       modifiedAtMs: 1_797_387_761_000,
     },
+    '/run/postgresql': {
+      kind: 'directory',
+      mode: 'drwxrwsrwt',
+      owner: 'postgres',
+      group: 'postgres',
+      modifiedAtMs: 1_797_387_761_000,
+    },
     '/sbin': {
       kind: 'directory',
       mode: 'drwxr-xr-x',
@@ -2938,6 +2954,7 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
   },
   listedDirectories: [
     '/',
+    '/run/postgresql',
     '/etc',
     '/tmp',
     '/root',
@@ -2948,6 +2965,7 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
     '/var/lib/postgresql',
   ],
   linkCounts: {
+    '/run/postgresql': 2,
     '/': 1,
     '/bin': 1,
     '/dev': 5,

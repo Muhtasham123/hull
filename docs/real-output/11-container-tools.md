@@ -1285,3 +1285,290 @@ Successfully copied 1B (transferred 2.05kB) to web:/tmp/
 lrwxrwxrwx 1 root root 21 Nov  5 09:19 /home/student/notes/tos -> ../usr/lib/os-release
 [exit 0]
 ```
+
+## Server files, stop, start and kill
+
+These blocks were recorded right after the ones above, in the same engine. `ng` is `nginx:latest`, `pg` is `postgres:17-alpine` and `pgl` is `postgres:latest`. They show the times the servers wrote their files at, that a clean stop removes nginx's pid file and postgres's socket and lock file, that a new start writes them again, and that `docker kill` leaves them in place.
+
+## `docker exec ng cat /etc/nginx/conf.d/default.conf`
+
+```text
+server {
+    listen       80;
+    listen  [::]:80;
+    server_name  localhost;
+
+    #access_log  /var/log/nginx/host.access.log  main;
+
+    location / {
+        root   /usr/share/nginx/html;
+        index  index.html index.htm;
+    }
+
+    #error_page  404              /404.html;
+
+    # redirect server error pages to the static page /50x.html
+    #
+    error_page   500 502 503 504  /50x.html;
+    location = /50x.html {
+        root   /usr/share/nginx/html;
+    }
+
+    # proxy the PHP scripts to Apache listening on 127.0.0.1:80
+    #
+    #location ~ \.php$ {
+    #    proxy_pass   http://127.0.0.1;
+    #}
+
+    # pass the PHP scripts to FastCGI server listening on 127.0.0.1:9000
+    #
+    #location ~ \.php$ {
+    #    root           html;
+    #    fastcgi_pass   127.0.0.1:9000;
+    #    fastcgi_index  index.php;
+    #    fastcgi_param  SCRIPT_FILENAME  /scripts$fastcgi_script_name;
+    #    include        fastcgi_params;
+    #}
+
+    # deny access to .htaccess files, if Apache's document root
+    # concurs with nginx's one
+    #
+    #location ~ /\.ht {
+    #    deny  all;
+    #}
+}
+[exit 0]
+```
+
+## `docker exec ng stat -c '%A|%U|%G|%s|%Y|%h|%n' /var/cache/nginx /var/cache/nginx/client_temp /var/cache/nginx/fastcgi_temp /var/cache/nginx/proxy_temp /var/cache/nginx/scgi_temp /var/cache/nginx/uwsgi_temp /run /run/nginx.pid /etc/nginx/conf.d /etc/nginx/conf.d/default.conf`
+
+```text
+drwxr-xr-x|root|root|4096|1798481167|1|/var/cache/nginx
+drwx------|nginx|root|4096|1798481167|2|/var/cache/nginx/client_temp
+drwx------|nginx|root|4096|1798481167|2|/var/cache/nginx/fastcgi_temp
+drwx------|nginx|root|4096|1798481167|2|/var/cache/nginx/proxy_temp
+drwx------|nginx|root|4096|1798481167|2|/var/cache/nginx/scgi_temp
+drwx------|nginx|root|4096|1798481167|2|/var/cache/nginx/uwsgi_temp
+drwxr-xr-x|root|root|4096|1798481167|1|/run
+-rw-r--r--|root|root|2|1798481167|1|/run/nginx.pid
+drwxr-xr-x|root|root|4096|1798481166|1|/etc/nginx/conf.d
+-rw-r--r--|root|root|1093|1798481166|1|/etc/nginx/conf.d/default.conf
+[exit 0]
+```
+
+## `docker exec ng cat /run/nginx.pid`
+
+```text
+1
+[exit 0]
+```
+
+## `docker inspect --format '{{.State.StartedAt}}' web ng pg pgl`
+
+```text
+2026-12-28T18:05:53.052012894Z
+2026-12-28T18:06:03.858439131Z
+2026-12-28T18:06:14.384822568Z
+2026-12-28T18:06:16.786509107Z
+[exit 0]
+```
+
+## `docker exec pg stat -c '%A|%U|%G|%s|%Y|%h|%n' /run /run/postgresql /run/postgresql/.s.PGSQL.5432 /run/postgresql/.s.PGSQL.5432.lock`
+
+```text
+drwxr-xr-x|root|root|4096|1797387761|1|/run
+drwxrwsr-t|postgres|postgres|4096|1798481234|1|/run/postgresql
+srwxrwxrwx|postgres|postgres|0|1798481234|1|/run/postgresql/.s.PGSQL.5432
+-rw-------|postgres|postgres|59|1798481234|1|/run/postgresql/.s.PGSQL.5432.lock
+[exit 0]
+```
+
+## `docker exec pg cat /run/postgresql/.s.PGSQL.5432.lock`
+
+```text
+1
+/var/lib/postgresql/data
+1798481234
+5432
+/run/postgresql
+[exit 0]
+```
+
+## `docker exec pg ls -la /run/postgresql`
+
+```text
+total 16
+drwxrwsr-t    1 postgres postgres      4096 Dec 28 18:07 .
+drwxr-xr-x    1 root     root          4096 Dec 16 02:22 ..
+srwxrwxrwx    1 postgres postgres         0 Dec 28 18:07 .s.PGSQL.5432
+-rw-------    1 postgres postgres        59 Dec 28 18:07 .s.PGSQL.5432.lock
+[exit 0]
+```
+
+## `docker exec pgl stat -c '%A|%U|%G|%s|%Y|%h|%n' /run /run/postgresql /run/postgresql/.s.PGSQL.5432 /run/postgresql/.s.PGSQL.5432.lock`
+
+```text
+drwxr-xr-x|root|root|4096|1797647447|1|/run
+drwxrwsr-t|postgres|postgres|4096|1798481231|1|/run/postgresql
+srwxrwxrwx|postgres|postgres|0|1798481231|1|/run/postgresql/.s.PGSQL.5432
+-rw-------|postgres|postgres|68|1798481231|1|/run/postgresql/.s.PGSQL.5432.lock
+[exit 0]
+```
+
+## `docker exec pgl cat /run/postgresql/.s.PGSQL.5432.lock`
+
+```text
+1
+/var/lib/postgresql/19/docker
+1798481231
+5432
+/var/run/postgresql
+[exit 0]
+```
+
+## `docker exec pgl ls -la /run/postgresql`
+
+```text
+total 16
+drwxrwsr-t 1 postgres postgres 4096 Dec 28 18:07 .
+drwxr-xr-x 1 root     root     4096 Dec 19 02:30 ..
+srwxrwxrwx 1 postgres postgres    0 Dec 28 18:07 .s.PGSQL.5432
+-rw------- 1 postgres postgres   68 Dec 28 18:07 .s.PGSQL.5432.lock
+[exit 0]
+```
+
+## `docker stop ng pgl`
+
+```text
+ng
+pgl
+[exit 0]
+```
+
+## `docker diff ng`
+
+```text
+C /etc
+C /etc/nginx
+C /etc/nginx/conf.d
+C /etc/nginx/conf.d/default.conf
+C /var
+C /var/cache
+C /var/cache/nginx
+A /var/cache/nginx/client_temp
+A /var/cache/nginx/fastcgi_temp
+A /var/cache/nginx/proxy_temp
+A /var/cache/nginx/scgi_temp
+A /var/cache/nginx/uwsgi_temp
+[exit 0]
+```
+
+## `docker diff pgl`
+
+```text
+C /run
+C /run/postgresql
+[exit 0]
+```
+
+## `docker start ng pgl`
+
+```text
+ng
+pgl
+[exit 0]
+```
+
+## `docker diff ng`
+
+```text
+C /etc
+C /etc/nginx
+C /etc/nginx/conf.d
+C /etc/nginx/conf.d/default.conf
+C /run
+A /run/nginx.pid
+C /var
+C /var/cache
+C /var/cache/nginx
+A /var/cache/nginx/scgi_temp
+A /var/cache/nginx/uwsgi_temp
+A /var/cache/nginx/client_temp
+A /var/cache/nginx/fastcgi_temp
+A /var/cache/nginx/proxy_temp
+[exit 0]
+```
+
+## `docker exec ng stat -c '%A|%U|%G|%s|%Y|%h|%n' /var/cache/nginx /var/cache/nginx/client_temp /run /run/nginx.pid /etc/nginx/conf.d /etc/nginx/conf.d/default.conf`
+
+```text
+drwxr-xr-x|root|root|4096|1798481167|1|/var/cache/nginx
+drwx------|nginx|root|4096|1798481167|2|/var/cache/nginx/client_temp
+drwxr-xr-x|root|root|4096|1798481984|1|/run
+-rw-r--r--|root|root|2|1798481984|1|/run/nginx.pid
+drwxr-xr-x|root|root|4096|1798481166|1|/etc/nginx/conf.d
+-rw-r--r--|root|root|1093|1798481984|1|/etc/nginx/conf.d/default.conf
+[exit 0]
+```
+
+## `docker inspect --format '{{.State.StartedAt}}' ng pgl`
+
+```text
+2026-12-28T18:19:43.454076458Z
+2026-12-28T18:19:44.299321184Z
+[exit 0]
+```
+
+## `docker diff pgl`
+
+```text
+C /run
+C /run/postgresql
+A /run/postgresql/.s.PGSQL.5432
+A /run/postgresql/.s.PGSQL.5432.lock
+[exit 0]
+```
+
+## `docker kill ng`
+
+```text
+ng
+[exit 0]
+```
+
+## `docker diff ng`
+
+```text
+C /etc
+C /etc/nginx
+C /etc/nginx/conf.d
+C /etc/nginx/conf.d/default.conf
+C /run
+A /run/nginx.pid
+C /var
+C /var/cache
+C /var/cache/nginx
+A /var/cache/nginx/scgi_temp
+A /var/cache/nginx/uwsgi_temp
+A /var/cache/nginx/client_temp
+A /var/cache/nginx/fastcgi_temp
+A /var/cache/nginx/proxy_temp
+[exit 0]
+```
+
+## `docker kill pgl`
+
+```text
+pgl
+[exit 0]
+```
+
+## `docker diff pgl`
+
+```text
+C /run
+C /run/postgresql
+A /run/postgresql/.s.PGSQL.5432.lock
+A /run/postgresql/.s.PGSQL.5432
+[exit 0]
+```

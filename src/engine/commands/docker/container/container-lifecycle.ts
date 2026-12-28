@@ -4,6 +4,7 @@ import {
   stopServerLogs,
   stopSignalOf,
 } from '../../../behaviours/main-process';
+import { serverShutdownEvents, serverStartEvents } from '../../../behaviours/server-files';
 import { createContainerName } from '../../../format/container-name';
 import { createId } from '../../../format/id';
 import type { PlanBuilder } from '../../../plan/plan-builder';
@@ -251,6 +252,8 @@ function startDefaultProcess(
     events: [
       { type: 'container.started', containerId: container.id, atMs: nowMs, plannedExit },
       { type: 'container.logged', containerId: container.id, lines: server.logs },
+      // A server that keeps running writes its files; one that gives up straight away does not.
+      ...(plannedExit === null ? serverStartEvents(container, image, server.logs) : []),
     ],
     output: isAttached ? server.logs.map(logToOutput) : [],
     durationMs: 300,
@@ -414,6 +417,9 @@ export function addStopSteps(
   if (logs.length > 0) {
     events.push({ type: 'container.logged', containerId, lines: logs });
   }
+  if (endsOnSignal) {
+    events.push(...serverShutdownEvents(container, image, nowMs));
+  }
   events.push({
     type: 'container.exited',
     containerId,
@@ -458,6 +464,7 @@ export function addInterruptSteps(
   const logs = stopServerLogs(image, 'SIGINT', nowMs + builder.elapsedMs);
   const events: MachineEvent[] = [
     { type: 'container.logged', containerId, lines: logs },
+    ...serverShutdownEvents(container, image, nowMs + builder.elapsedMs),
     { type: 'container.exited', containerId, atMs: nowMs + builder.elapsedMs, exitCode: 0 },
   ];
   if (container.isAutoRemoved) {
