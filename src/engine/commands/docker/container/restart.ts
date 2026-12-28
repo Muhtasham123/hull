@@ -5,6 +5,7 @@ import { startOne } from './start';
 
 export const restartCommand: CommandDefinition = {
   path: ['docker', 'container', 'restart'],
+  completes: 'containers',
   aliases: [['docker', 'restart']],
   summary: 'Restart one or more containers',
   usage: 'docker container restart [OPTIONS] CONTAINER [CONTAINER...]',

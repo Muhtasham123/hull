@@ -29,6 +29,11 @@ export interface CommandDefinition {
   maxArguments: number | null;
   /** True for "docker run", "docker create" and "docker exec": options end at the first argument. */
   stopsAtFirstArgument?: boolean;
+  /**
+   * What Tab offers for the arguments: container names, local images, or the images of
+   * the simulated registry. Only the first argument when the command takes a fixed number.
+   */
+  completes?: 'containers' | 'images' | 'catalogue';
   plan: (input: ParsedCommand, context: CommandContext) => CommandPlan;
 }
 

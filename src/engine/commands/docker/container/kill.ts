@@ -41,6 +41,7 @@ const KILL_SIGNALS = new Set(['KILL', 'SIGKILL', '9']);
 
 export const killCommand: CommandDefinition = {
   path: ['docker', 'container', 'kill'],
+  completes: 'containers',
   aliases: [['docker', 'kill']],
   summary: 'Kill one or more running containers',
   usage: 'docker container kill [OPTIONS] CONTAINER [CONTAINER...]',

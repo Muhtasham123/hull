@@ -7,6 +7,7 @@ import type {
   LogLine,
   Network,
   NetworkEndpoint,
+  PlannedExit,
   ShellSession,
   Volume,
 } from './machine';
@@ -27,7 +28,12 @@ export type StateEvent =
   | { type: 'registry.image-pushed'; host: string; repository: string; tag: string; image: Image }
   // Containers
   | { type: 'container.created'; container: Container }
-  | { type: 'container.started'; containerId: string; atMs: number; exitsAtMs: number | null }
+  | {
+      type: 'container.started';
+      containerId: string;
+      atMs: number;
+      plannedExit: PlannedExit | null;
+    }
   | { type: 'container.paused'; containerId: string }
   | { type: 'container.unpaused'; containerId: string }
   | { type: 'container.exited'; containerId: string; atMs: number; exitCode: number }

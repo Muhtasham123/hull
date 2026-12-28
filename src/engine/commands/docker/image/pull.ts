@@ -10,6 +10,7 @@ import { addPullSteps } from './pull-steps';
 
 export const pullCommand: CommandDefinition = {
   path: ['docker', 'image', 'pull'],
+  completes: 'catalogue',
   aliases: [['docker', 'pull']],
   summary: 'Download an image from a registry',
   usage: 'docker image pull [OPTIONS] NAME[:TAG|@DIGEST]',

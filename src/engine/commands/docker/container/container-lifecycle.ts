@@ -13,6 +13,7 @@ import type { MachineEvent } from '../../../types/events';
 import type { Container, Image, LogLine, Machine } from '../../../types/machine';
 import type { OutputLine } from '../../../types/plan';
 import { isInteractiveShell, planProgram } from '../../in-container/programs';
+import type { ProgramPlan } from '../../in-container/programs';
 import type { ContainerRequest } from './container-options';
 import { choosePorts } from './container-options';
 
@@ -36,6 +37,13 @@ export type StartResult =
   /** The daemon's message, without "Error response from daemon: " in front. */
   | { kind: 'failed'; daemonMessage: string; exitCode: number }
   | { kind: 'unsupported'; what: string };
+
+/** Docker would start such a container again each time it ends, which is not simulated. */
+const RESTART_LOOP = 'a restart policy on a process that ends by itself';
+
+function restartsByItself(container: Container): boolean {
+  return container.restartPolicy.kind !== 'no';
+}
 
 export function nameConflictMessage(name: string, holder: Container): string {
   return `Conflict. The container name "/${name}" is already in use by container "${holder.id}". You have to remove (or rename) that container to be able to reuse that name.`;
@@ -79,7 +87,7 @@ export function buildContainer(
     createdAtMs: nowMs,
     startedAtMs: null,
     finishedAtMs: null,
-    exitsAtMs: null,
+    plannedExit: null,
     env: { ...image.config.env, ...request.env },
     workingDir: request.workingDir ?? image.config.workingDir,
     user: request.user ?? image.config.user,
@@ -213,12 +221,18 @@ function startDefaultProcess(
   if (server === null) {
     return { kind: 'unsupported', what: `starting ${container.imageReference}` };
   }
-  const exitsAtMs = server.exitsAfterMs === null ? null : nowMs + server.exitsAfterMs;
+  if (server.exitsAfterMs !== null && restartsByItself(container)) {
+    return { kind: 'unsupported', what: RESTART_LOOP };
+  }
+  const plannedExit =
+    server.exitsAfterMs === null
+      ? null
+      : { atMs: nowMs + server.exitsAfterMs, exitCode: server.exitCode };
   builder.addStep({
     title: 'Start the process',
     narration: 'The main process starts. The container lives as long as this process does.',
     events: [
-      { type: 'container.started', containerId: container.id, atMs: nowMs, exitsAtMs },
+      { type: 'container.started', containerId: container.id, atMs: nowMs, plannedExit },
       { type: 'container.logged', containerId: container.id, lines: server.logs },
     ],
     output: isAttached ? server.logs.map(logToOutput) : [],
@@ -252,7 +266,7 @@ function startProgram(
           type: 'container.started',
           containerId: container.id,
           atMs: options.nowMs,
-          exitsAtMs: null,
+          plannedExit: null,
         },
       ],
       durationMs: 300,
@@ -267,7 +281,7 @@ function startProgram(
         type: 'container.started',
         containerId: container.id,
         atMs: options.nowMs,
-        exitsAtMs: null,
+        plannedExit: null,
       },
     ],
     durationMs: 300,
@@ -282,15 +296,11 @@ function startProgram(
     workingDir: container.workingDir,
     extraEnv: {},
   });
-  if (result.kind === 'unsupported') {
-    return result;
+  if (result.kind !== 'ran') {
+    return describeFailedProgram(result);
   }
-  if (result.kind === 'not-found') {
-    return {
-      kind: 'failed',
-      exitCode: 127,
-      daemonMessage: `failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: "${result.program}": executable file not found in $PATH`,
-    };
+  if (result.runsForMs !== null && restartsByItself(container)) {
+    return { kind: 'unsupported', what: RESTART_LOOP };
   }
   const output = result.plan.steps.flatMap((step) => step.output);
   const events = result.plan.steps.flatMap((step) => step.events);
@@ -321,11 +331,22 @@ function startProgram(
         type: 'container.started',
         containerId: container.id,
         atMs: options.nowMs,
-        exitsAtMs: endsAtMs,
+        plannedExit: { atMs: endsAtMs, exitCode: result.plan.exitCode },
       },
     ],
   });
   return { kind: 'started', output, hasEnded: false, exitCode: 0 };
+}
+
+function describeFailedProgram(result: Exclude<ProgramPlan, { kind: 'ran' }>): StartResult {
+  if (result.kind === 'unsupported') {
+    return result;
+  }
+  return {
+    kind: 'failed',
+    exitCode: 127,
+    daemonMessage: `failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: "${result.program}": executable file not found in $PATH`,
+  };
 }
 
 /** The process ended by itself. A container started with --rm is removed with it. */
@@ -385,6 +406,55 @@ export function addStopSteps(
     events.push({ type: 'container.removed', containerId });
   }
   builder.addStep({ title: 'The container stops', events, durationMs: 300 });
+}
+
+/** How Ctrl+C on a foreground container went. */
+export type InterruptResult =
+  { kind: 'stopped'; exitCode: number } | { kind: 'unsupported'; what: string };
+
+/**
+ * Ctrl+C on "docker run" in the foreground: the client passes SIGINT on to the main
+ * process. Only nginx's answer was recorded, in 08-containers.md: it logs its shutdown
+ * and ends with 0. Other processes answer in their own ways, which were not recorded.
+ */
+export function addInterruptSteps(
+  builder: PlanBuilder,
+  containerId: string,
+  nowMs: number,
+): InterruptResult {
+  const container = requireContainer(builder.machine, containerId);
+  const image = builder.machine.images[container.imageId];
+  const isNginx =
+    image !== undefined &&
+    image.behaviourId === 'web-server' &&
+    runsDefaultCommand(container, image);
+  if (image === undefined || !isNginx || container.status !== 'running') {
+    return { kind: 'unsupported', what: `Ctrl+C on ${container.imageReference} in the foreground` };
+  }
+  builder.addStep({
+    title: 'Send SIGINT',
+    narration: "Ctrl+C sends SIGINT, and docker run passes it on to the container's main process.",
+    events: [{ type: 'trace.process-signal', containerId, signal: 'SIGINT' }],
+    durationMs: 300,
+  });
+  const logs = stopServerLogs(image, 'SIGINT', nowMs + builder.elapsedMs);
+  const events: MachineEvent[] = [
+    { type: 'container.logged', containerId, lines: logs },
+    { type: 'container.exited', containerId, atMs: nowMs + builder.elapsedMs, exitCode: 0 },
+  ];
+  if (container.isAutoRemoved) {
+    events.push({ type: 'container.removed', containerId });
+  }
+  builder.addStep({
+    title: 'The container stops',
+    narration: container.isAutoRemoved
+      ? 'nginx shut down, so the container stopped, and --rm removed it.'
+      : 'nginx shut down, so the container stopped. It stays until it is removed.',
+    events,
+    output: logs.map(logToOutput),
+    durationMs: 300,
+  });
+  return { kind: 'stopped', exitCode: 0 };
 }
 
 function addSignalSteps(

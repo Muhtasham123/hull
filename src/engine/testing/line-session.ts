@@ -1,5 +1,5 @@
 import { joinLines } from '../commands/shell-output';
-import { planLine } from '../shell/plan-line';
+import { planLine } from '../plan/plan-line';
 import { applyEvents } from '../state/apply-event';
 import { createMachine } from '../state/create-machine';
 import type { Machine } from '../types/machine';

@@ -110,6 +110,12 @@ export type BehaviourId =
 export type ContainerStatus = 'created' | 'running' | 'paused' | 'restarting' | 'exited' | 'dead';
 export type HealthStatus = 'none' | 'starting' | 'healthy' | 'unhealthy';
 
+/** A main process that ends by itself, such as "sleep 5", ends at atMs with exitCode. */
+export interface PlannedExit {
+  atMs: number;
+  exitCode: number;
+}
+
 export interface Container {
   id: string;
   name: string;
@@ -126,8 +132,8 @@ export interface Container {
   createdAtMs: number;
   startedAtMs: number | null;
   finishedAtMs: number | null;
-  /** When the main process will end by itself. Null when it runs until stopped. */
-  exitsAtMs: number | null;
+  /** When and how the main process will end by itself. Null when it runs until stopped. */
+  plannedExit: PlannedExit | null;
   env: Record<string, string>;
   workingDir: string;
   user: string;

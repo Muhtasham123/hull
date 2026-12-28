@@ -119,6 +119,12 @@ export type BehaviourId =
 export type ContainerStatus = 'created' | 'running' | 'paused' | 'restarting' | 'exited' | 'dead';
 export type HealthStatus = 'none' | 'starting' | 'healthy' | 'unhealthy';
 
+/** A main process that ends by itself, such as "sleep 5", ends at atMs with exitCode. */
+export interface PlannedExit {
+  atMs: number;
+  exitCode: number;
+}
+
 export interface Container {
   id: string;
   name: string;
@@ -135,8 +141,8 @@ export interface Container {
   createdAtMs: number;
   startedAtMs: number | null;
   finishedAtMs: number | null;
-  /** When the main process will end by itself. Null when it runs until stopped. */
-  exitsAtMs: number | null;
+  /** When and how the main process will end by itself. Null when it runs until stopped. */
+  plannedExit: PlannedExit | null;
   env: Record<string, string>;
   workingDir: string;
   user: string;
@@ -279,6 +285,7 @@ import type {
   LogLine,
   Network,
   NetworkEndpoint,
+  PlannedExit,
   ShellSession,
   Volume,
 } from './machine';
@@ -299,7 +306,12 @@ export type StateEvent =
   | { type: 'registry.image-pushed'; host: string; repository: string; tag: string; image: Image }
   // Containers
   | { type: 'container.created'; container: Container }
-  | { type: 'container.started'; containerId: string; atMs: number; exitsAtMs: number | null }
+  | {
+      type: 'container.started';
+      containerId: string;
+      atMs: number;
+      plannedExit: PlannedExit | null;
+    }
   | { type: 'container.paused'; containerId: string }
   | { type: 'container.unpaused'; containerId: string }
   | { type: 'container.exited'; containerId: string; atMs: number; exitCode: number }
@@ -480,7 +492,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       container.startedAtMs = event.atMs;
       container.finishedAtMs = null;
       container.exitCode = null;
-      container.exitsAtMs = event.exitsAtMs;
+      container.plannedExit = event.plannedExit;
       return;
     }
     case 'container.paused':
@@ -495,7 +507,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       container.health = 'none';
       container.exitCode = event.exitCode;
       container.finishedAtMs = event.atMs;
-      container.exitsAtMs = null;
+      container.plannedExit = null;
       // A stopped container keeps its networks but gives its addresses back.
       for (const endpoint of container.endpoints) {
         endpoint.ipAddress = '';
@@ -852,6 +864,11 @@ export interface CommandDefinition {
   maxArguments: number | null;
   /** True for "docker run", "docker create" and "docker exec": options end at the first argument. */
   stopsAtFirstArgument?: boolean;
+  /**
+   * What Tab offers for the arguments: container names, local images, or the images of
+   * the simulated registry. Only the first argument when the command takes a fixed number.
+   */
+  completes?: 'containers' | 'images' | 'catalogue';
   plan: (input: ParsedCommand, context: CommandContext) => CommandPlan;
 }
 

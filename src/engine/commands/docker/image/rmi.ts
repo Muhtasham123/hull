@@ -16,6 +16,7 @@ import { repositoryOf } from './image-rows';
 
 export const rmiCommand: CommandDefinition = {
   path: ['docker', 'image', 'rm'],
+  completes: 'images',
   aliases: [
     ['docker', 'image', 'remove'],
     ['docker', 'rmi'],

@@ -67,7 +67,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       container.startedAtMs = event.atMs;
       container.finishedAtMs = null;
       container.exitCode = null;
-      container.exitsAtMs = event.exitsAtMs;
+      container.plannedExit = event.plannedExit;
       return;
     }
     case 'container.paused':
@@ -82,7 +82,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       container.health = 'none';
       container.exitCode = event.exitCode;
       container.finishedAtMs = event.atMs;
-      container.exitsAtMs = null;
+      container.plannedExit = null;
       // A stopped container keeps its networks but gives its addresses back.
       for (const endpoint of container.endpoints) {
         endpoint.ipAddress = '';

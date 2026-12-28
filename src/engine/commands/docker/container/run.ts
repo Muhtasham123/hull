@@ -24,6 +24,7 @@ import { CONTAINER_OPTIONS, readContainerRequest, RUN_OPTIONS } from './containe
 
 export const runCommand: CommandDefinition = {
   path: ['docker', 'container', 'run'],
+  completes: 'images',
   aliases: [['docker', 'run']],
   summary: 'Create and run a new container from an image',
   usage: 'docker container run [OPTIONS] IMAGE [COMMAND] [ARG...]',
@@ -36,6 +37,7 @@ export const runCommand: CommandDefinition = {
 
 export const createCommand: CommandDefinition = {
   path: ['docker', 'container', 'create'],
+  completes: 'images',
   aliases: [['docker', 'create']],
   summary: 'Create a new container',
   usage: 'docker container create [OPTIONS] IMAGE [COMMAND] [ARG...]',

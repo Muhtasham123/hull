@@ -134,6 +134,23 @@ const ID_OUTPUTS: Readonly<Record<string, string>> = {
   'gnu root': 'uid=0(root) gid=0(root) groups=0(root)',
 };
 
+/** The programs a shell in the container can run, for Tab completion. */
+export function listProgramNames(machine: Machine, container: Container): string[] {
+  const names = [
+    ...SHARED_PROGRAMS.map((command) => command.name),
+    'env',
+    'false',
+    'id',
+    'sh',
+    'sleep',
+    'true',
+  ];
+  if (toolsOf(machine, container) === 'gnu') {
+    names.push('bash');
+  }
+  return names;
+}
+
 /** "sh" or "/bin/bash" with nothing after it: a shell that waits for typed commands. */
 export function isInteractiveShell(words: readonly string[]): boolean {
   const program = words[0]?.split('/').pop();

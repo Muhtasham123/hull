@@ -12,6 +12,7 @@ import { noSuchContainer } from './each-container';
 
 export const logsCommand: CommandDefinition = {
   path: ['docker', 'container', 'logs'],
+  completes: 'containers',
   aliases: [['docker', 'logs']],
   summary: 'Fetch the logs of a container',
   usage: 'docker container logs [OPTIONS] CONTAINER',

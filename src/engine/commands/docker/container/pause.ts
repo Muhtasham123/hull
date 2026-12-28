@@ -3,6 +3,7 @@ import { noSuchContainer, planEachContainer } from './each-container';
 
 export const pauseCommand: CommandDefinition = {
   path: ['docker', 'container', 'pause'],
+  completes: 'containers',
   aliases: [['docker', 'pause']],
   summary: 'Pause all processes within one or more containers',
   usage: 'docker container pause CONTAINER [CONTAINER...]',

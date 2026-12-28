@@ -3,6 +3,7 @@ import { noSuchContainer, planEachContainer } from './each-container';
 
 export const waitCommand: CommandDefinition = {
   path: ['docker', 'container', 'wait'],
+  completes: 'containers',
   aliases: [['docker', 'wait']],
   summary: 'Block until one or more containers stop, then print their exit codes',
   usage: 'docker container wait CONTAINER [CONTAINER...]',

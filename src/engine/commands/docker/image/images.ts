@@ -30,6 +30,7 @@ import { formatImageView } from './images-view';
 
 export const imagesCommand: CommandDefinition = {
   path: ['docker', 'image', 'ls'],
+  completes: 'images',
   aliases: [
     ['docker', 'image', 'list'],
     ['docker', 'images'],

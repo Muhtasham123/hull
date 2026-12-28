@@ -1,16 +1,17 @@
 import { planUnsupported } from '../commands/docker/errors';
 import { joinLines } from '../commands/shell-output';
-import { PlanBuilder } from '../plan/plan-builder';
+import { addExitCodeStep } from './exit-code-step';
+import { PlanBuilder } from './plan-builder';
 import type { Machine } from '../types/machine';
 import type { Attachment, CommandPlan, OutputLine } from '../types/plan';
-import { expandWords, expandWordToText } from './expansion';
-import type { ExpansionContext } from './expansion';
-import { fileDestinations, routeOutput } from './output-routing';
-import type { FileDestination, Routing } from './output-routing';
-import { parseLine } from './parser';
-import type { ListItem, Pipeline, SimpleCommand } from './parser';
-import { activeSessionOf, readAssignment, SessionShell } from './session-shell';
-import { writeRedirectedFile } from './redirected-file';
+import { expandWords, expandWordToText } from '../shell/expansion';
+import type { ExpansionContext } from '../shell/expansion';
+import { fileDestinations, routeOutput } from '../shell/output-routing';
+import type { FileDestination, Routing } from '../shell/output-routing';
+import { parseLine } from '../shell/parser';
+import type { ListItem, Pipeline, SimpleCommand } from '../shell/parser';
+import { activeSessionOf, readAssignment, SessionShell } from '../shell/session-shell';
+import { writeRedirectedFile } from '../shell/redirected-file';
 
 /*
  * Turns a whole typed line into one plan, as docs/03-architecture.md, section 5,
@@ -97,12 +98,7 @@ class LineRunner {
       this.addSteps(lastPlan, { stdout: { kind: 'terminal' }, stderr: { kind: 'terminal' } }, null);
       this.exitCode = lastPlan.exitCode;
     }
-    if (activeSessionOf(this.builder.machine).lastExitCode !== this.exitCode) {
-      this.builder.addStep({
-        title: 'Remember the exit code',
-        events: [{ type: 'session.exit-code-set', exitCode: this.exitCode }],
-      });
-    }
+    addExitCodeStep(this.builder, this.exitCode);
     return { ...this.builder.succeed(this.attachment), exitCode: this.exitCode };
   }
 

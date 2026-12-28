@@ -10,6 +10,7 @@ const VALID_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_.-]+$/;
 
 export const renameCommand: CommandDefinition = {
   path: ['docker', 'container', 'rename'],
+  completes: 'containers',
   aliases: [['docker', 'rename']],
   summary: 'Rename a container',
   usage: 'docker container rename CONTAINER NEW_NAME',

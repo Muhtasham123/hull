@@ -132,7 +132,7 @@ describe('container events', () => {
       type: 'container.started',
       containerId: container.id,
       atMs: 10,
-      exitsAtMs: 50,
+      plannedExit: { atMs: 50, exitCode: 0 },
     });
     const paused = applyEvent(started, { type: 'container.paused', containerId: container.id });
     const unpaused = applyEvent(paused, { type: 'container.unpaused', containerId: container.id });
@@ -146,7 +146,7 @@ describe('container events', () => {
     expect(readContainer(started)).toMatchObject({
       status: 'running',
       startedAtMs: 10,
-      exitsAtMs: 50,
+      plannedExit: { atMs: 50, exitCode: 0 },
     });
     expect(readContainer(paused).status).toBe('paused');
     expect(readContainer(unpaused).status).toBe('running');
@@ -154,16 +154,16 @@ describe('container events', () => {
       status: 'exited',
       exitCode: 137,
       finishedAtMs: 20,
-      exitsAtMs: null,
+      plannedExit: null,
       health: 'none',
     });
   });
 
   it('clears the old exit when a container starts again', () => {
     const exited = applyEvents(machineWithContainer(), [
-      { type: 'container.started', containerId: container.id, atMs: 10, exitsAtMs: null },
+      { type: 'container.started', containerId: container.id, atMs: 10, plannedExit: null },
       { type: 'container.exited', containerId: container.id, atMs: 20, exitCode: 0 },
-      { type: 'container.started', containerId: container.id, atMs: 30, exitsAtMs: null },
+      { type: 'container.started', containerId: container.id, atMs: 30, plannedExit: null },
     ]);
 
     expect(readContainer(exited)).toMatchObject({

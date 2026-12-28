@@ -5,6 +5,7 @@ import { noSuchContainer, planEachContainer } from './each-container';
 
 export const rmCommand: CommandDefinition = {
   path: ['docker', 'container', 'rm'],
+  completes: 'containers',
   aliases: [
     ['docker', 'container', 'remove'],
     ['docker', 'rm'],

@@ -8,6 +8,7 @@ import { noSuchContainer, planEachContainer } from './each-container';
 
 export const startCommand: CommandDefinition = {
   path: ['docker', 'container', 'start'],
+  completes: 'containers',
   aliases: [['docker', 'start']],
   summary: 'Start one or more stopped containers',
   usage: 'docker container start [OPTIONS] CONTAINER [CONTAINER...]',

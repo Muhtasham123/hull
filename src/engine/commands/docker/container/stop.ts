@@ -4,6 +4,7 @@ import { noSuchContainer, planEachContainer } from './each-container';
 
 export const stopCommand: CommandDefinition = {
   path: ['docker', 'container', 'stop'],
+  completes: 'containers',
   aliases: [['docker', 'stop']],
   summary: 'Stop one or more running containers',
   usage: 'docker container stop [OPTIONS] CONTAINER [CONTAINER...]',
