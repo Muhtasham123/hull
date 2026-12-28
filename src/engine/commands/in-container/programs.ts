@@ -47,6 +47,10 @@ export interface ProgramContext {
   workingDir: string;
   /** "docker exec -e", added to the container's variables. */
   extraEnv: Record<string, string>;
+  /** Text piped in from the command on the left. Null when the program reads the keyboard. */
+  stdin?: string | null;
+  /** The shell the student types into, which names itself in messages: "sh" or "bash". */
+  shellName?: string;
 }
 
 const SHARED_PROGRAMS: readonly ShellCommand[] = [
@@ -192,10 +196,10 @@ export function createShellContext(context: ProgramContext): ShellCommandContext
   return {
     machine,
     nowMs: context.nowMs,
-    stdin: null,
+    stdin: context.stdin ?? null,
     files: { kind: 'container', containerId: container.id },
     tools,
-    shellName: 'sh',
+    shellName: context.shellName ?? 'sh',
     currentDirectory: context.workingDir === '' ? '/' : context.workingDir,
     homeDirectory: env['HOME'] ?? '/root',
     user: context.user === '' ? 'root' : context.user,

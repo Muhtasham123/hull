@@ -218,7 +218,12 @@ export interface HostSession {
   user: string;
   hostname: string;
   currentDirectory: string;
+  /** Exported variables, which programs such as "env" see. */
   env: Record<string, string>;
+  /** Variables set without "export", such as "NAME=web". Only the shell sees them. */
+  shellVariables: Record<string, string>;
+  /** What "$?" gives: the exit code of the last command. */
+  lastExitCode: number;
 }
 
 export interface ContainerSession {
@@ -228,6 +233,8 @@ export interface ContainerSession {
   currentDirectory: string;
   /** True when leaving this shell also stops the container. */
   isMainProcess: boolean;
+  /** What "$?" gives: the exit code of the last command. */
+  lastExitCode: number;
 }
 
 export type ShellSession = HostSession | ContainerSession;

@@ -266,16 +266,29 @@ describe('host and session events', () => {
       shell: 'sh' as const,
       currentDirectory: '/',
       isMainProcess: false,
+      lastExitCode: 0,
     };
     const opened = applyEvents(machineWithContainer(), [
       { type: 'session.opened', session },
       { type: 'session.directory-changed', path: '/etc' },
+      { type: 'session.exit-code-set', exitCode: 127 },
     ]);
     const closed = applyEvent(opened, { type: 'session.closed' });
 
-    expect(opened.sessions[1]).toEqual({ ...session, currentDirectory: '/etc' });
+    expect(opened.sessions[1]).toEqual({ ...session, currentDirectory: '/etc', lastExitCode: 127 });
     expect(opened.sessions[0].currentDirectory).toBe('/home/student');
     expect(closed.sessions).toHaveLength(1);
+  });
+
+  it('keeps variables of the host shell apart from exported ones', () => {
+    const machine = applyEvents(machineWithContainer(), [
+      { type: 'session.shell-variable-set', name: 'NAME', value: 'web' },
+      { type: 'session.variable-set', name: 'COLOR', value: 'red' },
+    ]);
+
+    expect(machine.sessions[0].shellVariables).toEqual({ NAME: 'web' });
+    expect(machine.sessions[0].env['COLOR']).toBe('red');
+    expect(machine.sessions[0].env['NAME']).toBeUndefined();
   });
 
   it('changes the folder of the host shell when it is the only one', () => {

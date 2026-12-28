@@ -14,7 +14,8 @@ export interface Word {
   parts: WordPart[];
 }
 
-export type ControlOperator = '&&' | '||' | '|' | ';' | 'newline';
+/** ";;" ends a branch of "case", which the simulator lacks, so it is always unexpected. */
+export type ControlOperator = '&&' | '||' | '|' | ';' | ';;' | 'newline';
 
 export type Token =
   | { kind: 'word'; word: Word }
@@ -146,7 +147,7 @@ class Tokenizer {
       return this.addOperator('|', 1);
     }
     if (character === ';') {
-      return this.addOperator(';', 1);
+      return next === ';' ? this.addOperator(';;', 2) : this.addOperator(';', 1);
     }
     if (character === '\n') {
       return this.addOperator('newline', 1);

@@ -35,6 +35,8 @@ export function createMachine(seed: string, nowMs: number): Machine {
         hostname: 'hull',
         currentDirectory: '/home/student',
         env: { ...HOST_ENVIRONMENT },
+        shellVariables: {},
+        lastExitCode: 0,
       },
     ],
   };

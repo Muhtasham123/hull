@@ -208,7 +208,8 @@ describe('syntax errors', () => {
     ['ls >', 'newline'],
     ['ls > ;', ';'],
     ['ls > >', '>'],
-    ['ls > 2>&1', '>&'],
+    ['ls > 2>&1', '2'],
+    ['ls ;;', ';;'],
     ['ls > >>', '>>'],
   ])('reports the unexpected token of %s', (line, token) => {
     expect(parseLine(line)).toEqual({ kind: 'syntax-error', unexpectedToken: token });

@@ -21,10 +21,14 @@ export const cdCommand: ShellCommand = {
       return planUnsupported(context.machine, `cd ${typed}`);
     }
     if (found.kind === 'missing') {
-      return planCdError(context, `${typed}: No such file or directory`);
+      return planCdError(context, typed, 'No such file or directory');
     }
     if (found.entry.kind !== 'directory') {
-      return planCdError(context, `${typed}: Not a directory`);
+      if (context.tools === 'busybox') {
+        // BusyBox's wording for a file was not recorded.
+        return planUnsupported(context.machine, `cd ${typed}`);
+      }
+      return planCdError(context, typed, 'Not a directory');
     }
     if (!hasAccess(found.entry, context.user, 'enter')) {
       // bash says "Permission denied" here, which was not recorded.
@@ -39,8 +43,10 @@ export const cdCommand: ShellCommand = {
   },
 };
 
-function planCdError(context: ShellCommandContext, problem: string): CommandPlan {
+/** bash says "bash: cd: nope: ...", BusyBox "sh: cd: can't cd to nope: ...". */
+function planCdError(context: ShellCommandContext, typed: string, reason: string): CommandPlan {
   const output = new ShellOutput();
-  output.error(`${context.shellName}: cd: ${problem}`);
+  const subject = context.tools === 'busybox' ? `can't cd to ${typed}` : typed;
+  output.error(`${context.shellName}: cd: ${subject}: ${reason}`);
   return planShellResult(context.machine, { output, exitCode: 1, title: 'Change directory' });
 }

@@ -227,7 +227,12 @@ export interface HostSession {
   user: string;
   hostname: string;
   currentDirectory: string;
+  /** Exported variables, which programs such as "env" see. */
   env: Record<string, string>;
+  /** Variables set without "export", such as "NAME=web". Only the shell sees them. */
+  shellVariables: Record<string, string>;
+  /** What "$?" gives: the exit code of the last command. */
+  lastExitCode: number;
 }
 
 export interface ContainerSession {
@@ -237,6 +242,8 @@ export interface ContainerSession {
   currentDirectory: string;
   /** True when leaving this shell also stops the container. */
   isMainProcess: boolean;
+  /** What "$?" gives: the exit code of the last command. */
+  lastExitCode: number;
 }
 
 export type ShellSession = HostSession | ContainerSession;
@@ -318,7 +325,12 @@ export type StateEvent =
   | { type: 'session.opened'; session: ShellSession }
   | { type: 'session.closed' }
   | { type: 'session.directory-changed'; path: string }
-  | { type: 'session.variable-set'; name: string; value: string };
+  /** Sets an exported variable of the host shell, as "export NAME=value" does. */
+  | { type: 'session.variable-set'; name: string; value: string }
+  /** Sets a variable of the host shell that programs do not see, as "NAME=value" does. */
+  | { type: 'session.shell-variable-set'; name: string; value: string }
+  /** Remembers the exit code of a line in the active shell, for "$?". */
+  | { type: 'session.exit-code-set'; exitCode: number };
 
 export type TraceEvent =
   | { type: 'trace.api-request'; method: string; path: string }
@@ -575,6 +587,12 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     }
     case 'session.variable-set':
       draft.sessions[0].env[event.name] = event.value;
+      return;
+    case 'session.shell-variable-set':
+      draft.sessions[0].shellVariables[event.name] = event.value;
+      return;
+    case 'session.exit-code-set':
+      activeSession(draft).lastExitCode = event.exitCode;
       return;
 
     // Trace events describe activity that leaves no mark on the machine.
@@ -1213,7 +1231,7 @@ If the version is older, run a migration. If data does not match its schema, ign
 | Function | Purpose |
 |---|---|
 | `createMachine(seed, nowMs)` | A fresh computer |
-| `planLine(line, machine, nowMs)` | Plan for a shell line |
+| `planLine(line, machine, nowMs, options?)` | Plan for a shell line. `options.terminalColumns` is the width of the terminal, 80 when left out |
 | `planInterrupt(attachment, machine, nowMs)` | Plan for Ctrl+C on a running attachment |
 | `planElapsedTime(machine, nowMs)` | Events that are due by now |
 | `applyEvent(machine, event)`, `applyEvents(machine, events)` | Next machine |

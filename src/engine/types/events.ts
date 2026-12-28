@@ -53,7 +53,12 @@ export type StateEvent =
   | { type: 'session.opened'; session: ShellSession }
   | { type: 'session.closed' }
   | { type: 'session.directory-changed'; path: string }
-  | { type: 'session.variable-set'; name: string; value: string };
+  /** Sets an exported variable of the host shell, as "export NAME=value" does. */
+  | { type: 'session.variable-set'; name: string; value: string }
+  /** Sets a variable of the host shell that programs do not see, as "NAME=value" does. */
+  | { type: 'session.shell-variable-set'; name: string; value: string }
+  /** Remembers the exit code of a line in the active shell, for "$?". */
+  | { type: 'session.exit-code-set'; exitCode: number };
 
 export type TraceEvent =
   | { type: 'trace.api-request'; method: string; path: string }

@@ -177,6 +177,12 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     case 'session.variable-set':
       draft.sessions[0].env[event.name] = event.value;
       return;
+    case 'session.shell-variable-set':
+      draft.sessions[0].shellVariables[event.name] = event.value;
+      return;
+    case 'session.exit-code-set':
+      activeSession(draft).lastExitCode = event.exitCode;
+      return;
 
     // Trace events describe activity that leaves no mark on the machine.
     case 'trace.api-request':

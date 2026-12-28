@@ -82,6 +82,9 @@ class Parser {
     if (token.kind !== 'operator') {
       throw new Error('A pipeline always ends at an operator or at the end of the line.');
     }
+    if (token.operator === ';;') {
+      throw new ParseStop({ kind: 'syntax-error', unexpectedToken: ';;' });
+    }
     this.position += 1;
     if (token.operator === '&&' || token.operator === '||') {
       this.skipNewlines();
@@ -173,7 +176,14 @@ class Parser {
   }
 }
 
+/**
+ * Bash reads the number in front of a redirection as a token of its own, so "ls > 2>&1"
+ * stops at "2". Standard error is always written with its number.
+ */
 function describeRedirect(token: Extract<Token, { kind: 'redirect' }>): string {
+  if (token.fileDescriptor === 2) {
+    return '2';
+  }
   if (token.duplicatesStdout) {
     return '>&';
   }
