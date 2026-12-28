@@ -1741,3 +1741,117 @@ drwxr-xr-x 9 root root 4096 Dec 28 18:35 ..
 drwxr-xr-x 2 root root 4096 Dec 28 18:08 sub
 [exit 0]
 ```
+
+## More of `docker stats`
+
+Recorded later in the same engine, in a terminal. By then the `sleep 1000` of `al` and `lim` had ended, so both had exited: `docker pause lim` fails, and `docker stats` shows them with zeros. `docker stats --no-stream` with no running container prints nothing, not even the heading. `p1` was started for the paused case.
+
+## `docker pause lim`
+
+```text
+Error response from daemon: container 0c295c0e111f6da6233e2281ee8072bf041876b1ab1b4ff43a14357a999c5d33 is not running
+[exit 1]
+```
+
+## `docker stats --no-stream lim`
+
+```text
+CONTAINER ID   NAME      CPU %     MEM USAGE / LIMIT   MEM %     NET I/O   BLOCK I/O   PIDS
+0c295c0e111f   lim       0.00%     0B / 0B             0.00%     0B / 0B   0B / 0B     0
+[exit 0]
+```
+
+## `docker unpause lim`
+
+```text
+Error response from daemon: Container 0c295c0e111f6da6233e2281ee8072bf041876b1ab1b4ff43a14357a999c5d33 is not paused
+[exit 1]
+```
+
+## `docker stats --no-stream al nope lim`
+
+```text
+Error response from daemon: No such container: nope
+[exit 1]
+```
+
+## `docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.PIDs}}' al lim`
+
+```text
+NAME      CPU %     PIDS
+al        0.00%     0
+lim       0.00%     0
+[exit 0]
+```
+
+## `docker stats --no-stream --format '{{.Container}} {{.ID}} {{.MemPerc}} {{.NetIO}} {{.BlockIO}}' al`
+
+```text
+al 376712e9131b 0.00% 0B / 0B 0B / 0B
+[exit 0]
+```
+
+## `docker stats --no-stream --format '{{json .}}' al`
+
+```text
+{"BlockIO":"0B / 0B","CPUPerc":"0.00%","Container":"al","ID":"376712e9131b","MemPerc":"0.00%","MemUsage":"0B / 0B","Name":"al","NetIO":"0B / 0B","PIDs":"0"}
+[exit 0]
+```
+
+## `docker ps -q`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker stats --no-stream`
+
+```text
+(no output)
+[exit 0]
+```
+
+
+## `docker run -d --name p1 alpine sleep 600`
+
+```text
+aa889de6b6aaa7558c0d05e03811ac6316f696cf37eb7ea35b8647237bafd978
+[exit 0]
+```
+
+## `docker pause p1`
+
+```text
+p1
+[exit 0]
+```
+
+## `docker stats --no-stream p1`
+
+```text
+CONTAINER ID   NAME      CPU %     MEM USAGE / LIMIT   MEM %     NET I/O       BLOCK I/O    PIDS
+aa889de6b6aa   p1        0.00%     792KiB / 3.292GiB   0.02%     806B / 126B   295kB / 0B   1
+[exit 0]
+```
+
+## `docker unpause p1`
+
+```text
+p1
+[exit 0]
+```
+
+## `docker stats --no-stream --format '{{json .}}' p1`
+
+```text
+{"BlockIO":"295kB / 0B","CPUPerc":"0.00%","Container":"p1","ID":"aa889de6b6aa","MemPerc":"0.02%","MemUsage":"696KiB / 3.292GiB","Name":"p1","NetIO":"806B / 126B","PIDs":"1"}
+[exit 0]
+```
+
+## `docker rm -f p1`
+
+```text
+p1
+[exit 0]
+```

@@ -42,7 +42,7 @@ describe('suggestCompletions', () => {
       'rm',
       'tag',
     ]);
-    expect(candidatesFor(session, 'docker container st')).toEqual(['start', 'stop']);
+    expect(candidatesFor(session, 'docker container st')).toEqual(['start', 'stats', 'stop']);
   });
 
   it('offers the options of the typed command', () => {
