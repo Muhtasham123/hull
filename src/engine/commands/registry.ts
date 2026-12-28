@@ -17,6 +17,7 @@ import { portCommand } from './docker/container/port';
 import { diffCommand } from './docker/container/diff';
 import { cpCommand } from './docker/container/cp';
 import { updateCommand } from './docker/container/update';
+import { topCommand } from './docker/container/top';
 
 import { pullCommand } from './docker/image/pull';
 import { imagesCommand } from './docker/image/images';
@@ -49,6 +50,7 @@ export const DOCKER_COMMANDS: readonly CommandDefinition[] = [
   diffCommand,
   cpCommand,
   updateCommand,
+  topCommand,
   pullCommand,
   imagesCommand,
   tagCommand,
