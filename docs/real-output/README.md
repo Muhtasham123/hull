@@ -16,6 +16,7 @@ These files are the ground truth for the simulated shell. They were recorded by 
 | [10-inspect.md](10-inspect.md) | `docker inspect` of containers that are created, running, paused and exited, with and without published ports and `run` options; template errors; images with two names; each catalogue image's manifest descriptor |
 | [11-container-tools.md](11-container-tools.md) | `diff`, `top`, `stats`, `port`, `cp` and `update` for every catalogue image and their errors; the files nginx writes when it starts; `cp` sizes in a terminal |
 | [12-disk-usage.md](12-disk-usage.md) | `container prune`, `image prune`, `system prune` and `system df` from a known start, container and image sizes byte by byte, and the rules behind them |
+| [13-inside-containers.md](13-inside-containers.md) | Which programs each image has, `ping`, `nslookup`, `wget` and `curl` between containers, `psql`, `redis-cli`, `ps` and `/usr/lib/os-release` of Ubuntu |
 
 ## Oddities to know before copying
 

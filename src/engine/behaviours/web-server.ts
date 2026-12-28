@@ -18,6 +18,8 @@ export interface HttpRequest {
   host: string;
   /** Who nginx sees connecting: the gateway of the container's network. */
   clientAddress: string;
+  /** The User-Agent nginx logs, such as "curl/8.5.0" or "Wget". */
+  agent: string;
   atMs: number;
 }
 
@@ -36,8 +38,6 @@ export type Answer =
 const SITE_FOLDER = '/usr/share/nginx/html';
 /** Each curl is a new connection; nginx numbers them, and the first worker takes them all. */
 const SERVING_WORKER_PID = NGINX_WORKER_PIDS[0] ?? 0;
-/** The curl of the simulated Ubuntu, from "curl --version" in 05-shells.md. */
-const CURL_AGENT = 'curl/8.5.0';
 const ACCESS_LINE = /^\S+ - - \[/;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -143,7 +143,7 @@ function connectionsSinceStart(container: Container): number {
 function accessLine(request: HttpRequest, status: number, sentBytes: number): LogLine {
   const text =
     `${request.clientAddress} - - [${accessTime(request.atMs)}] "${request.method} ${request.path} HTTP/1.1" ` +
-    `${String(status)} ${String(sentBytes)} "-" "${CURL_AGENT}" "-"`;
+    `${String(status)} ${String(sentBytes)} "-" "${request.agent}" "-"`;
   return { atMs: request.atMs, stream: 'stdout', text };
 }
 

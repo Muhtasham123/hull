@@ -976,6 +976,16 @@ export const UBUNTU_LATEST: CatalogueImage = {
       group: 'root',
       modifiedAtMs: 1_795_448_915_000,
     },
+    '/usr/lib/os-release': {
+      kind: 'file',
+      mode: '-rw-r--r--',
+      owner: 'root',
+      group: 'root',
+      content:
+        'PRETTY_NAME="Ubuntu 26.04.1 LTS"\nNAME="Ubuntu"\nVERSION_ID="26.04"\nVERSION="26.04.1 LTS (Resolute Raccoon)"\nVERSION_CODENAME=resolute\nID=ubuntu\nID_LIKE=debian\nHOME_URL="https://www.ubuntu.com/"\nSUPPORT_URL="https://help.ubuntu.com/"\nBUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"\nPRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"\nUBUNTU_CODENAME=resolute\nLOGO=ubuntu-logo\n',
+      sizeBytes: 410,
+      modifiedAtMs: 1_792_139_870_000,
+    },
     '/usr/libexec': {
       kind: 'directory',
       mode: 'drwxr-xr-x',
@@ -2127,6 +2137,16 @@ export const UBUNTU_24_04: CatalogueImage = {
       owner: 'root',
       group: 'root',
       modifiedAtMs: 1_797_267_838_000,
+    },
+    '/usr/lib/os-release': {
+      kind: 'file',
+      mode: '-rw-r--r--',
+      owner: 'root',
+      group: 'root',
+      content:
+        'PRETTY_NAME="Ubuntu 24.04.5 LTS"\nNAME="Ubuntu"\nVERSION_ID="24.04"\nVERSION="24.04.5 LTS (Noble Numbat)"\nVERSION_CODENAME=noble\nID=ubuntu\nID_LIKE=debian\nHOME_URL="https://www.ubuntu.com/"\nSUPPORT_URL="https://help.ubuntu.com/"\nBUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"\nPRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"\nUBUNTU_CODENAME=noble\nLOGO=ubuntu-logo\n',
+      sizeBytes: 400,
+      modifiedAtMs: 1_788_704_983_000,
     },
     '/usr/libexec': {
       kind: 'directory',

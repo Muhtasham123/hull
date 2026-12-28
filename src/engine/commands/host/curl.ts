@@ -17,14 +17,16 @@ import { planShellResult, ShellOutput } from '../shell-output';
 const USAGE_ERROR = "curl: try 'curl --help' or 'curl --manual' for more information";
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1']);
 const HTTP_PORT = 80;
+/** The curl of the simulated Ubuntu, from "curl --version" in 05-shells.md. */
+const CURL_AGENT = 'curl/8.5.0';
 
-interface CurlOptions {
+export interface CurlOptions {
   isSilent: boolean;
   showsHeadOnly: boolean;
   includesHead: boolean;
 }
 
-interface Target {
+export interface Target {
   host: string;
   port: number;
   path: string;
@@ -37,7 +39,7 @@ export const curlCommand: ShellCommand = {
 
 function planCurl(words: readonly string[], context: ShellCommandContext): CommandPlan {
   const typed = ['curl', ...words].join(' ');
-  const read = readWords(words);
+  const read = readCurlWords(words);
   if (read === null) {
     return planUnsupported(context.machine, typed);
   }
@@ -46,7 +48,7 @@ function planCurl(words: readonly string[], context: ShellCommandContext): Comma
     return finish(context, options, { error: USAGE_ERROR, exitCode: 2 });
   }
   const [url] = urls;
-  const target = url === undefined || urls.length > 1 ? null : readUrl(url);
+  const target = url === undefined || urls.length > 1 ? null : readCurlUrl(url);
   if (target === null || (!options.isSilent && !context.isTerminal)) {
     return planUnsupported(context.machine, typed);
   }
@@ -71,7 +73,9 @@ function planCurl(words: readonly string[], context: ShellCommandContext): Comma
 }
 
 /** The options and the URLs, or null for an option that is not simulated. */
-function readWords(words: readonly string[]): { options: CurlOptions; urls: string[] } | null {
+export function readCurlWords(
+  words: readonly string[],
+): { options: CurlOptions; urls: string[] } | null {
   const options: CurlOptions = { isSilent: false, showsHeadOnly: false, includesHead: false };
   const urls: string[] = [];
   for (const word of words) {
@@ -114,7 +118,7 @@ function readFlagLetters(word: string): string[] | null {
 }
 
 /** "localhost:8080/page" or "http://localhost:8080/page"; null for what is not simulated. */
-function readUrl(url: string): Target | null {
+export function readCurlUrl(url: string): Target | null {
   const withoutScheme = url.startsWith('http://') ? url.slice('http://'.length) : url;
   if (withoutScheme.includes('://')) {
     return null;
@@ -169,6 +173,7 @@ function planRequest(
     path: target.path,
     host: target.port === HTTP_PORT ? target.host : `${target.host}:${String(target.port)}`,
     clientAddress: gateway,
+    agent: CURL_AGENT,
     atMs: context.nowMs,
   };
   const answered = answerRequest(holder, image, request);
@@ -177,7 +182,7 @@ function planRequest(
   }
   const { answer } = answered;
   const output = new ShellOutput();
-  output.out(responseText(answer, options));
+  output.out(curlResponseText(answer, options));
   return planShellResult(machine, {
     output,
     exitCode: 0,
@@ -204,7 +209,7 @@ function planRequest(
   });
 }
 
-function responseText(answer: HttpAnswer, options: CurlOptions): string {
+export function curlResponseText(answer: HttpAnswer, options: CurlOptions): string {
   const head = `${answer.headLines.join('\n')}\n\n`;
   if (options.showsHeadOnly) {
     return head;
