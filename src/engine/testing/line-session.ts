@@ -31,7 +31,10 @@ export class LineSession {
     this.terminalColumns = options.terminalColumns ?? 80;
   }
 
-  /** Plans the line and plays every step, checking the machine after each one. */
+  /**
+   * Plans the line and plays every step, checking the machine after each one. The clock
+   * moves on while the steps play, as it does on the site.
+   */
   run(line: string): LineRun {
     const plan = planLine(line, this.machine, this.nowMs, {
       terminalColumns: this.terminalColumns,
@@ -39,6 +42,7 @@ export class LineSession {
     for (const step of plan.steps) {
       this.machine = applyEvents(this.machine, step.events);
       assertMachineIsValid(this.machine);
+      this.nowMs += step.durationMs;
     }
     const output = plan.steps.flatMap((step) => step.output);
     return { plan, text: joinLines(output), lines: showOnScreen(output), exitCode: plan.exitCode };

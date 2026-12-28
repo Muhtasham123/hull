@@ -222,7 +222,7 @@ function startDefaultProcess(
       { type: 'container.logged', containerId: container.id, lines: server.logs },
     ],
     output: isAttached ? server.logs.map(logToOutput) : [],
-    durationMs: 500,
+    durationMs: 300,
   });
   const hasEnded = server.exitsAfterMs === 0;
   if (hasEnded) {
