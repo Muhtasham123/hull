@@ -958,6 +958,8 @@ export interface ShellCommandContext {
   terminalColumns: number;
   /** False when the output goes into a pipe or a file. "ls" prints columns only to a terminal. */
   isTerminal: boolean;
+  /** The lines the host's bash remembers, oldest first, this one last. Empty in a container. */
+  history: readonly string[];
   /** Plans another command, word by word, on a given machine, for "xargs". */
   planWords: (words: readonly string[], stdin: string | null, machine: Machine) => CommandPlan;
 }
@@ -1278,7 +1280,7 @@ If the version is older, run a migration. If data does not match its schema, ign
 | Function | Purpose |
 |---|---|
 | `createMachine(seed, nowMs)` | A fresh computer |
-| `planLine(line, machine, nowMs, options?)` | Plan for a shell line. `options.terminalColumns` is the width of the terminal, 80 when left out |
+| `planLine(line, machine, nowMs, options?)` | Plan for a shell line. `options.terminalColumns` is the width of the terminal, 80 when left out. `options.history` is the lines typed into the host's bash before this one, oldest first, for `history` |
 | `planInterrupt(attachment, machine, nowMs)` | Plan for Ctrl+C on a running attachment |
 | `planElapsedTime(machine, nowMs)` | Events that are due by now |
 | `applyEvent(machine, event)`, `applyEvents(machine, events)` | Next machine |

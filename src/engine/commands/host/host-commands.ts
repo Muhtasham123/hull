@@ -17,6 +17,7 @@ import { echoCommand } from './echo';
 import { envCommand } from './env';
 import { exportCommand } from './export';
 import { helpCommand } from './help';
+import { historyCommand } from './history';
 import { hostnameCommand } from './hostname';
 import { lsCommand } from './ls';
 import { mkdirCommand } from './mkdir';
@@ -48,6 +49,7 @@ export const HOST_COMMANDS: readonly ShellCommand[] = [
   envCommand,
   exportCommand,
   helpCommand,
+  historyCommand,
   hostnameCommand,
   lsCommand,
   mkdirCommand,
@@ -91,7 +93,6 @@ export const HOST_UNSIMULATED = new Set([
   'find',
   'free',
   'gzip',
-  'history',
   'id',
   'kill',
   'less',

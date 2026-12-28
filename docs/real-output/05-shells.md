@@ -2718,3 +2718,71 @@ security features and capabilities please refer to
 curl: (7) Failed to connect to localhost port 8080 after 3 ms: Couldn't connect to server
 [exit 7]
 ```
+
+## Recorded on 28 December 2026: `history` in bash
+
+Recorded at about 21:02 UTC on 28 December 2026, in the same engine as the `curl` blocks above. Each block made a new user `student` in a fresh `ubuntu:24.04` container and ran `bash -i` as that user, reading the typed lines from its input instead of a terminal. The first block pulled `ubuntu:24.04` into that engine.
+
+- The second block typed `pwd`, `pwd`, ` echo hidden` (with a space first), `ls`, `history`, `history 2`, `history -c`, `history`, `history x` and `history 1 2`, and threw bash's messages away. `ls` printed nothing, because the new home folder is empty. After `history -c` only the next line was left.
+- The third block typed the lines of a file `hist-input`: `history x`, `echo $?`, `history 1 2`, `echo $?`, `history -z`, `echo $?`, `history 0`, `echo $?`, `history -3` and `echo $?`. `tail -n +3` drops the two lines bash prints when it has no terminal. A line after a prompt is the typed line, which bash shows because it reads its input itself.
+
+## `docker run --rm -i --name hull-hist-capture --hostname hull ubuntu:24.04 bash -c "useradd -m -s /bin/bash student; grep -n HIST /home/student/.bashrc"`
+
+```text
+Unable to find image 'ubuntu:24.04' locally
+24.04: Pulling from library/ubuntu
+973cd1c1109b: Pulling fs layer
+88657e69aee8: Download complete
+973cd1c1109b: Download complete
+973cd1c1109b: Pull complete
+Digest: sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
+Status: Downloaded newer image for ubuntu:24.04
+13:HISTCONTROL=ignoreboth
+18:# for setting history length see HISTSIZE and HISTFILESIZE in bash(1)
+19:HISTSIZE=1000
+20:HISTFILESIZE=2000
+[exit 0]
+```
+
+## `docker run --rm -i --name hull-hist-capture --hostname hull ubuntu:24.04 bash -c "useradd -m -s /bin/bash student; su - student -c 'printf \"pwd\\npwd\\n echo hidden\\nls\\nhistory\\nhistory 2\\nhistory -c\\nhistory\\nhistory x\\nhistory 1 2\\n\" | bash -i 2>/dev/null'"`
+
+```text
+/home/student
+/home/student
+hidden
+    1  pwd
+    2  ls
+    3  history
+    3  history
+    4  history 2
+    1  history
+[exit 1]
+```
+
+## `docker run --rm -i --name hull-hist-capture --hostname hull ubuntu:24.04 bash -c "useradd -m -s /bin/bash student; cat > /tmp/in; chmod 644 /tmp/in; su - student -c 'bash -i < /tmp/in 2>&1 | tail -n +3'" < hist-input`
+
+```text
+student@hull:~$ history x
+bash: history: x: numeric argument required
+student@hull:~$ echo $?
+1
+student@hull:~$ history 1 2
+bash: history: too many arguments
+student@hull:~$ echo $?
+1
+student@hull:~$ history -z
+bash: history: -z: invalid option
+history: usage: history [-c] [-d offset] [n] or history -anrw [filename] or history -ps arg [arg...]
+student@hull:~$ echo $?
+2
+student@hull:~$ history 0
+student@hull:~$ echo $?
+0
+student@hull:~$ history -3
+bash: history: -3: invalid option
+history: usage: history [-c] [-d offset] [n] or history -anrw [filename] or history -ps arg [arg...]
+student@hull:~$ echo $?
+2
+student@hull:~$ exit
+[exit 0]
+```

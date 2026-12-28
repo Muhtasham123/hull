@@ -57,6 +57,8 @@ export class SessionShell {
   constructor(
     private readonly machine: Machine,
     private readonly terminalColumns: number,
+    /** The lines the host's bash remembers, for "history". */
+    private readonly history: readonly string[] = [],
   ) {
     this.session = activeSessionOf(machine);
   }
@@ -155,8 +157,9 @@ export class SessionShell {
       env: session.env,
       terminalColumns: this.terminalColumns,
       isTerminal: input.isTerminal,
+      history: this.history,
       planWords: (words, stdin, nextMachine) => {
-        const shell = new SessionShell(nextMachine, this.terminalColumns);
+        const shell = new SessionShell(nextMachine, this.terminalColumns, this.history);
         const result = shell.planCommand(words, { stdin, isTerminal: false, nowMs: input.nowMs });
         return result.kind === 'planned' ? result.plan : planUnsupported(nextMachine, result.what);
       },

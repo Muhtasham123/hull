@@ -1,4 +1,5 @@
 import { planUnsupported } from '../commands/docker/errors';
+import { rememberLines } from '../commands/host/history';
 import { joinLines } from '../commands/shell-output';
 import { addExitCodeStep } from './exit-code-step';
 import { PlanBuilder } from './plan-builder';
@@ -25,6 +26,11 @@ const DEFAULT_TERMINAL_COLUMNS = 80;
 export interface LineOptions {
   /** Width of the terminal. Lists such as "ls" and "docker images" fit their lines to it. */
   terminalColumns?: number;
+  /**
+   * The lines typed into the host's bash before this one, oldest first, as the workspace
+   * keeps them. "history" lists them. Left out, bash remembers only this line.
+   */
+  history?: readonly string[];
 }
 
 /** Plans everything a typed line does, in the shell that is active. */
@@ -38,6 +44,7 @@ export function planLine(
     machine,
     nowMs,
     options.terminalColumns ?? DEFAULT_TERMINAL_COLUMNS,
+    rememberLines([...(options.history ?? []), line]),
   );
   try {
     return runner.run(line);
@@ -72,6 +79,7 @@ class LineRunner {
     private readonly startMachine: Machine,
     private readonly nowMs: number,
     private readonly terminalColumns: number,
+    private readonly history: readonly string[],
   ) {
     this.builder = new PlanBuilder(startMachine);
     this.exitCode = activeSessionOf(startMachine).lastExitCode;
@@ -286,7 +294,7 @@ class LineRunner {
   }
 
   private shell(): SessionShell {
-    return new SessionShell(this.builder.machine, this.terminalColumns);
+    return new SessionShell(this.builder.machine, this.terminalColumns, this.history);
   }
 
   private unsupported(what: string): LineStop {

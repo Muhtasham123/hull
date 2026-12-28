@@ -236,6 +236,7 @@ export function createShellContext(context: ProgramContext): ShellCommandContext
     env,
     terminalColumns: context.terminalColumns,
     isTerminal: context.isTerminal,
+    history: [],
     planWords: (words, _stdin, nextMachine) => {
       const result = planProgram(words, { ...context, machine: nextMachine });
       return result.kind === 'ran' ? result.plan : new PlanBuilder(nextMachine).fail('', 127);

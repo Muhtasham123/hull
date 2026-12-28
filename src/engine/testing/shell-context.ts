@@ -27,6 +27,7 @@ export function hostCommandContext(
     env: host.env,
     terminalColumns: RECORDED_TERMINAL_COLUMNS,
     isTerminal: true,
+    history: [],
     planWords: () => {
       throw new Error('planWords is not set in this test context');
     },
