@@ -11,6 +11,7 @@ import { catCommand } from './cat';
 import { cdCommand } from './cd';
 import { clearCommand } from './clear';
 import { cpCommand } from './cp';
+import { curlCommand } from './curl';
 import { dateCommand } from './date';
 import { echoCommand } from './echo';
 import { envCommand } from './env';
@@ -41,6 +42,7 @@ export const HOST_COMMANDS: readonly ShellCommand[] = [
   cdCommand,
   clearCommand,
   cpCommand,
+  curlCommand,
   dateCommand,
   echoCommand,
   envCommand,
@@ -80,7 +82,6 @@ export const HOST_UNSIMULATED = new Set([
   'chmod',
   'chown',
   'code',
-  'curl',
   'cut',
   'df',
   'diff',

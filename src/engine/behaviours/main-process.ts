@@ -31,7 +31,7 @@ export interface ServerStart {
 /** How long the server takes to give up, such as postgres without a password. */
 const QUICK_EXIT_MS = 1000;
 /** The simulated host has 4 CPUs, and nginx starts one worker for each. */
-const NGINX_WORKER_PIDS = [20, 21, 22, 23];
+export const NGINX_WORKER_PIDS = [20, 21, 22, 23];
 
 /** True when the container runs the image's own command, not one the student typed. */
 export function runsDefaultCommand(container: Container, image: Image): boolean {
@@ -155,7 +155,7 @@ function pidTag(pid: number): string {
   return `${String(pid)}#${String(pid)}`;
 }
 
-function formatNginxTime(atMs: number): string {
+export function formatNginxTime(atMs: number): string {
   const date = new Date(atMs);
   const pad = (value: number) => String(value).padStart(2, '0');
   return (

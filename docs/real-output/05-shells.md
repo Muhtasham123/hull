@@ -2295,3 +2295,426 @@ Setting up curl (8.18.0-1ubuntu2.9) ...
 Processing triggers for libc-bin (2.43-2ubuntu2.7) ...
 [exit 0]
 ```
+
+## Recorded on 28 December 2026: `curl` against nginx
+
+These blocks were recorded at about 20:48 UTC on 28 December 2026, in a second isolated `docker:29.10.2-dind` engine. A tool container `hosttool2` was made from `ubuntu:24.04` with the host network, the name `hull` and `curl` installed, and every `curl` ran in it with `docker exec`, without a terminal. `web` is `nginx:alpine` published on port 8080, `web2` is `nginx` on port 8081, `cache` is `redis:alpine` on 6379 and `pg` is `postgres:17-alpine` on 5432. The last block ran after `docker stop web`.
+
+What to know when reading them:
+
+- Without `-s`, curl draws a progress meter on stderr when its output is not a terminal. Its speeds change on every run. In the bash sessions above, where the output was the terminal, there is no meter.
+- `172.18.0.1` is the gateway of that engine's default bridge network. Docker's proxy connects to the container from there, so nginx logs it as the client. The simulated bridge has its own gateway.
+- That engine's computer had 2 CPUs, so nginx started 2 workers, and the first one, `30`, answered every request. The `*N` in an error line counts the connections since nginx started.
+- The error line of a missing file comes before its access line. In `docker logs --tail 3 web` above, the order of the two streams was mixed.
+- After `docker stop web`, curl took 3 ms to fail. In the bash session above it took 0 ms.
+
+## `docker exec hosttool2 curl localhost:8080`
+
+```text
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+  0   896    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0<!DOCTYPE html>
+<html>
+<head>
+<title>Welcome to nginx!</title>
+<style>
+html { color-scheme: light dark; }
+body { width: 35em; margin: 0 auto;
+font-family: Tahoma, Verdana, Arial, sans-serif; }
+</style>
+</head>
+<body>
+<h1>Welcome to nginx!</h1>
+<p>If you see this page, nginx is successfully installed and working.
+Further configuration is required for the web server, reverse proxy,
+API gateway, load balancer, content cache, or other features.</p>
+
+<p>For online documentation and support please refer to
+<a href="https://nginx.org/">nginx.org</a>.<br/>
+To engage with the community please visit
+<a href="https://community.nginx.org/">community.nginx.org</a>.<br/>
+For enterprise grade support, professional services, additional
+security features and capabilities please refer to
+<a href="https://f5.com/nginx">f5.com/nginx</a>.</p>
+
+<p><em>Thank you for using nginx.</em></p>
+</body>
+</html>
+
+100   896  100   896    0     0   8669      0 --:--:-- --:--:-- --:--:--  8615
+[exit 0]
+```
+
+## `docker exec hosttool2 curl -s localhost:8080`
+
+```text
+<!DOCTYPE html>
+<html>
+<head>
+<title>Welcome to nginx!</title>
+<style>
+html { color-scheme: light dark; }
+body { width: 35em; margin: 0 auto;
+font-family: Tahoma, Verdana, Arial, sans-serif; }
+</style>
+</head>
+<body>
+<h1>Welcome to nginx!</h1>
+<p>If you see this page, nginx is successfully installed and working.
+Further configuration is required for the web server, reverse proxy,
+API gateway, load balancer, content cache, or other features.</p>
+
+<p>For online documentation and support please refer to
+<a href="https://nginx.org/">nginx.org</a>.<br/>
+To engage with the community please visit
+<a href="https://community.nginx.org/">community.nginx.org</a>.<br/>
+For enterprise grade support, professional services, additional
+security features and capabilities please refer to
+<a href="https://f5.com/nginx">f5.com/nginx</a>.</p>
+
+<p><em>Thank you for using nginx.</em></p>
+</body>
+</html>
+[exit 0]
+```
+
+## `docker exec hosttool2 curl -I localhost:8080`
+
+```text
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0HTTP/1.1 200 OK
+Server: nginx/1.31.11
+Date: Mon, 28 Dec 2026 20:48:06 GMT
+Content-Type: text/html
+Content-Length: 896
+Last-Modified: Wed, 02 Dec 2026 18:21:47 GMT
+Connection: keep-alive
+ETag: "6b1061bb-380"
+Accept-Ranges: bytes
+
+
+  0   896    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+[exit 0]
+```
+
+## `docker exec hosttool2 curl -i localhost:8080/nope`
+
+```text
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+100   154  100   154    0     0   2041      0 --:--:-- --:--:-- --:--:--  2053
+HTTP/1.1 404 Not Found
+Server: nginx/1.31.11
+Date: Mon, 28 Dec 2026 20:48:07 GMT
+Content-Type: text/html
+Content-Length: 154
+Connection: keep-alive
+
+<html>
+<head><title>404 Not Found</title></head>
+<body>
+<center><h1>404 Not Found</h1></center>
+<hr><center>nginx/1.31.11</center>
+</body>
+</html>
+[exit 0]
+```
+
+## `docker exec hosttool2 curl -s http://localhost:8080/index.html`
+
+```text
+<!DOCTYPE html>
+<html>
+<head>
+<title>Welcome to nginx!</title>
+<style>
+html { color-scheme: light dark; }
+body { width: 35em; margin: 0 auto;
+font-family: Tahoma, Verdana, Arial, sans-serif; }
+</style>
+</head>
+<body>
+<h1>Welcome to nginx!</h1>
+<p>If you see this page, nginx is successfully installed and working.
+Further configuration is required for the web server, reverse proxy,
+API gateway, load balancer, content cache, or other features.</p>
+
+<p>For online documentation and support please refer to
+<a href="https://nginx.org/">nginx.org</a>.<br/>
+To engage with the community please visit
+<a href="https://community.nginx.org/">community.nginx.org</a>.<br/>
+For enterprise grade support, professional services, additional
+security features and capabilities please refer to
+<a href="https://f5.com/nginx">f5.com/nginx</a>.</p>
+
+<p><em>Thank you for using nginx.</em></p>
+</body>
+</html>
+[exit 0]
+```
+
+## `docker exec hosttool2 curl -s 127.0.0.1:8080/50x.html`
+
+```text
+<!DOCTYPE html>
+<html>
+<head>
+<title>Error</title>
+<style>
+html { color-scheme: light dark; }
+body { width: 35em; margin: 0 auto;
+font-family: Tahoma, Verdana, Arial, sans-serif; }
+</style>
+</head>
+<body>
+<h1>An error occurred.</h1>
+<p>Sorry, the page you are looking for is currently unavailable.<br/>
+Please try again later.</p>
+<p>If you are the system administrator of this resource then you should check
+the error log for details.</p>
+<p><em>Faithfully yours, nginx.</em></p>
+</body>
+</html>
+[exit 0]
+```
+
+## `docker exec hosttool2 curl -sI localhost:8080/nope`
+
+```text
+HTTP/1.1 404 Not Found
+Server: nginx/1.31.11
+Date: Mon, 28 Dec 2026 20:48:14 GMT
+Content-Type: text/html
+Content-Length: 154
+Connection: keep-alive
+
+[exit 0]
+```
+
+## `docker exec hosttool2 curl -s -o /dev/null -w '%{http_code}' localhost:8080`
+
+```text
+200
+[exit 0]
+```
+
+## `docker logs web`
+
+```text
+/docker-entrypoint.sh: /docker-entrypoint.d/ is not empty, will attempt to perform configuration
+/docker-entrypoint.sh: Looking for shell scripts in /docker-entrypoint.d/
+/docker-entrypoint.sh: Launching /docker-entrypoint.d/10-listen-on-ipv6-by-default.sh
+10-listen-on-ipv6-by-default.sh: info: Getting the checksum of /etc/nginx/conf.d/default.conf
+10-listen-on-ipv6-by-default.sh: info: Enabled listen on IPv6 in /etc/nginx/conf.d/default.conf
+/docker-entrypoint.sh: Sourcing /docker-entrypoint.d/15-local-resolvers.envsh
+/docker-entrypoint.sh: Launching /docker-entrypoint.d/20-envsubst-on-templates.sh
+/docker-entrypoint.sh: Launching /docker-entrypoint.d/30-tune-worker-processes.sh
+/docker-entrypoint.sh: Configuration complete; ready for start up
+2026/12/28 20:48:02 [notice] 1#1: using the "epoll" event method
+2026/12/28 20:48:02 [notice] 1#1: nginx/1.31.11
+2026/12/28 20:48:02 [notice] 1#1: built by gcc 15.2.0 (Alpine 15.2.0)
+2026/12/28 20:48:02 [notice] 1#1: OS: Linux 6.18.58.1-microsoft-standard-WSL2
+2026/12/28 20:48:02 [notice] 1#1: getrlimit(RLIMIT_NOFILE): 1048576:1048576
+2026/12/28 20:48:02 [notice] 1#1: start worker processes
+2026/12/28 20:48:02 [notice] 1#1: start worker process 30
+2026/12/28 20:48:02 [notice] 1#1: start worker process 31
+172.18.0.1 - - [28/Dec/2026:20:48:05 +0000] "GET / HTTP/1.1" 200 896 "-" "curl/8.5.0" "-"
+172.18.0.1 - - [28/Dec/2026:20:48:05 +0000] "GET / HTTP/1.1" 200 896 "-" "curl/8.5.0" "-"
+172.18.0.1 - - [28/Dec/2026:20:48:06 +0000] "HEAD / HTTP/1.1" 200 0 "-" "curl/8.5.0" "-"
+2026/12/28 20:48:07 [error] 30#30: *4 open() "/usr/share/nginx/html/nope" failed (2: No such file or directory), client: 172.18.0.1, server: localhost, request: "GET /nope HTTP/1.1", host: "localhost:8080"
+172.18.0.1 - - [28/Dec/2026:20:48:07 +0000] "GET /nope HTTP/1.1" 404 154 "-" "curl/8.5.0" "-"
+172.18.0.1 - - [28/Dec/2026:20:48:08 +0000] "GET /index.html HTTP/1.1" 200 896 "-" "curl/8.5.0" "-"
+172.18.0.1 - - [28/Dec/2026:20:48:12 +0000] "GET /50x.html HTTP/1.1" 200 497 "-" "curl/8.5.0" "-"
+2026/12/28 20:48:14 [error] 30#30: *7 open() "/usr/share/nginx/html/nope" failed (2: No such file or directory), client: 172.18.0.1, server: localhost, request: "HEAD /nope HTTP/1.1", host: "localhost:8080"
+172.18.0.1 - - [28/Dec/2026:20:48:14 +0000] "HEAD /nope HTTP/1.1" 404 0 "-" "curl/8.5.0" "-"
+172.18.0.1 - - [28/Dec/2026:20:48:15 +0000] "GET / HTTP/1.1" 200 896 "-" "curl/8.5.0" "-"
+[exit 0]
+```
+
+## `docker top web`
+
+```text
+PID                 USER                TIME                COMMAND
+13236               root                0:00                nginx: master process nginx -g daemon off;
+13295               101                 0:00                nginx: worker process
+13296               101                 0:00                nginx: worker process
+[exit 0]
+```
+
+## `docker exec hosttool2 curl -I localhost:8081`
+
+```text
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0HTTP/1.1 200 OK
+Server: nginx/1.31.11
+Date: Mon, 28 Dec 2026 20:48:20 GMT
+Content-Type: text/html
+Content-Length: 896
+Last-Modified: Wed, 02 Dec 2026 17:52:24 GMT
+Connection: keep-alive
+ETag: "6b105ad8-380"
+Accept-Ranges: bytes
+
+
+  0   896    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+[exit 0]
+```
+
+## `docker exec hosttool2 curl -s localhost:8081/nope`
+
+```text
+<html>
+<head><title>404 Not Found</title></head>
+<body>
+<center><h1>404 Not Found</h1></center>
+<hr><center>nginx/1.31.11</center>
+</body>
+</html>
+[exit 0]
+```
+
+## `docker logs --tail 2 web2`
+
+```text
+2026/12/28 20:48:21 [error] 29#29: *2 open() "/usr/share/nginx/html/nope" failed (2: No such file or directory), client: 172.18.0.1, server: localhost, request: "GET /nope HTTP/1.1", host: "localhost:8081"
+172.18.0.1 - - [28/Dec/2026:20:48:21 +0000] "GET /nope HTTP/1.1" 404 154 "-" "curl/8.5.0" "-"
+[exit 0]
+```
+
+## `docker exec hosttool2 curl localhost:6379`
+
+```text
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+curl: (52) Empty reply from server
+[exit 52]
+```
+
+## `docker logs --tail 2 cache`
+
+```text
+1:M 28 Dec 2026 20:48:37.201 # Event loop cycle off-CPU (starvation): took 27784us, 27657us off-CPU, 0 commands, 1 involuntary / 0 voluntary context switches
+1:M 28 Dec 2026 20:48:40.815 # Possible SECURITY ATTACK detected. It looks like somebody is sending POST or Host: commands to Redis. This is likely due to an attacker attempting to use Cross Protocol Scripting to compromise your Redis instance. Connection from 172.18.0.1:39846 aborted.
+[exit 0]
+```
+
+## `docker exec hosttool2 curl localhost:5432`
+
+```text
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+curl: (56) Recv failure: Connection reset by peer
+[exit 56]
+```
+
+## `docker exec hosttool2 curl https://localhost:8080`
+
+```text
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+curl: (35) OpenSSL/3.0.13: error:0A00010B:SSL routines::wrong version number
+[exit 35]
+```
+
+## `docker exec hosttool2 curl -s -X POST localhost:8080`
+
+```text
+<html>
+<head><title>405 Not Allowed</title></head>
+<body>
+<center><h1>405 Not Allowed</h1></center>
+<hr><center>nginx/1.31.11</center>
+</body>
+</html>
+[exit 0]
+```
+
+## `docker exec hosttool2 curl -v localhost:8080`
+
+```text
+* Host localhost:8080 was resolved.
+* IPv6: ::1
+* IPv4: 127.0.0.1
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0*   Trying [::1]:8080...
+* Connected to localhost (::1) port 8080
+> GET / HTTP/1.1
+> Host: localhost:8080
+> User-Agent: curl/8.5.0
+> Accept: */*
+>
+< HTTP/1.1 200 OK
+< Server: nginx/1.31.11
+< Date: Mon, 28 Dec 2026 20:48:49 GMT
+< Content-Type: text/html
+< Content-Length: 896
+< Last-Modified: Wed, 02 Dec 2026 18:21:47 GMT
+< Connection: keep-alive
+< ETag: "6b1061bb-380"
+< Accept-Ranges: bytes
+<
+
+  0   896    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0{ [896 bytes data]
+
+100   896  100   896    0     0  72970      0 --:--:-- --:--:-- --:--:-- 68923
+* Connection #0 to host localhost left intact
+<!DOCTYPE html>
+<html>
+<head>
+<title>Welcome to nginx!</title>
+<style>
+html { color-scheme: light dark; }
+body { width: 35em; margin: 0 auto;
+font-family: Tahoma, Verdana, Arial, sans-serif; }
+</style>
+</head>
+<body>
+<h1>Welcome to nginx!</h1>
+<p>If you see this page, nginx is successfully installed and working.
+Further configuration is required for the web server, reverse proxy,
+API gateway, load balancer, content cache, or other features.</p>
+
+<p>For online documentation and support please refer to
+<a href="https://nginx.org/">nginx.org</a>.<br/>
+To engage with the community please visit
+<a href="https://community.nginx.org/">community.nginx.org</a>.<br/>
+For enterprise grade support, professional services, additional
+security features and capabilities please refer to
+<a href="https://f5.com/nginx">f5.com/nginx</a>.</p>
+
+<p><em>Thank you for using nginx.</em></p>
+</body>
+</html>
+[exit 0]
+```
+
+## `docker exec hosttool2 curl localhost:8080`
+
+```text
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+curl: (7) Failed to connect to localhost port 8080 after 3 ms: Couldn't connect to server
+[exit 7]
+```
