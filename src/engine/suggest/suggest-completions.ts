@@ -28,7 +28,7 @@ export interface Completion {
 const COMMAND_SEPARATORS = /\|\||&&|[|;]/g;
 const REDIRECTIONS = new Set(['>', '>>', '<', '2>', '2>>']);
 /** Built into the shell inside a container, so not in the list of its programs. */
-const CONTAINER_SHELL_BUILTINS = ['cd', 'exit'];
+const CONTAINER_SHELL_BUILTINS = ['cd', 'exit', 'export'];
 
 export function suggestCompletions(textBeforeCursor: string, machine: Machine): Completion {
   const commandText = textAfterLastSeparator(textBeforeCursor);

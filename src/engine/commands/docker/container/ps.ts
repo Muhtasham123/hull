@@ -4,7 +4,7 @@ import { formatAge } from '../../../format/age';
 import { shortenId } from '../../../format/id';
 import { formatTable } from '../../../format/table';
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
-import { listContainers } from '../../../state/selectors';
+import { isContainerUp, listContainers } from '../../../state/selectors';
 import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
 import type { Container } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
@@ -119,9 +119,7 @@ function selectContainers(parsed: ParsedCommand, context: CommandContext): Conta
   const showsAll = options['all'] === true || last > 0;
   let containers = listContainers(context.machine);
   if (!showsAll) {
-    containers = containers.filter(
-      (container) => container.status === 'running' || container.status === 'paused',
-    );
+    containers = containers.filter(isContainerUp);
   }
   for (const filter of readFilters(options)) {
     const matcher = readFilter(filter, context);

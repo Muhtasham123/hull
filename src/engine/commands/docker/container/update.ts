@@ -145,7 +145,7 @@ function readSwap(text: string): number | 'unsupported' {
 }
 
 function updateContainer(container: Container, request: UpdateRequest): UpdateOutcome {
-  if (!['created', 'running', 'exited'].includes(container.status)) {
+  if (!['created', 'running', 'restarting', 'exited'].includes(container.status)) {
     return {
       kind: 'unsupported',
       what: `docker update of a container that is ${container.status}`,
@@ -183,8 +183,8 @@ function readPolicy(
       ? { kind: 'failed', message: read.message }
       : { kind: 'unsupported', what: `docker update --restart ${text}` };
   }
-  if (read.policy.kind !== 'no' && (container.isAutoRemoved || container.plannedExit !== null)) {
-    // With --rm Docker refuses; a process that ends by itself would restart, not simulated yet.
+  if (read.policy.kind !== 'no' && container.isAutoRemoved) {
+    // With --rm Docker refuses, in words that were not recorded.
     return { kind: 'unsupported', what: `docker update --restart ${text} on ${container.name}` };
   }
   return read;

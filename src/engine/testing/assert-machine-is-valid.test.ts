@@ -176,9 +176,14 @@ describe('assertMachineIsValid', () => {
         shell: 'sh',
         currentDirectory: '/',
         isMainProcess: false,
+        pid: 7,
+        command: 'sh',
+        openedAtMs: 0,
         lastExitCode: 0,
         user: '',
         env: {},
+        shellVariables: {},
+        previousDirectory: null,
       },
     });
 

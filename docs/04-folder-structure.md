@@ -104,7 +104,7 @@ hull/
 │   │   │   └── text-filters/        grep.ts, head.ts, tail.ts, wc.ts
 │   │   ├── dockerfile/              parse, build-graph, cache-key, run-recipes
 │   │   ├── compose/                 parse, validate, start-order
-│   │   ├── catalogue/               One file per simulated image
+│   │   ├── catalogue/               One file per simulated image; packages/ has what apk and apt-get install
 │   │   ├── behaviours/              web-server.ts, database.ts, one-shot.ts ...
 │   │   ├── files/                   Simulated file system
 │   │   ├── format/                  table.ts, size.ts, age.ts, id.ts

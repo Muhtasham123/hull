@@ -1,10 +1,11 @@
 import { findCatalogueImageById } from '../catalogue/catalogue';
 import { mainProcessPid } from '../state/process-ids';
-import type { Container, Image } from '../types/machine';
-import { runsDefaultCommand } from './main-process';
+import type { Container, Image, Machine, StartedProgram } from '../types/machine';
+import { NGINX_WORKER_PIDS, runsDefaultCommand } from './main-process';
+import { listPostgresHelpers } from './postgres';
 
 /*
- * The processes that run in a container, for "docker top" and "ps". A server image
+ * The processes that run in a container, for "docker top" and for "ps" and "top" inside it. A server image
  * runs the processes "docker top" showed for it in docs/real-output/11-container-tools.md:
  * nginx a master and one worker for each of the simulated host's 4 CPUs, redis one
  * server, postgres its server and helpers. Any other main process is a single process.
@@ -22,6 +23,9 @@ export interface ContainerProcess {
   uid: number;
   /** The command line, as "ps" shows it. */
   command: string;
+  /** "pts/0", or "?" without a terminal. */
+  terminal: string;
+  startedAtMs: number;
 }
 
 /** How far the host's IDs of the container's other processes are from the main one. */
@@ -29,33 +33,106 @@ const HOST_PID_GAP = 21;
 /** containerd's shim, the parent of the main process, started just before it. */
 const SHIM_PID_GAP = 23;
 
-const NGINX_WORKER_PIDS = [20, 21, 22, 23];
 const NGINX_UID = 101;
 const REDIS_UID = 999;
 /** postgres has its own user: 70 in Alpine, 999 in Debian. */
 const POSTGRES_ALPINE_UID = 70;
 const POSTGRES_DEBIAN_UID = 999;
-/** The helpers postgres starts once it is ready, as "docker top" listed them. */
-const POSTGRES_17_HELPERS = [
-  'checkpointer',
-  'background writer',
-  'walwriter',
-  'autovacuum launcher',
-  'logical replication launcher',
-];
-const POSTGRES_LATEST_HELPERS = ['io worker 0', 'io worker 1', ...POSTGRES_17_HELPERS];
-/** The first ID of postgres's helpers inside the container; the setup before used the ones below. */
-const POSTGRES_FIRST_HELPER_PID = 60;
 
 export type ProcessList =
   | { kind: 'listed'; processes: ContainerProcess[] }
   /** The main process runs as a user the simulator cannot find. */
   | { kind: 'unknown-user'; user: string };
 
-/** The processes of a running container, the main process first. */
-export function listProcesses(container: Container, image: Image): ProcessList {
+const NO_TERMINAL = '?';
+const FIRST_TERMINAL = 'pts/0';
+const SECOND_TERMINAL = 'pts/1';
+
+/** The terminal of the main process. */
+export function mainTerminalOf(container: Container): string {
+  return container.hasTty ? FIRST_TERMINAL : NO_TERMINAL;
+}
+
+/** The terminal of a program of "docker exec": -t gives it one of its own. */
+export function execTerminalOf(container: Container, hasTty: boolean): string {
+  if (!hasTty) {
+    return NO_TERMINAL;
+  }
+  return container.hasTty ? SECOND_TERMINAL : FIRST_TERMINAL;
+}
+
+/**
+ * The processes of a running container at nowMs, in the order of their IDs: the main
+ * process and its helpers, a shell the student opened, and programs in the background.
+ */
+export function listProcesses(
+  machine: Machine,
+  container: Container,
+  image: Image,
+  nowMs: number,
+): ProcessList {
+  const main = listMainProcesses(container, image);
+  if (main.kind === 'unknown-user') {
+    return main;
+  }
+  const byPid = new Map(main.processes.map((process) => [process.pid, process]));
+  for (const program of [...listOpenShells(machine, container), ...container.programs.started]) {
+    if (!isRunningAt(program, nowMs)) {
+      continue;
+    }
+    const uid = readUid(program.user, image);
+    if (uid === null) {
+      return { kind: 'unknown-user', user: program.user };
+    }
+    const { pid, parentPid, command, terminal } = program;
+    // A shell that became its last command keeps its ID, so the later entry replaces it.
+    byPid.set(pid, { pid, parentPid, uid, command, terminal, startedAtMs: program.startsAtMs });
+  }
+  const processes = [...byPid.values()].sort((first, second) => first.pid - second.pid);
+  return { kind: 'listed', processes };
+}
+
+function isRunningAt(program: StartedProgram, nowMs: number): boolean {
+  return program.startsAtMs <= nowMs && (program.endsAtMs === null || nowMs < program.endsAtMs);
+}
+
+/** The shells of "docker exec -it". The main process's own shell is already process 1. */
+function listOpenShells(machine: Machine, container: Container): StartedProgram[] {
+  const shells: StartedProgram[] = [];
+  for (const session of machine.sessions) {
+    if (session.kind === 'container' && session.containerId === container.id) {
+      const { pid, command, user, openedAtMs } = session;
+      if (!session.isMainProcess) {
+        shells.push({
+          pid,
+          parentPid: 0,
+          user,
+          command,
+          terminal: execTerminalOf(container, true),
+          startsAtMs: openedAtMs,
+          endsAtMs: null,
+        });
+      }
+    }
+  }
+  return shells;
+}
+
+/** The ID the next program in the container gets: one more than any so far. */
+export function nextProcessId(
+  machine: Machine,
+  container: Container,
+  image: Image,
+  nowMs: number,
+): number {
+  const list = listProcesses(machine, container, image, nowMs);
+  const running = list.kind === 'listed' ? list.processes.map((process) => process.pid) : [];
+  return Math.max(container.programs.lastPid, ...running) + 1;
+}
+
+function listMainProcesses(container: Container, image: Image): ProcessList {
   if (runsDefaultCommand(container, image)) {
-    const serverProcesses = listServerProcesses(image);
+    const serverProcesses = listServerProcesses(container, image);
     if (serverProcesses !== null) {
       return { kind: 'listed', processes: serverProcesses };
     }
@@ -67,47 +144,57 @@ export function listProcesses(container: Container, image: Image): ProcessList {
   }
   const words = container.command.slice(image.config.entrypoint.length);
   const command = (words.length > 0 ? words : container.command).join(' ');
-  return { kind: 'listed', processes: [{ pid: 1, parentPid: 0, uid, command }] };
+  return { kind: 'listed', processes: [mainRunProcess(container, 1, uid, command)] };
 }
 
-function listServerProcesses(image: Image): ContainerProcess[] | null {
+/** The main process, or one it started: they share its terminal. */
+function mainRunProcess(
+  container: Container,
+  pid: number,
+  uid: number,
+  command: string,
+): ContainerProcess {
+  return {
+    pid,
+    parentPid: pid === 1 ? 0 : 1,
+    uid,
+    command,
+    terminal: mainTerminalOf(container),
+    startedAtMs: container.startedAtMs ?? 0,
+  };
+}
+
+function listServerProcesses(container: Container, image: Image): ContainerProcess[] | null {
   switch (image.behaviourId) {
     case 'web-server':
       return [
-        { pid: 1, parentPid: 0, uid: 0, command: 'nginx: master process nginx -g daemon off;' },
-        ...NGINX_WORKER_PIDS.map((pid) => ({
-          pid,
-          parentPid: 1,
-          uid: NGINX_UID,
-          command: 'nginx: worker process',
-        })),
+        mainRunProcess(container, 1, 0, 'nginx: master process nginx -g daemon off;'),
+        ...NGINX_WORKER_PIDS.map((pid) =>
+          mainRunProcess(container, pid, NGINX_UID, 'nginx: worker process'),
+        ),
       ];
     case 'cache':
-      return [{ pid: 1, parentPid: 0, uid: REDIS_UID, command: 'redis-server *:6379' }];
+      return [mainRunProcess(container, 1, REDIS_UID, 'redis-server *:6379')];
     case 'database':
-      return listPostgresProcesses(image);
+      return listPostgresProcesses(container, image);
     default:
       return null;
   }
 }
 
-function listPostgresProcesses(image: Image): ContainerProcess[] {
+function listPostgresProcesses(container: Container, image: Image): ContainerProcess[] {
   const isAlpine = findCatalogueImageById(image.id)?.tag.includes('alpine') === true;
   const uid = isAlpine ? POSTGRES_ALPINE_UID : POSTGRES_DEBIAN_UID;
-  const helpers = isAlpine ? POSTGRES_17_HELPERS : POSTGRES_LATEST_HELPERS;
   return [
-    { pid: 1, parentPid: 0, uid, command: 'postgres' },
-    ...helpers.map((name, index) => ({
-      pid: POSTGRES_FIRST_HELPER_PID + index,
-      parentPid: 1,
-      uid,
-      command: `postgres: ${name}`,
-    })),
+    mainRunProcess(container, 1, uid, 'postgres'),
+    ...listPostgresHelpers(container, image).map(({ name, pid }) =>
+      mainRunProcess(container, pid, uid, `postgres: ${name}`),
+    ),
   ];
 }
 
 /** A user name or number, read from the image's /etc/passwd as the kernel would. */
-function readUid(user: string, image: Image): number | null {
+export function readUid(user: string, image: Image): number | null {
   const [name = ''] = user.split(':');
   if (name === '' || name === 'root') {
     return 0;

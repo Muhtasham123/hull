@@ -102,14 +102,29 @@ export function planUnknownCommand(
   return new PlanBuilder(machine).fail(lines.join('\n'), 1);
 }
 
+const UNSUPPORTED_START = 'This simulator does not support `';
+const UNSUPPORTED_END = '` yet.';
+
 /**
  * Our own message for a real Docker command or option that the simulator does not
  * have yet. It never pretends the command worked.
  */
 export function planUnsupported(machine: Machine, what: string): CommandPlan {
   return new PlanBuilder(machine).fail(
-    `This simulator does not support \`${what}\` yet.`,
+    `${UNSUPPORTED_START}${what}${UNSUPPORTED_END}`,
     1,
     COMMAND_REFERENCE_HINT,
   );
+}
+
+/**
+ * What a plan of planUnsupported could not do, or null for any other plan. A container must
+ * not run such a program and end: the whole command says that it is not supported.
+ */
+export function unsupportedPartOf(plan: CommandPlan): string | null {
+  const [line] = plan.steps.at(-1)?.output ?? [];
+  if (line?.text.startsWith(UNSUPPORTED_START) !== true || !line.text.endsWith(UNSUPPORTED_END)) {
+    return null;
+  }
+  return line.text.slice(UNSUPPORTED_START.length, -UNSUPPORTED_END.length);
 }

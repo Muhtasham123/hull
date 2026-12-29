@@ -69,6 +69,9 @@ export type FileTarget = { kind: 'host' } | { kind: 'container'; containerId: st
  */
 export type ToolSet = 'gnu' | 'busybox';
 
+/** The shell that reads the line. BusyBox's "sh" is ash; the "sh" of Debian and Ubuntu is dash. */
+export type ShellKind = 'bash' | 'ash' | 'dash';
+
 /** A command of the shell itself or a program on the computer, such as "ls" or "grep". */
 export interface ShellCommand {
   name: string;
@@ -83,13 +86,19 @@ export interface ShellCommandContext {
   stdin: string | null;
   files: FileTarget;
   tools: ToolSet;
-  /** How the shell names itself in its messages, such as "bash" or "sh". */
-  shellName: string;
+  shellKind: ShellKind;
+  /** True inside "sh -c '...'", where the shell's messages name the line. */
+  runsShellLine: boolean;
   currentDirectory: string;
   homeDirectory: string;
   user: string;
   hostname: string;
+  /** What the shell passes to its programs, in the order "env" prints it. */
   env: Readonly<Record<string, string>>;
+  /** Set without "export", so only the shell sees them. */
+  shellVariables: Readonly<Record<string, string>>;
+  /** False when the simulator cannot follow what the new value changes. */
+  canSet: (name: string, value: string) => boolean;
   terminalColumns: number;
   /** False when the output goes into a pipe or a file. "ls" prints columns only to a terminal. */
   isTerminal: boolean;

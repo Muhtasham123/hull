@@ -14,6 +14,7 @@ Why things are the way they are. Add an entry when you make a choice that would 
 | 8 | A name without "Docker" in it | Accepted, final name open |
 | 9 | Dark theme only | Accepted |
 | 10 | Cloudflare Pages | Accepted |
+| 11 | Values that change on every run come from the machine or a recorded example | Accepted |
 
 ## 1. Simulate Docker in the browser
 
@@ -63,6 +64,13 @@ Why things are the way they are. Add an entry when you make a choice that would 
 
 **Why.** Free, fast, with a preview for each branch.
 **Instead of.** Cloudflare Workers static assets: equally free, with more features we do not need yet. The output works on either.
+
+## 11. Values that change on every run come from the machine or a recorded example
+
+**Why.** Some real output is different each time: process IDs, times, interface numbers, download speeds. Decision 6 says to copy recordings, but no single recording is "the" right value, so commands such as `ps`, `ip` and `apt-get` could not be simulated at all.
+**Rule.** Keep the recorded wording, columns and order exactly. Take the changing value from the simulated machine, its simulated time, or a fixed recorded example. The same machine and command always give the same output. Everything else must still match a real recording.
+**Instead of.** Random values: they look more real, but break tests, saved labs and looking back.
+**Cost.** A student who compares closely sees other numbers on their own computer. That is also true between two real computers.
 
 ## Template
 

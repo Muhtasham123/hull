@@ -48,15 +48,4 @@ describe('docker run', () => {
     session.wait(1200);
     expectBlock(session, ids, blockAt(FIRST, 'docker ps -a'));
   });
-
-  it('says a restart policy on a process that ends by itself is not simulated', () => {
-    const session = new DockerSession();
-    session.run('docker pull alpine');
-    const before = session.machine;
-
-    const result = session.run('docker run -d --restart always alpine sleep 5');
-
-    expect(result.lines.join('\n')).toContain('does not support');
-    expect(session.machine.containers).toEqual(before.containers);
-  });
 });

@@ -110,6 +110,47 @@ export type BehaviourId =
 export type ContainerStatus = 'created' | 'running' | 'paused' | 'restarting' | 'exited' | 'dead';
 export type HealthStatus = 'none' | 'starting' | 'healthy' | 'unhealthy';
 
+/** What Docker remembers to carry out the restart policy. */
+export interface RestartState {
+  /** How often the policy started the container again. A start by hand sets it back to 0. */
+  count: number;
+  /** The wait before the last of these starts. It doubles each time. */
+  waitMs: number;
+  /** When the next start comes. Null unless the status is "restarting". */
+  nextStartAtMs: number | null;
+}
+
+/** Which process IDs are taken, and what runs next to the image's own processes. */
+export interface ProgramState {
+  /** The last process ID given out since the container started. The main process has 1. */
+  lastPid: number;
+  /** Programs of "docker exec -d", and those a shell of the main process waits for. */
+  started: StartedProgram[];
+}
+
+export interface StartedProgram {
+  /** 1 when a shell that is the main process became this program. */
+  pid: number;
+  /** The process that started it, 0 for "docker exec". */
+  parentPid: number;
+  user: string;
+  command: string;
+  /** "pts/0", or "?" without a terminal, as "ps" shows it. */
+  terminal: string;
+  startsAtMs: number;
+  /** Null when it runs until the container ends. */
+  endsAtMs: number | null;
+}
+
+/** What "apt-get" or "apk" changed. The files they wrote come from the recordings. */
+export interface PackageState {
+  /** The package lists of "apt-get update" or "apk update" are on the disk. */
+  hasLists: boolean;
+  installed: SimulatedPackage[];
+}
+
+export type SimulatedPackage = 'curl' | 'iputils-ping';
+
 /** A main process that ends by itself, such as "sleep 5", ends at atMs with exitCode. */
 export interface PlannedExit {
   atMs: number;
@@ -142,6 +183,8 @@ export interface Container {
   endpoints: NetworkEndpoint[];
   limits: ResourceLimits;
   restartPolicy: RestartPolicy;
+  restarts: RestartState;
+  programs: ProgramState;
   isAutoRemoved: boolean;
   isDetached: boolean;
   /** "-i": the main process keeps its input open. */
@@ -150,7 +193,8 @@ export interface Container {
   /** "-P": every exposed port is published on a free host port. */
   publishesAllPorts: boolean;
   labels: Record<string, string>;
-  /** Files added or changed since the image: the writable layer. */
+  packages: PackageState;
+  /** Files added or changed since the image: the writable layer, without those of "packages". */
   writableLayer: FileTree;
   logs: LogLine[];
 }
@@ -253,12 +297,21 @@ export interface ContainerSession {
   currentDirectory: string;
   /** True when leaving this shell also stops the container. */
   isMainProcess: boolean;
+  /** The shell's process ID inside the container. */
+  pid: number;
+  /** The shell as it was typed, such as "sh" or "/bin/sh", which "ps" shows. */
+  command: string;
+  openedAtMs: number;
   /** What "$?" gives: the exit code of the last command. */
   lastExitCode: number;
   /** Who the shell runs as: "docker exec -u", or else the container's own user. */
   user: string;
-  /** Variables "docker exec -e" gave this shell, on top of the container's own. */
+  /** Exported here or given by "docker exec -e", on top of the container's own. */
   env: Record<string, string>;
+  /** Variables set without "export", such as "NAME=web". Only the shell sees them. */
+  shellVariables: Record<string, string>;
+  /** Where the shell was before the last "cd". Null until then. */
+  previousDirectory: string | null;
 }
 
 export type ShellSession = HostSession | ContainerSession;

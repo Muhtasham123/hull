@@ -119,6 +119,47 @@ export type BehaviourId =
 export type ContainerStatus = 'created' | 'running' | 'paused' | 'restarting' | 'exited' | 'dead';
 export type HealthStatus = 'none' | 'starting' | 'healthy' | 'unhealthy';
 
+/** What Docker remembers to carry out the restart policy. */
+export interface RestartState {
+  /** How often the policy started the container again. A start by hand sets it back to 0. */
+  count: number;
+  /** The wait before the last of these starts. It doubles each time. */
+  waitMs: number;
+  /** When the next start comes. Null unless the status is "restarting". */
+  nextStartAtMs: number | null;
+}
+
+/** Which process IDs are taken, and what runs next to the image's own processes. */
+export interface ProgramState {
+  /** The last process ID given out since the container started. The main process has 1. */
+  lastPid: number;
+  /** Programs of "docker exec -d", and those a shell of the main process waits for. */
+  started: StartedProgram[];
+}
+
+export interface StartedProgram {
+  /** 1 when a shell that is the main process became this program. */
+  pid: number;
+  /** The process that started it, 0 for "docker exec". */
+  parentPid: number;
+  user: string;
+  command: string;
+  /** "pts/0", or "?" without a terminal, as "ps" shows it. */
+  terminal: string;
+  startsAtMs: number;
+  /** Null when it runs until the container ends. */
+  endsAtMs: number | null;
+}
+
+/** What "apt-get" or "apk" changed. The files they wrote come from the recordings. */
+export interface PackageState {
+  /** The package lists of "apt-get update" or "apk update" are on the disk. */
+  hasLists: boolean;
+  installed: SimulatedPackage[];
+}
+
+export type SimulatedPackage = 'curl' | 'iputils-ping';
+
 /** A main process that ends by itself, such as "sleep 5", ends at atMs with exitCode. */
 export interface PlannedExit {
   atMs: number;
@@ -151,6 +192,8 @@ export interface Container {
   endpoints: NetworkEndpoint[];
   limits: ResourceLimits;
   restartPolicy: RestartPolicy;
+  restarts: RestartState;
+  programs: ProgramState;
   isAutoRemoved: boolean;
   isDetached: boolean;
   /** "-i": the main process keeps its input open. */
@@ -159,7 +202,8 @@ export interface Container {
   /** "-P": every exposed port is published on a free host port. */
   publishesAllPorts: boolean;
   labels: Record<string, string>;
-  /** Files added or changed since the image: the writable layer. */
+  packages: PackageState;
+  /** Files added or changed since the image: the writable layer, without those of "packages". */
   writableLayer: FileTree;
   logs: LogLine[];
 }
@@ -262,12 +306,21 @@ export interface ContainerSession {
   currentDirectory: string;
   /** True when leaving this shell also stops the container. */
   isMainProcess: boolean;
+  /** The shell's process ID inside the container. */
+  pid: number;
+  /** The shell as it was typed, such as "sh" or "/bin/sh", which "ps" shows. */
+  command: string;
+  openedAtMs: number;
   /** What "$?" gives: the exit code of the last command. */
   lastExitCode: number;
   /** Who the shell runs as: "docker exec -u", or else the container's own user. */
   user: string;
-  /** Variables "docker exec -e" gave this shell, on top of the container's own. */
+  /** Exported here or given by "docker exec -e", on top of the container's own. */
   env: Record<string, string>;
+  /** Variables set without "export", such as "NAME=web". Only the shell sees them. */
+  shellVariables: Record<string, string>;
+  /** Where the shell was before the last "cd". Null until then. */
+  previousDirectory: string | null;
 }
 
 export type ShellSession = HostSession | ContainerSession;
@@ -329,10 +382,30 @@ export type StateEvent =
       containerId: string;
       atMs: number;
       plannedExit: PlannedExit | null;
+      /** A start by hand sets the restart count back to 0. */
+      startedBy: 'student' | 'restart-policy';
     }
   | { type: 'container.paused'; containerId: string }
   | { type: 'container.unpaused'; containerId: string }
   | { type: 'container.exited'; containerId: string; atMs: number; exitCode: number }
+  /** The main process ended, and the restart policy starts it again after a wait. */
+  | {
+      type: 'container.restarting';
+      containerId: string;
+      atMs: number;
+      exitCode: number;
+      waitMs: number;
+      nextStartAtMs: number;
+    }
+  /** Programs took process IDs up to lastPid. "programs" are the ones that keep running. */
+  | {
+      type: 'container.programs-started';
+      containerId: string;
+      lastPid: number;
+      programs: StartedProgram[];
+    }
+  /** "apt-get" or "apk" fetched its lists or installed something. */
+  | { type: 'container.packages-changed'; containerId: string; packages: PackageState }
   | { type: 'container.renamed'; containerId: string; name: string }
   /** "docker update": new limits or a new restart policy. */
   | {
@@ -362,12 +435,14 @@ export type StateEvent =
   | { type: 'session.opened'; session: ShellSession }
   | { type: 'session.closed' }
   | { type: 'session.directory-changed'; path: string }
-  /** Sets an exported variable of the host shell, as "export NAME=value" does. */
+  /** Sets an exported variable of the active shell, as "export NAME=value" does. */
   | { type: 'session.variable-set'; name: string; value: string }
-  /** Sets a variable of the host shell that programs do not see, as "NAME=value" does. */
+  /** Sets a variable of the active shell that programs do not see, as "NAME=value" does. */
   | { type: 'session.shell-variable-set'; name: string; value: string }
   /** Remembers the exit code of a line in the active shell, for "$?". */
   | { type: 'session.exit-code-set'; exitCode: number };
+
+export type SignalName = 'SIGTERM' | 'SIGQUIT' | 'SIGINT' | 'SIGKILL';
 
 export type TraceEvent =
   | { type: 'trace.api-request'; method: string; path: string }
@@ -380,7 +455,7 @@ export type TraceEvent =
   | { type: 'trace.namespaces-created'; containerId: string; namespaces: string[] }
   | { type: 'trace.cgroup-created'; containerId: string }
   | { type: 'trace.filesystem-mounted'; containerId: string; layerCount: number }
-  | { type: 'trace.process-signal'; containerId: string; signal: 'SIGTERM' | 'SIGKILL' | 'SIGINT' }
+  | { type: 'trace.process-signal'; containerId: string; signal: SignalName }
   | { type: 'trace.port-conflict'; hostPort: number; holderContainerId: string }
   | { type: 'trace.dns-lookup'; containerId: string; name: string; answer: string | null }
   | {
@@ -429,11 +504,26 @@ export interface ExecutionStep {
   output: OutputLine[];
   /** Duration at 1x speed. */
   durationMs: number;
+  /** What Ctrl+C reaches while this step plays. Null: it only drops the steps that are left. */
+  attachment: Attachment | null;
 }
 
-export type Attachment =
-  | { kind: 'foreground-container'; containerIds: string[] }
-  | { kind: 'following-logs'; containerIds: string[] };
+export type Attachment = ForegroundContainer | { kind: 'following-logs'; containerIds: string[] };
+
+export interface ForegroundContainer {
+  kind: 'foreground-container';
+  containerIds: string[];
+  /** How often Ctrl+C was already pressed and ignored. */
+  ignoredInterrupts: number;
+  /**
+   * The shell of "sh -c '...'" while it waits for one of its commands. Null when what runs
+   * now is the main process itself.
+   */
+  waitingShell: 'sh' | 'bash' | null;
+}
+
+/** What Ctrl+C can reach: something attached, a command that is playing, or the prompt. */
+export type InterruptTarget = Attachment | { kind: 'command' } | { kind: 'prompt' };
 
 export interface CommandPlan {
   steps: ExecutionStep[];
@@ -517,6 +607,11 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       container.startedAtMs = event.atMs;
       container.exitCode = null;
       container.plannedExit = event.plannedExit;
+      container.programs = { lastPid: LAST_PID_OF_START, started: [] };
+      container.restarts.nextStartAtMs = null;
+      if (event.startedBy === 'student') {
+        container.restarts = { count: 0, waitMs: 0, nextStartAtMs: null };
+      }
       return;
     }
     case 'container.paused':
@@ -528,16 +623,30 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     case 'container.exited': {
       const container = requireContainer(draft, event.containerId);
       container.status = 'exited';
-      container.health = 'none';
-      container.exitCode = event.exitCode;
-      container.finishedAtMs = event.atMs;
-      container.plannedExit = null;
-      // A stopped container keeps its networks but gives its addresses back.
-      for (const endpoint of container.endpoints) {
-        endpoint.ipAddress = '';
-      }
+      container.restarts.nextStartAtMs = null;
+      endMainProcess(container, event);
       return;
     }
+    case 'container.restarting': {
+      const container = requireContainer(draft, event.containerId);
+      container.status = 'restarting';
+      container.restarts = {
+        count: container.restarts.count + 1,
+        waitMs: event.waitMs,
+        nextStartAtMs: event.nextStartAtMs,
+      };
+      endMainProcess(container, event);
+      return;
+    }
+    case 'container.programs-started': {
+      const { programs } = requireContainer(draft, event.containerId);
+      programs.lastPid = event.lastPid;
+      programs.started.push(...event.programs);
+      return;
+    }
+    case 'container.packages-changed':
+      requireContainer(draft, event.containerId).packages = event.packages;
+      return;
     case 'container.renamed':
       requireContainer(draft, event.containerId).name = event.name;
       return;
@@ -623,15 +732,20 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       if (session.kind === 'host') {
         session.env['OLDPWD'] = session.currentDirectory;
         session.env['PWD'] = event.path;
+      } else {
+        session.previousDirectory = session.currentDirectory;
       }
       session.currentDirectory = event.path;
       return;
     }
-    case 'session.variable-set':
-      draft.sessions[0].env[event.name] = event.value;
+    case 'session.variable-set': {
+      const session = activeSession(draft);
+      session.env[event.name] = event.value;
+      removeEntry(session.shellVariables, event.name);
       return;
+    }
     case 'session.shell-variable-set':
-      draft.sessions[0].shellVariables[event.name] = event.value;
+      activeSession(draft).shellVariables[event.name] = event.value;
       return;
     case 'session.exit-code-set':
       activeSession(draft).lastExitCode = event.exitCode;
@@ -1189,11 +1303,13 @@ Everything the curriculum uses. **Phase** says when it is built. Anything not li
 | `rm`, `rename`, `pause`, `unpause`, `wait` | `-f -v` | 1 |
 | `logs` | `-f --tail --since -t` | 1 |
 | `exec` | `-d -i -t -e -u -w` | 1 |
-| `inspect` | `--format --type` | 1 |
-| `top`, `stats`, `port`, `diff`, `cp`, `update` | `--no-stream`, `-q`, `--memory --memory-swap --cpus --restart` | 1 |
+| `inspect` | `--format --type` | 1, containers with a volume or on a user network 6 |
+| `top`, `port`, `diff`, `cp`, `update` | `--memory --memory-swap --cpus --restart` | 1 |
+| `stats` | `-a --format --no-stream` | 1 with `--no-stream`, live 2 |
 | `pull`, `images`, `image ls` | `-a`, `-q --filter --format --digests --no-trunc --tree` | 1 |
 | `rmi`, `image prune`, `history`, `tag` | `-f`, `-a -f`, `--no-trunc` | 1 |
-| `container prune`, `system prune`, `system df` | `-f -a --volumes`, `-v` | 1 |
+| `container prune`, `system prune`, `system df` | `-f -a --volumes`, `-v` | 1, build cache 5, volumes, networks, redis and postgres 6 |
+| The question every `prune` asks without `-f` | | 2 |
 | `version`, `info`, `--help` on every command | | 1 |
 | `build`, `buildx build` | `-t -f --build-arg --target --no-cache --progress --secret --platform --push --load` | 5 |
 | `builder prune`, `save`, `load`, `commit` | `-f`, `-o`, `-i`, `-m` | 5 |
@@ -1202,6 +1318,45 @@ Everything the curriculum uses. **Phase** says when it is built. Anything not li
 | `login`, `logout`, `push`, `search` | `-u --password-stdin`, `--limit` | 7 |
 | `context ls`, `buildx ls`, `buildx imagetools inspect` | | 9 |
 | `swarm init`, `swarm leave`, `node ls`, `service create`, `ls`, `ps`, `scale`, `rm`, `stack deploy`, `ls`, `rm` | `--replicas --name -p`, `-c` | 9 |
+
+### Not supported
+
+The commands above are built, but these parts of them are not. Each one gives the "not supported" message. They have no phase: a part is built when a lesson needs it.
+
+| Command | Not supported |
+|---|---|
+| `run`, `create` | Options in the table above that no phase has built yet: `-v --mount --tmpfs --network --network-alias --entrypoint --read-only --cap-add --cap-drop --security-opt --health-cmd --health-interval --init`. Port ranges such as `-p 8000-8010:80`. In the foreground: `-t` without `-i`, `-i` without `-t`, and `-i` with a program other than a shell |
+| `ps` | `-s`. Filters other than `name`, `status`, `label` and `ancestor` |
+| `start` | `-i` |
+| `kill` | Signals other than `KILL` |
+| `wait` | A container that has not stopped |
+| `logs` | `--until`. `--since` with anything other than a number of seconds, minutes or hours |
+| `exec` | `-i` without `-t` when nothing is piped in, `-t` without `-i` for a shell, `-d` together with `-i` or `-t` |
+| `inspect` | Health checks |
+| `top` | Options for `ps` |
+| `ps` inside a container | In Ubuntu and Debian: options other than `aux`, `ax`, `-ef`, `-e`, `-A` and `-o pid,comm`. In Alpine and BusyBox: `-o` with other columns |
+| `top` inside a container | `-n` with more than 1, options other than `-b` and `-n`. As the main process, or with `-b`, only with `-n 1` |
+| `ip` inside a container | Everything but showing addresses, links and routes |
+| `apk` inside a container | Everything but `apk update` and `apk add` of `curl`, with or without `--no-cache` |
+| `apt-get` inside a container | Everything but `apt-get update` and `apt-get install -y` of `curl` and `iputils-ping`. So also `apt`, other packages, and `install` without `-y`, which asks a question |
+| `apk`, `apt-get` | A user other than root, and a container without a way out: `--network none` or an internal network |
+| Installed files | Listing or reading the files a package wrote. `docker diff` names them, and the installed programs work. The size of such a container in `ps -s`, `system df` and prune |
+| `curl` inside a container | Addresses outside the machine, servers other than nginx on port 80, and options other than `-s`, `-I`, `-o`, `-w` and `--version` in their recorded forms |
+| `ping` inside a container | A run without `-c`, a count other than 1 or 2, and addresses that no container has |
+| `which` inside a container | All of it |
+| `sh -c` and `bash -c` | Pipes and redirection inside the quotes |
+| `export` inside a container | `-p`, `-n`, a name that has no value yet, `PWD`, `OLDPWD`, `SHLVL`, and a `PATH` that loses a folder |
+| Any shell | A variable for one command only, such as `X=5 env`, and `unset` |
+| `cd` | `cd -` |
+| A shell of Ubuntu or Debian opened as `sh` | Messages for a missing command or folder, because they count the lines typed so far |
+| Ctrl+C | While postgres still sets up its first database with a terminal, and on a program that ignores it when a restart policy is set and there is no terminal |
+| `cp` | A tar archive on stdin or stdout, a copy between two containers, a container that is waiting to restart |
+| `update` | Options other than `--memory --memory-swap --cpus --restart`, and swap limits without a memory limit |
+| `pull` | `-a`, `-q`, `--platform`, and registries other than Docker Hub |
+| `images` | Filters other than `reference` and `dangling` |
+| `rmi` | `-f` on an image that a container uses |
+| `system df` | Paused containers |
+| Every command | An ID prefix that fits more than one container or image |
 
 ### Docker Compose (phase 8)
 
@@ -1217,6 +1372,16 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 
 `ls cd pwd cat echo mkdir touch rm env export whoami hostname id ps top ping curl wget nslookup ip apt-get apk sleep exit`, plus `psql`, `redis-cli`, `node` and `python` with a few fixed answers in images that have them. A command missing from the image fails, because `curl: not found` in a slim image is a lesson in itself.
 
+**Variables.** A shell adds `PWD`, `SHLVL` and, after the first `cd`, `OLDPWD` to the variables Docker gave it, and prints them in the order of its own table. `NAME=value`, `export` and `cd` work in a typed shell and inside `sh -c`. They last as long as that shell. The texts are in `docs/real-output/18-container-shells.md`.
+
+**Commands an image has.** `src/engine/catalogue/image-commands.ts` lists every command of each catalogue image. One that the simulator does not run gives the "not supported" message there. In an image that lacks it, the shell says `not found`.
+
+**Process IDs.** Each container has its own counter, `Container.programs.lastPid`, which starts again when the container starts. The main process is always 1, and the first program after it gets 7, because Docker's own work takes the numbers between. `docker exec` takes the next number and 5 more behind it. A shell gives each program it starts, and each side of a pipe, the next number. A command built into the shell gets none. nginx and postgres keep the numbers their logs name, and the next program comes after them. Programs of `docker exec -d`, and those that a shell of the main process waits for, stay in `Container.programs.started` until they end, so `ps`, `docker top` and `docker stats` see them.
+
+**`ps`, `top` and `ip`** print the layout recorded in `docs/real-output/15-processes-and-addresses.md` for each image. Process IDs, users, start times and addresses come from the machine. Memory, load and the up time are fixed recorded examples. `top` prints one screen and ends.
+
+**`apk` and `apt-get`** install a small fixed list: `curl` with both, and `iputils-ping` with `apt-get`. `Container.packages` holds what one container has, so the program works there and nowhere else, and is gone with the container. As in real life, `apt-get install` finds nothing before `apt-get update`, because the image has no package lists. The output, the versions and the files that `docker diff` shows were recorded for every catalogue image that has a package manager: `docs/real-output/16-packages.md` and `17-package-files.md`, with the data in `src/engine/catalogue/packages/`. Speeds and times are fixed recorded examples. Any other package says it is not simulated.
+
 ### Text filters
 
 `grep` (`-i -v -c`), `head -n`, `tail -n`, `wc -l`, `sort`, `uniq`, `xargs`.
@@ -1226,7 +1391,7 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 | Image | Tags | Behaviour | Notes |
 |---|---|---|---|
 | `hello-world` | `latest` | one-shot | Prints the real message |
-| `alpine` | `latest`, `3.24` | interactive-shell | Has `sh`, `ping`, `wget`. No `bash`, no `curl`. |
+| `alpine` | `latest`, `3.24` | interactive-shell | Has `sh`, `ping`, `wget`. No `bash`, and no `curl` until installed. |
 | `ubuntu` | `latest`, `24.04` | interactive-shell | Has `bash`. No `ping` or `curl` until installed. |
 | `busybox` | `latest` | interactive-shell | |
 | `nginx` | `latest`, `alpine` | web-server | Port 80, serves `/usr/share/nginx/html` |
@@ -1261,6 +1426,16 @@ Copy real layer counts and sizes when adding an image, using `docker history` an
 8. **Hints are ours, not Docker's.** They start with `hint:` and use the hint color, so students can tell them apart.
 9. **Simulated host:** 4 CPUs, 8 GiB memory, user `student`, computer name `hull`, Linux x86_64, prompt `student@hull:~$`.
 
+### Values that change on every run
+
+Process IDs, times, interface numbers, MAC addresses, download speeds and similar values are different each time real Docker runs. For these, and only these:
+
+1. **Keep the recorded wording, columns and order exactly.** Only the value changes.
+2. **Take the value from** the simulated machine, its simulated time, or a fixed recorded example, in that order of preference.
+3. **The same machine and command always give the same output.** No clock and no randomness, as everywhere in the engine.
+
+Everything else must match a real recording. If it does not, the recording wins and the document is corrected.
+
 ## 12. Saved data
 
 All keys start with `hull:`. Every value is wrapped as `{ "version": 1, "data": ... }`.
@@ -1281,7 +1456,7 @@ If the version is older, run a migration. If data does not match its schema, ign
 |---|---|
 | `createMachine(seed, nowMs)` | A fresh computer |
 | `planLine(line, machine, nowMs, options?)` | Plan for a shell line. `options.terminalColumns` is the width of the terminal, 80 when left out. `options.history` is the lines typed into the host's bash before this one, oldest first, for `history` |
-| `planInterrupt(attachment, machine, nowMs)` | Plan for Ctrl+C on a running attachment |
+| `planInterrupt(target, machine, nowMs)` | Plan for Ctrl+C. The target is the attachment of the running step or plan, `{ kind: 'command' }` or `{ kind: 'prompt' }` |
 | `planElapsedTime(machine, nowMs)` | Events that are due by now |
 | `applyEvent(machine, event)`, `applyEvents(machine, events)` | Next machine |
 | `suggestCompletions(textBeforeCursor, machine)` | Tab completion |

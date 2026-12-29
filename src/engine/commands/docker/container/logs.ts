@@ -1,7 +1,7 @@
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
 import { isContainerUp, lookUpContainer } from '../../../state/selectors';
 import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
-import type { LogLine } from '../../../types/machine';
+import type { Container, LogLine } from '../../../types/machine';
 import type { OutputLine } from '../../../types/plan';
 import { planUnsupported } from '../errors';
 import { noSuchContainer } from './each-container';
@@ -42,7 +42,7 @@ function planLogs(parsed: ParsedCommand, context: CommandContext) {
     return new PlanBuilder(context.machine).fail(noSuchContainer(typed), 1);
   }
   const container = found.value;
-  const selected = selectLines(container.logs, parsed, context);
+  const selected = selectLines(container, parsed, context);
   if (selected === null) {
     return planUnsupported(context.machine, `${context.commandPath} with those options`);
   }
@@ -56,18 +56,23 @@ function planLogs(parsed: ParsedCommand, context: CommandContext) {
     ],
     output: selected.map((line) => toOutput(line, hasTimestamps)),
   });
-  if (parsed.options['follow'] === true && isContainerUp(container)) {
+  // Between two runs of a restart policy no process writes, so there is nothing to follow.
+  const hasProcess = isContainerUp(container) && container.status !== 'restarting';
+  if (parsed.options['follow'] === true && hasProcess) {
     return builder.succeed({ kind: 'following-logs', containerIds: [container.id] });
   }
   return builder.succeed();
 }
 
 function selectLines(
-  logs: readonly LogLine[],
+  container: Container,
   parsed: ParsedCommand,
   context: CommandContext,
 ): LogLine[] | null {
-  let lines = [...logs];
+  // A server that is still starting has lines that it writes only later. The commands of
+  // one typed line share one time, so a container may have started after it.
+  const writtenUntilMs = Math.max(context.nowMs, container.startedAtMs ?? 0);
+  let lines = container.logs.filter((line) => line.atMs <= writtenUntilMs);
   const since = parsed.options['since'];
   if (typeof since === 'string') {
     const match = /^(\d+)([smh])$/.exec(since);

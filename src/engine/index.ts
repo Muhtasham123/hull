@@ -40,6 +40,7 @@ export type {
   Registry,
   ResourceLimits,
   RestartPolicy,
+  RestartState,
   ShellSession,
   Volume,
 } from './types/machine';

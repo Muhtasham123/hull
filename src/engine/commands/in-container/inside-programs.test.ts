@@ -1,5 +1,5 @@
 import { findRecordedBlock, readRecordedBlocks } from '../../../../tests/real-output';
-import { imageLacks } from '../../behaviours/program-presence';
+import { containerLacks } from '../../behaviours/program-presence';
 import { LineSession } from '../../testing/line-session';
 import { applyEvents } from '../../state/apply-event';
 import { assertMachineIsValid } from '../../testing/assert-machine-is-valid';
@@ -99,7 +99,7 @@ describe('which programs an image has', () => {
       const container = containerNamed(session, 'probe');
       const missing = block.lines.map((line) => line.replace('missing ', ''));
       for (const program of PROGRAMS) {
-        expect({ image, program, lacks: imageLacks(container, program) }).toEqual({
+        expect({ image, program, lacks: containerLacks(container, program) }).toEqual({
           image,
           program,
           lacks: missing.includes(program),
@@ -212,11 +212,8 @@ describe('ping, nslookup, wget and curl between containers', () => {
       'docker exec client ping -c 3 webn',
       'docker exec client wget http://webn',
       'docker exec client wget -qO- http://example.com',
-      'docker exec client ip addr',
-      'docker exec client ps',
-      'docker exec client top -b -n 1',
-      'docker exec client apk add curl',
-      'docker exec webn curl localhost',
+      'docker exec webn curl http://example.com',
+      'docker exec webn curl -L localhost',
     ]) {
       expect(session.run(command).text, command).toContain('does not support');
     }

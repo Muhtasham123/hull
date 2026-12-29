@@ -7,10 +7,12 @@ import type {
   LogLine,
   Network,
   NetworkEndpoint,
+  PackageState,
   PlannedExit,
   ResourceLimits,
   RestartPolicy,
   ShellSession,
+  StartedProgram,
   Volume,
 } from './machine';
 
@@ -35,10 +37,30 @@ export type StateEvent =
       containerId: string;
       atMs: number;
       plannedExit: PlannedExit | null;
+      /** A start by hand sets the restart count back to 0. */
+      startedBy: 'student' | 'restart-policy';
     }
   | { type: 'container.paused'; containerId: string }
   | { type: 'container.unpaused'; containerId: string }
   | { type: 'container.exited'; containerId: string; atMs: number; exitCode: number }
+  /** The main process ended, and the restart policy starts it again after a wait. */
+  | {
+      type: 'container.restarting';
+      containerId: string;
+      atMs: number;
+      exitCode: number;
+      waitMs: number;
+      nextStartAtMs: number;
+    }
+  /** Programs took process IDs up to lastPid. "programs" are the ones that keep running. */
+  | {
+      type: 'container.programs-started';
+      containerId: string;
+      lastPid: number;
+      programs: StartedProgram[];
+    }
+  /** "apt-get" or "apk" fetched its lists or installed something. */
+  | { type: 'container.packages-changed'; containerId: string; packages: PackageState }
   | { type: 'container.renamed'; containerId: string; name: string }
   /** "docker update": new limits or a new restart policy. */
   | {
@@ -68,12 +90,15 @@ export type StateEvent =
   | { type: 'session.opened'; session: ShellSession }
   | { type: 'session.closed' }
   | { type: 'session.directory-changed'; path: string }
-  /** Sets an exported variable of the host shell, as "export NAME=value" does. */
+  /** Sets an exported variable of the active shell, as "export NAME=value" does. */
   | { type: 'session.variable-set'; name: string; value: string }
-  /** Sets a variable of the host shell that programs do not see, as "NAME=value" does. */
+  /** Sets a variable of the active shell that programs do not see, as "NAME=value" does. */
   | { type: 'session.shell-variable-set'; name: string; value: string }
   /** Remembers the exit code of a line in the active shell, for "$?". */
   | { type: 'session.exit-code-set'; exitCode: number };
+
+/** The signals the simulator sends to a main process. nginx's image asks for SIGQUIT. */
+export type SignalName = 'SIGTERM' | 'SIGQUIT' | 'SIGINT' | 'SIGKILL';
 
 export type TraceEvent =
   | { type: 'trace.api-request'; method: string; path: string }
@@ -86,7 +111,7 @@ export type TraceEvent =
   | { type: 'trace.namespaces-created'; containerId: string; namespaces: string[] }
   | { type: 'trace.cgroup-created'; containerId: string }
   | { type: 'trace.filesystem-mounted'; containerId: string; layerCount: number }
-  | { type: 'trace.process-signal'; containerId: string; signal: 'SIGTERM' | 'SIGKILL' | 'SIGINT' }
+  | { type: 'trace.process-signal'; containerId: string; signal: SignalName }
   | { type: 'trace.port-conflict'; hostPort: number; holderContainerId: string }
   | { type: 'trace.dns-lookup'; containerId: string; name: string; answer: string | null }
   | {

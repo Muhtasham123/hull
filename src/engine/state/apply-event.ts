@@ -1,4 +1,5 @@
 import { produce } from 'immer';
+import { LAST_PID_OF_START } from './process-ids';
 import type { MachineEvent } from '../types/events';
 import type { Container, Machine } from '../types/machine';
 
@@ -68,6 +69,11 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       // Docker keeps the time of the last exit, which "docker inspect" still shows.
       container.exitCode = null;
       container.plannedExit = event.plannedExit;
+      container.programs = { lastPid: LAST_PID_OF_START, started: [] };
+      container.restarts.nextStartAtMs = null;
+      if (event.startedBy === 'student') {
+        container.restarts = { count: 0, waitMs: 0, nextStartAtMs: null };
+      }
       return;
     }
     case 'container.paused':
@@ -79,16 +85,30 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     case 'container.exited': {
       const container = requireContainer(draft, event.containerId);
       container.status = 'exited';
-      container.health = 'none';
-      container.exitCode = event.exitCode;
-      container.finishedAtMs = event.atMs;
-      container.plannedExit = null;
-      // A stopped container keeps its networks but gives its addresses back.
-      for (const endpoint of container.endpoints) {
-        endpoint.ipAddress = '';
-      }
+      container.restarts.nextStartAtMs = null;
+      endMainProcess(container, event);
       return;
     }
+    case 'container.restarting': {
+      const container = requireContainer(draft, event.containerId);
+      container.status = 'restarting';
+      container.restarts = {
+        count: container.restarts.count + 1,
+        waitMs: event.waitMs,
+        nextStartAtMs: event.nextStartAtMs,
+      };
+      endMainProcess(container, event);
+      return;
+    }
+    case 'container.programs-started': {
+      const { programs } = requireContainer(draft, event.containerId);
+      programs.lastPid = event.lastPid;
+      programs.started.push(...event.programs);
+      return;
+    }
+    case 'container.packages-changed':
+      requireContainer(draft, event.containerId).packages = event.packages;
+      return;
     case 'container.renamed':
       requireContainer(draft, event.containerId).name = event.name;
       return;
@@ -176,15 +196,20 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       if (session.kind === 'host') {
         session.env['OLDPWD'] = session.currentDirectory;
         session.env['PWD'] = event.path;
+      } else {
+        session.previousDirectory = session.currentDirectory;
       }
       session.currentDirectory = event.path;
       return;
     }
-    case 'session.variable-set':
-      draft.sessions[0].env[event.name] = event.value;
+    case 'session.variable-set': {
+      const session = activeSession(draft);
+      session.env[event.name] = event.value;
+      removeEntry(session.shellVariables, event.name);
       return;
+    }
     case 'session.shell-variable-set':
-      draft.sessions[0].shellVariables[event.name] = event.value;
+      activeSession(draft).shellVariables[event.name] = event.value;
       return;
     case 'session.exit-code-set':
       activeSession(draft).lastExitCode = event.exitCode;
@@ -206,6 +231,22 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     case 'trace.dns-lookup':
     case 'trace.packet':
       return;
+  }
+}
+
+function endMainProcess(container: Container, end: { atMs: number; exitCode: number }): void {
+  container.health = 'none';
+  container.exitCode = end.exitCode;
+  container.finishedAtMs = end.atMs;
+  container.plannedExit = null;
+  // Lines a server would have written later are never written. They are the last ones, and
+  // looking only at those keeps a long log quick.
+  while ((container.logs.at(-1)?.atMs ?? 0) > end.atMs) {
+    container.logs.pop();
+  }
+  // A stopped container keeps its networks but gives its addresses back.
+  for (const endpoint of container.endpoints) {
+    endpoint.ipAddress = '';
   }
 }
 

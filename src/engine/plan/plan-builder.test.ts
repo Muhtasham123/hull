@@ -23,7 +23,16 @@ describe('PlanBuilder', () => {
     builder.addStep({ title: 'Nothing happens' });
 
     expect(builder.succeed()).toEqual({
-      steps: [{ title: 'Nothing happens', narration: null, events: [], output: [], durationMs: 0 }],
+      steps: [
+        {
+          title: 'Nothing happens',
+          narration: null,
+          events: [],
+          output: [],
+          durationMs: 0,
+          attachment: null,
+        },
+      ],
       exitCode: 0,
       attachment: null,
     });

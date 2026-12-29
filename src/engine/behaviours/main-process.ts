@@ -1,17 +1,16 @@
 import { findCatalogueImageById } from '../catalogue/catalogue';
 import type { Container, Image, LogLine } from '../types/machine';
 import { logLinesAt } from './log-times';
-import type { RecordedLog } from './log-times';
+import { isPostgresReady, postgresStartLogs, postgresStopLogs } from './postgres';
 import {
   HELLO_WORLD,
   NGINX_ALPINE_START,
   NGINX_DEBIAN_START,
-  POSTGRES_ALPINE_START,
-  POSTGRES_DEBIAN_START,
   POSTGRES_WITHOUT_PASSWORD,
   REDIS_ALPINE_START,
   REDIS_DEBIAN_START,
 } from './recorded-logs';
+import { redisStartLogs, redisStopLogs } from './redis';
 
 /*
  * What the image's own main process does when a container starts it with the
@@ -44,7 +43,8 @@ export function runsDefaultCommand(container: Container, image: Image): boolean 
 
 /**
  * The start of a server image's main process. "timesStarted" counts earlier starts of
- * the same container, because nginx logs one line differently the second time.
+ * the same container, because nginx logs one line differently the second time. Null when
+ * the start is not simulated.
  */
 export function startServer(
   container: Container,
@@ -60,12 +60,16 @@ export function startServer(
       return { logs: nginxStartLogs(flavour, atMs, timesStarted), exitsAfterMs: null, exitCode: 0 };
     case 'cache':
       return {
-        logs: logLinesAt(flavour === 'alpine' ? REDIS_ALPINE_START : REDIS_DEBIAN_START, atMs),
+        logs: redisStartLogs(
+          container,
+          flavour === 'alpine' ? REDIS_ALPINE_START : REDIS_DEBIAN_START,
+          atMs,
+        ),
         exitsAfterMs: null,
         exitCode: 0,
       };
     case 'database':
-      return startPostgres(container, flavour, atMs);
+      return startPostgres(container, image, atMs);
     default:
       return null;
   }
@@ -79,7 +83,7 @@ function describeFlavour(image: Image): Flavour {
   return isAlpine ? 'alpine' : 'debian';
 }
 
-function startPostgres(container: Container, flavour: Flavour, atMs: number): ServerStart {
+function startPostgres(container: Container, image: Image, atMs: number): ServerStart | null {
   const hasPassword =
     (container.env['POSTGRES_PASSWORD'] ?? '') !== '' ||
     container.env['POSTGRES_HOST_AUTH_METHOD'] === 'trust';
@@ -90,8 +94,8 @@ function startPostgres(container: Container, flavour: Flavour, atMs: number): Se
       exitCode: 1,
     };
   }
-  const log: RecordedLog = flavour === 'alpine' ? POSTGRES_ALPINE_START : POSTGRES_DEBIAN_START;
-  return { logs: logLinesAt(log, atMs), exitsAfterMs: null, exitCode: 0 };
+  const logs = postgresStartLogs(container, image, atMs);
+  return logs === null ? null : { logs, exitsAfterMs: null, exitCode: 0 };
 }
 
 /**
@@ -113,42 +117,82 @@ function nginxStartLogs(flavour: Flavour, atMs: number, timesStarted: number): L
   return [...logs.slice(0, checksum), replacement, ...logs.slice(checksum + 2)];
 }
 
-/** The signal "docker stop" sends: nginx's image asks for SIGQUIT. */
+/** The signals that ask a server to end: "docker stop" sends the image's own, Ctrl+C SIGINT. */
 export type StopSignal = 'SIGQUIT' | 'SIGTERM' | 'SIGINT';
 
+/** Who gets the signal: process 1, or with a terminal's Ctrl+C every process in it. */
+export type SignalTarget = 'main-process' | 'every-process';
+
 /**
- * What nginx logs as it shuts down, in the order "docker logs web2" shows for its
- * two workers in 08-containers.md, for each of the simulated host's four workers.
- * Other servers' shutdown lines were not recorded, so they log nothing.
+ * True when the main process shuts down cleanly when asked to. Any other process 1 ignores
+ * the signal, and so does postgres while it still sets the database up.
  */
-export function stopServerLogs(image: Image, signal: StopSignal, atMs: number): LogLine[] {
-  if (image.behaviourId !== 'web-server') {
-    return [];
+export function endsWhenAsked(container: Container, image: Image, nowMs: number): boolean {
+  if (!runsDefaultCommand(container, image)) {
+    return false;
   }
-  const stamp = formatNginxTime(atMs);
-  const header =
+  switch (image.behaviourId) {
+    case 'web-server':
+    case 'cache':
+      return true;
+    case 'database':
+      return isPostgresReady(container, nowMs);
+    default:
+      return false;
+  }
+}
+
+/** What a server logs as it shuts down at atMs, from docs/real-output/14-starting-and-stopping.md. */
+export function stopServerLogs(
+  container: Container,
+  image: Image,
+  signal: { name: StopSignal; target: SignalTarget },
+  atMs: number,
+): LogLine[] {
+  switch (image.behaviourId) {
+    case 'web-server':
+      return nginxStopLogs(signal.name, signal.target, atMs);
+    case 'cache':
+      return redisStopLogs(signal.name === 'SIGINT' ? 'SIGINT' : 'SIGTERM', atMs);
+    case 'database':
+      return postgresStopLogs(container, image, atMs);
+    default:
+      return [];
+  }
+}
+
+/**
+ * What nginx logs as it shuts down, in the order "docker logs web2" shows for its two
+ * workers in 08-containers.md, for each of the simulated host's four workers. A terminal's
+ * Ctrl+C reaches the workers too, so each of them logs the signal, before the master does.
+ */
+function nginxStopLogs(signal: StopSignal, target: SignalTarget, atMs: number): LogLine[] {
+  const master =
     signal === 'SIGINT'
-      ? `${stamp} [notice] 1#1: signal 2 (SIGINT) received, exiting`
-      : `${stamp} [notice] 1#1: signal 3 (SIGQUIT) received, shutting down`;
-  const workerLines =
-    signal === 'SIGINT'
-      ? NGINX_WORKER_PIDS.flatMap((pid) => [`${pidTag(pid)}: exiting`, `${pidTag(pid)}: exit`])
-      : NGINX_WORKER_PIDS.flatMap((pid) => [
-          `${pidTag(pid)}: gracefully shutting down`,
-          `${pidTag(pid)}: exiting`,
-          `${pidTag(pid)}: exit`,
-        ]);
+      ? '1#1: signal 2 (SIGINT) received, exiting'
+      : '1#1: signal 3 (SIGQUIT) received, shutting down';
   const [firstPid] = NGINX_WORKER_PIDS;
   const texts = [
-    header,
-    ...workerLines.map((text) => `${stamp} [notice] ${text}`),
-    `${stamp} [notice] 1#1: signal 17 (SIGCHLD) received from ${String(firstPid)}`,
-    ...NGINX_WORKER_PIDS.map(
-      (pid) => `${stamp} [notice] 1#1: worker process ${String(pid)} exited with code 0`,
-    ),
-    `${stamp} [notice] 1#1: exit`,
+    ...(target === 'every-process'
+      ? [...NGINX_WORKER_PIDS.flatMap(interruptedWorkerTexts), master]
+      : [master, ...NGINX_WORKER_PIDS.flatMap((pid) => endedWorkerTexts(pid, signal))]),
+    `1#1: signal 17 (SIGCHLD) received from ${String(firstPid)}`,
+    ...NGINX_WORKER_PIDS.map((pid) => `1#1: worker process ${String(pid)} exited with code 0`),
+    '1#1: exit',
   ];
-  return texts.map((text) => ({ atMs, stream: 'stderr', text }));
+  const stamp = formatNginxTime(atMs);
+  return texts.map((text) => ({ atMs, stream: 'stderr', text: `${stamp} [notice] ${text}` }));
+}
+
+function interruptedWorkerTexts(pid: number): string[] {
+  const tag = pidTag(pid);
+  return [`${tag}: signal 2 (SIGINT) received, exiting`, `${tag}: exiting`, `${tag}: exit`];
+}
+
+function endedWorkerTexts(pid: number, signal: StopSignal): string[] {
+  const tag = pidTag(pid);
+  const ending = [`${tag}: exiting`, `${tag}: exit`];
+  return signal === 'SIGINT' ? ending : [`${tag}: gracefully shutting down`, ...ending];
 }
 
 function pidTag(pid: number): string {
@@ -164,7 +208,8 @@ export function formatNginxTime(atMs: number): string {
   );
 }
 
-/** The signal the image asks "docker stop" to send. */
+/** The signal the image asks "docker stop" to send, SIGTERM when it names none. */
 export function stopSignalOf(image: Image): StopSignal {
-  return image.behaviourId === 'web-server' ? 'SIGQUIT' : 'SIGTERM';
+  const signal = findCatalogueImageById(image.id)?.inspect.stopSignal;
+  return signal === 'SIGQUIT' || signal === 'SIGINT' ? signal : 'SIGTERM';
 }

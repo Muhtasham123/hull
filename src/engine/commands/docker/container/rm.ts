@@ -27,7 +27,7 @@ export const rmCommand: CommandDefinition = {
         if (isContainerUp(container) && !isForced) {
           return {
             kind: 'failed',
-            message: `Error response from daemon: cannot remove container "${typed}": container is running: stop the container before removing or force remove`,
+            message: `Error response from daemon: cannot remove container "${typed}": container is ${container.status}: stop the container before removing or force remove`,
           };
         }
         addStopSteps(builder, container.id, context.nowMs + builder.elapsedMs, 'kill');

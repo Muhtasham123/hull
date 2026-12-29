@@ -82,7 +82,7 @@ function planStats(parsed: ParsedCommand, context: CommandContext): CommandPlan 
   }
   const rows: StatsRow[] = [];
   for (const { container, typed } of chosen.containers) {
-    const row = measure(context.machine, container, typed);
+    const row = measure(context.machine, container, typed, context.nowMs);
     if (row === null) {
       return planUnsupported(
         context.machine,
@@ -149,7 +149,12 @@ function chooseContainers(parsed: ParsedCommand, machine: Machine): ChosenContai
 }
 
 /** One container's values, or null when its image was not measured running this. */
-function measure(machine: Machine, container: Container, typed: string): StatsRow | null {
+function measure(
+  machine: Machine,
+  container: Container,
+  typed: string,
+  nowMs: number,
+): StatsRow | null {
   const identity = { ID: shortenId(container.id), Name: container.name, Container: typed };
   const isUp = container.status === 'running' || container.status === 'paused';
   const image = machine.images[container.imageId];
@@ -165,7 +170,7 @@ function measure(machine: Machine, container: Container, typed: string): StatsRo
     };
   }
   const usage = recordedUsageOf(image);
-  const processes = listProcesses(container, image);
+  const processes = listProcesses(machine, container, image, nowMs);
   if (usage === null || processes.kind !== 'listed') {
     return null;
   }

@@ -1,4 +1,5 @@
 import { findCatalogueImageById } from '../catalogue/catalogue';
+import { packageChanges } from '../catalogue/packages/packages';
 import { UBUNTU_24_04 } from '../catalogue/ubuntu';
 import type { Container, FileEntry, FileTree, Machine } from '../types/machine';
 import { childPath, isSameOrInside, normalisePath, parentDirectory, ROOT_DIRECTORY } from './paths';
@@ -56,14 +57,46 @@ export function containerFileView(container: Container): FileView {
   const createdDirectories = Object.keys(container.writableLayer).filter(
     (path) => container.writableLayer[path]?.kind === 'directory' && imageFiles[path] === undefined,
   );
+  const packages = describePackageFiles(container);
   return {
-    layers: [imageFiles, dockerWrittenFiles(container), container.writableLayer],
+    layers: [
+      withoutPaths(imageFiles, packages.paths),
+      dockerWrittenFiles(container),
+      container.writableLayer,
+    ],
     knownTrees: createdDirectories,
     listedDirectories: (catalogueImage?.listedDirectories ?? []).filter(
-      (directory) => !DIRECTORIES_DOCKER_WRITES_TO.includes(directory),
+      (directory) =>
+        !DIRECTORIES_DOCKER_WRITES_TO.includes(directory) && !packages.folders.has(directory),
     ),
     linkCounts: catalogueImage?.linkCounts ?? {},
   };
+}
+
+/**
+ * The paths an installed package wrote are known, but not their contents and sizes. So the
+ * simulator no longer knows these files, nor how the folders that hold them look in a list.
+ */
+function describePackageFiles(container: Container): { paths: Set<string>; folders: Set<string> } {
+  const changes = packageChanges(container);
+  const foldersWithChanges = new Set([...changes.keys()].map(parentDirectory));
+  const paths = new Set<string>();
+  const folders = new Set<string>();
+  for (const [path, change] of changes) {
+    const isFolderOfTheImage = change === 'C' && foldersWithChanges.has(path);
+    if (!isFolderOfTheImage) {
+      paths.add(path);
+      folders.add(parentDirectory(path));
+    }
+  }
+  return { paths, folders };
+}
+
+function withoutPaths(files: FileTree, paths: ReadonlySet<string>): FileTree {
+  if (paths.size === 0) {
+    return files;
+  }
+  return Object.fromEntries(Object.entries(files).filter(([path]) => !paths.has(path)));
 }
 
 /**

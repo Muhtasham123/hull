@@ -1,3 +1,4 @@
+import { macAddressOf, prefixLengthOf } from '../../../behaviours/container-network';
 import { findCatalogueImageById } from '../../../catalogue/catalogue';
 import {
   GO_NIL_LIST,
@@ -13,7 +14,7 @@ import {
 import type { TemplateValue } from '../../../format/go-template';
 import { createId, shortenId } from '../../../format/id';
 import { mainProcessPid } from '../../../state/process-ids';
-import { lookUpContainer } from '../../../state/selectors';
+import { isContainerUp, lookUpContainer } from '../../../state/selectors';
 import type { CommandDefinition } from '../../../types/command';
 import type {
   Container,
@@ -36,12 +37,6 @@ import type { InspectLookup } from '../inspect-output';
 const ZERO_TIME = '0001-01-01T00:00:00Z';
 const NANO_CPUS_PER_CPU = 1_000_000_000;
 const SHARED_MEMORY_BYTES = 67_108_864;
-const MAC_BYTES = 6;
-const HEX_PER_BYTE = 2;
-const HEX = 16;
-/** Docker's own MAC addresses are "locally administered": that bit is set, the lowest clear. */
-const LOCAL_MAC_BITS = 0x02;
-const LOCAL_MAC_MASK = 0xfc;
 
 const MASKED_PATHS = [
   '/proc/acpi',
@@ -100,8 +95,8 @@ export function findContainerObject(
 
 /** What this container has that was never recorded in "docker inspect", or null. */
 function unsupportedPart(container: Container, machine: Machine): string | null {
-  if (container.status === 'restarting' || container.status === 'dead') {
-    return `a container that is ${container.status}`;
+  if (container.status === 'dead') {
+    return 'a container that is dead';
   }
   if (container.health !== 'none') {
     return 'a container with a health check';
@@ -131,7 +126,7 @@ export function containerInspectData(container: Container, machine: Machine): Te
     HostsPath: hasStarted ? containerFilePath(container, 'hosts') : '',
     LogPath: hasStarted ? containerFilePath(container, `${container.id}-json.log`) : '',
     Name: `/${container.name}`,
-    RestartCount: 0,
+    RestartCount: container.restarts.count,
     Driver: 'overlayfs',
     Platform: 'linux',
     MountLabel: '',
@@ -147,12 +142,11 @@ export function containerInspectData(container: Container, machine: Machine): Te
 }
 
 function stateData(container: Container): TemplateValue {
-  const isUp = container.status === 'running' || container.status === 'paused';
   return goStruct({
     Status: container.status,
-    Running: isUp,
+    Running: isContainerUp(container),
     Paused: container.status === 'paused',
-    Restarting: false,
+    Restarting: container.status === 'restarting',
     OOMKilled: false,
     Dead: false,
     Pid: mainProcessPid(container),
@@ -372,24 +366,9 @@ function addressData(
     EndpointID: createId(container.id, container.startedAtMs ?? 0, 'endpoint'),
     Gateway: network.gateway ?? '',
     IPAddress: ipAddress,
-    MacAddress: macAddressOf(container),
+    MacAddress: macAddressOf(container, network.id),
     IPPrefixLen: prefixLengthOf(network.subnet),
   };
-}
-
-function macAddressOf(container: Container): string {
-  const hex = createId(container.id, container.startedAtMs ?? 0, 'mac');
-  const bytes: number[] = [];
-  for (let index = 0; index < MAC_BYTES; index += 1) {
-    bytes.push(Number.parseInt(hex.slice(index * HEX_PER_BYTE, (index + 1) * HEX_PER_BYTE), HEX));
-  }
-  bytes[0] = ((bytes[0] ?? 0) & LOCAL_MAC_MASK) | LOCAL_MAC_BITS;
-  return bytes.map((byte) => byte.toString(HEX).padStart(HEX_PER_BYTE, '0')).join(':');
-}
-
-/** "172.17.0.0/16" gives 16. */
-function prefixLengthOf(subnet: string | null): number {
-  return Number(subnet?.split('/')[1] ?? 0);
 }
 
 function portKey(port: number, protocol: string): string {

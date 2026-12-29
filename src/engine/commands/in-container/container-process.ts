@@ -17,6 +17,7 @@ const DEFAULT_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/b
  */
 export function processEnvironment(
   container: Container,
+  hasTerminal: boolean,
   extra: Record<string, string> = {},
   user: string = container.user,
 ): Record<string, string> {
@@ -25,7 +26,7 @@ export function processEnvironment(
     PATH: variables['PATH'] ?? DEFAULT_PATH,
     HOSTNAME: container.hostname,
   };
-  if (container.hasTty) {
+  if (hasTerminal) {
     environment['TERM'] = 'xterm';
   }
   for (const [name, value] of Object.entries(variables)) {

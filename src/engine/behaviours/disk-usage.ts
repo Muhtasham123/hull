@@ -1,4 +1,5 @@
 import { findCatalogueImageById } from '../catalogue/catalogue';
+import { packageChanges } from '../catalogue/packages/packages';
 import { parentDirectory, ROOT_DIRECTORY } from '../files/paths';
 import type { Container, FileEntry, Image, Machine } from '../types/machine';
 import { describeImagePath } from './image-paths';
@@ -26,8 +27,14 @@ const BLOCK_BYTES = 4096;
 /** A symbolic link this short is kept in the inode itself, so it takes no block. */
 const SHORT_LINK_LENGTH = 60;
 
-/** The writable layer's size in bytes, or null when a path's origin is not known. */
+/**
+ * The writable layer's size in bytes, or null when it is not known: where a path came from,
+ * or how large the files of an installed package are.
+ */
 export function containerSizeBytes(container: Container): number | null {
+  if (packageChanges(container).size > 0) {
+    return null;
+  }
   const image = findCatalogueImageById(container.imageId);
   const paths = pathsOfWritableLayer(container);
   let total = BLOCK_BYTES;

@@ -1,5 +1,6 @@
 import { findCatalogueImageById } from '../../../catalogue/catalogue';
 import type { CatalogueImage } from '../../../catalogue/catalogue-image';
+import { packageChanges } from '../../../catalogue/packages/packages';
 import { parentDirectory, ROOT_DIRECTORY } from '../../../files/paths';
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
 import { lookUpContainer } from '../../../state/selectors';
@@ -81,13 +82,17 @@ function planDiff(parsed: ParsedCommand, context: CommandContext): CommandPlan {
 /** The changes in path order, or null when one of them cannot be told apart. */
 export function listChanges(container: Container): { kind: ChangeKind; path: string }[] | null {
   const image = findCatalogueImageById(container.imageId);
-  const changes = new Map<string, ChangeKind>();
+  const changes = new Map<string, ChangeKind>(packageChanges(container));
   for (const [path, entry] of Object.entries(container.writableLayer)) {
     if (entry.kind === 'deleted') {
       changes.set(path, 'D');
       continue;
     }
     const knowledge = describeImagePath(image, container, path);
+    if (changes.get(path) === 'A') {
+      // A file a package added stays an added file, whatever was written to it later.
+      continue;
+    }
     if (knowledge === 'unknown') {
       return null;
     }

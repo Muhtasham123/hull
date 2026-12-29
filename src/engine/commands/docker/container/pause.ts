@@ -1,5 +1,5 @@
 import type { CommandDefinition } from '../../../types/command';
-import { noSuchContainer, planEachContainer } from './each-container';
+import { isRestartingMessage, noSuchContainer, planEachContainer } from './each-container';
 
 export const pauseCommand: CommandDefinition = {
   path: ['docker', 'container', 'pause'],
@@ -20,6 +20,9 @@ export const pauseCommand: CommandDefinition = {
             kind: 'failed',
             message: `Error response from daemon: container ${container.id} is already paused`,
           };
+        }
+        if (container.status === 'restarting') {
+          return { kind: 'failed', message: isRestartingMessage(container) };
         }
         if (container.status !== 'running') {
           return {

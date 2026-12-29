@@ -1,0 +1,118 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`apt-get and apk print what was recorded > in alpine 1`] = `
+[
+  "apk",
+  "apk add",
+  "apk add nosuchpkg",
+  "apk del curl",
+  "curl -s -o /dev/null -w %{http_code} http://localhost",
+  "nobody k2 apk add curl",
+  "which curl",
+]
+`;
+
+exports[`apt-get and apk print what was recorded > in alpine:3.24 1`] = `[]`;
+
+exports[`apt-get and apk print what was recorded > in nginx 1`] = `
+[
+  "which ping curl",
+]
+`;
+
+exports[`apt-get and apk print what was recorded > in nginx:alpine 1`] = `[]`;
+
+exports[`apt-get and apk print what was recorded > in postgres 1`] = `
+[
+  "which ping curl",
+]
+`;
+
+exports[`apt-get and apk print what was recorded > in postgres:17-alpine 1`] = `[]`;
+
+exports[`apt-get and apk print what was recorded > in redis 1`] = `
+[
+  "which ping curl",
+]
+`;
+
+exports[`apt-get and apk print what was recorded > in redis:alpine 1`] = `[]`;
+
+exports[`apt-get and apk print what was recorded > in ubuntu 1`] = `
+[
+  "apt update",
+  "apt-get",
+  "apt-get install",
+  "apt-get install -y nosuchpkg",
+  "nobody aub apt-get update",
+  "which ping curl",
+]
+`;
+
+exports[`apt-get and apk print what was recorded > in ubuntu:24.04 1`] = `
+[
+  "which ping curl",
+]
+`;
+
+exports[`curl and ping to another container print what was recorded > in alpine, container qa 1`] = `
+[
+  "apk add curl git",
+  "apk add nosuchpkg",
+  "curl -I http://hcweb",
+]
+`;
+
+exports[`curl and ping to another container print what was recorded > in alpine:3.24, container q324 1`] = `
+[
+  "curl -I http://hcweb",
+]
+`;
+
+exports[`curl and ping to another container print what was recorded > in nginx, container sng2 1`] = `
+[
+  "ping hdweb",
+  "sh -c "which curl ping"",
+]
+`;
+
+exports[`curl and ping to another container print what was recorded > in postgres, container spg 1`] = `
+[
+  "ping hdweb",
+  "sh -c "which curl ping"",
+]
+`;
+
+exports[`curl and ping to another container print what was recorded > in postgres:17-alpine, container qpg 1`] = `
+[
+  "curl -I http://hcweb",
+]
+`;
+
+exports[`curl and ping to another container print what was recorded > in redis, container srd 1`] = `
+[
+  "ping hdweb",
+  "sh -c "which curl ping"",
+]
+`;
+
+exports[`curl and ping to another container print what was recorded > in redis:alpine, container qrd 1`] = `
+[
+  "curl -I http://hcweb",
+]
+`;
+
+exports[`curl and ping to another container print what was recorded > in ubuntu, container sub 1`] = `
+[
+  "ping -c 1 10.99.99.99",
+  "ping hdweb",
+  "sh -c "which curl ping"",
+]
+`;
+
+exports[`curl and ping to another container print what was recorded > in ubuntu:24.04, container suo 1`] = `
+[
+  "ping hdweb",
+  "sh -c "which curl ping"",
+]
+`;
