@@ -58,13 +58,15 @@ export class ShellPage {
     await expect.poll(() => this.readRows()).toEqual([HOST_PROMPT]);
   }
 
+  /** Pastes without the real clipboard, which belongs to the person at the computer. */
   async paste(text: string): Promise<void> {
     await this.input.evaluate((element, pasted) => {
       const clipboardData = new DataTransfer();
       clipboardData.setData('text/plain', pasted);
-      element.dispatchEvent(
-        new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
-      );
+      const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+      // Firefox empties the data of a paste event made by a script, so it is put back here.
+      Object.defineProperty(event, 'clipboardData', { value: clipboardData });
+      element.dispatchEvent(event);
     }, text);
   }
 }
