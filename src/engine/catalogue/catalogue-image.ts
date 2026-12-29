@@ -12,6 +12,11 @@ export interface CatalogueImage {
   image: Image;
   /** The blob lines of "docker pull", in the order Docker printed them. */
   pullBlobs: readonly PullBlob[];
+  /**
+   * What "docker image prune" deletes after the image's own ID: its linux/amd64
+   * manifest and that manifest's attestation, from the image index on Docker Hub.
+   */
+  removedManifestDigests: readonly [string, string];
   /** Values that only "docker image inspect" shows. */
   inspect: ImageInspectDetails;
   /** Rows of "docker images --tree". The first is the platform of the simulated computer. */
@@ -45,6 +50,8 @@ export interface ImageInspectDetails {
   rootFsLayers: readonly string[];
   /** "Descriptor": the size of the image index. */
   descriptorSizeBytes: number;
+  /** "Config.StopSignal": the signal "docker stop" sends first. Empty for SIGTERM. */
+  stopSignal: string;
 }
 
 export interface PlatformRow {

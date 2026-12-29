@@ -4,6 +4,7 @@ import {
   stopServerLogs,
   stopSignalOf,
 } from '../../../behaviours/main-process';
+import { serverShutdownEvents, serverStartEvents } from '../../../behaviours/server-files';
 import { createContainerName } from '../../../format/container-name';
 import { createId } from '../../../format/id';
 import type { PlanBuilder } from '../../../plan/plan-builder';
@@ -88,22 +89,44 @@ export function buildContainer(
     startedAtMs: null,
     finishedAtMs: null,
     plannedExit: null,
-    env: { ...image.config.env, ...request.env },
+    env: mergeEnvironment(request.env, image.config.env),
     workingDir: request.workingDir ?? image.config.workingDir,
     user: request.user ?? image.config.user,
     ports: choosePorts(request.ports, image.config.exposedPorts, request.publishesAll, takenPorts),
     mounts: [],
     endpoints: [],
-    limits: { memoryBytes: request.memoryBytes, cpus: request.cpus, pids: request.pidsLimit },
+    limits: {
+      memoryBytes: request.memoryBytes,
+      memorySwapBytes: null,
+      cpus: request.cpus,
+      pids: request.pidsLimit,
+    },
     restartPolicy: request.restartPolicy,
     isAutoRemoved: request.isAutoRemoved,
     isDetached: request.isDetached,
+    isInteractive: request.isInteractive,
     hasTty: request.hasTty,
+    publishesAllPorts: request.publishesAll,
     labels: { ...image.config.labels, ...request.labels },
     writableLayer: {},
     logs: [],
   };
   return { kind: 'built', container };
+}
+
+/**
+ * Docker puts the variables the student gave first, then the image's own that they did
+ * not replace, as "docker inspect" shows in Config.Env.
+ */
+function mergeEnvironment(
+  given: Readonly<Record<string, string>>,
+  fromImage: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const environment = { ...given };
+  for (const [name, value] of Object.entries(fromImage)) {
+    environment[name] ??= value;
+  }
+  return environment;
 }
 
 export function addCreateStep(builder: PlanBuilder, container: Container): void {
@@ -234,6 +257,8 @@ function startDefaultProcess(
     events: [
       { type: 'container.started', containerId: container.id, atMs: nowMs, plannedExit },
       { type: 'container.logged', containerId: container.id, lines: server.logs },
+      // A server that keeps running writes its files; one that gives up straight away does not.
+      ...(plannedExit === null ? serverStartEvents(container, image, server.logs) : []),
     ],
     output: isAttached ? server.logs.map(logToOutput) : [],
     durationMs: 300,
@@ -257,7 +282,8 @@ function startProgram(
   options: { nowMs: number; isAttached: boolean; terminalColumns: number },
 ): StartResult {
   const words = container.command.slice(image.config.entrypoint.length);
-  if (container.hasTty && isInteractiveShell(words)) {
+  // With its input open, through a terminal or -i alone, a shell waits for commands.
+  if ((container.hasTty || container.isInteractive) && isInteractiveShell(words)) {
     builder.addStep({
       title: 'Start the shell',
       narration: 'The shell starts and waits for commands from the terminal.',
@@ -396,6 +422,9 @@ export function addStopSteps(
   if (logs.length > 0) {
     events.push({ type: 'container.logged', containerId, lines: logs });
   }
+  if (endsOnSignal) {
+    events.push(...serverShutdownEvents(container, image, nowMs));
+  }
   events.push({
     type: 'container.exited',
     containerId,
@@ -440,6 +469,7 @@ export function addInterruptSteps(
   const logs = stopServerLogs(image, 'SIGINT', nowMs + builder.elapsedMs);
   const events: MachineEvent[] = [
     { type: 'container.logged', containerId, lines: logs },
+    ...serverShutdownEvents(container, image, nowMs + builder.elapsedMs),
     { type: 'container.exited', containerId, atMs: nowMs + builder.elapsedMs, exitCode: 0 },
   ];
   if (container.isAutoRemoved) {

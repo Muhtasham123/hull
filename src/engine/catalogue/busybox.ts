@@ -17,7 +17,7 @@ export const BUSYBOX_LATEST: CatalogueImage = {
       {
         digest: 'sha256:0fbb91084aa0b4193020582db25b9cd84a56fb1cb6eb0cadd5b365d2da7004c4',
         createdBy: 'BusyBox 1.38.0 (glibc), Debian 13',
-        sizeBytes: 4_580_000,
+        sizeBytes: 4_575_232,
         downloadSizeBytes: 2_225_642,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 4, 13, 2, 21, 49, 0),
@@ -25,7 +25,7 @@ export const BUSYBOX_LATEST: CatalogueImage = {
       },
     ],
     contentSizeBytes: 2_230_000,
-    diskUsageBytes: 6_800_000,
+    diskUsageBytes: 6_804_695,
     createdAtMs: Date.UTC(2026, 4, 13, 2, 21, 49, 0),
     config: {
       env: {
@@ -53,12 +53,17 @@ export const BUSYBOX_LATEST: CatalogueImage = {
       isLayer: false,
     },
   ],
+  removedManifestDigests: [
+    'sha256:60b3536cdae28c42a469bc8291dbedbf721fee7507b4ddb0f6e1b8a79e88e339',
+    'sha256:1acb596b865307322cc4686749b129381103dc5ad6137878be5d8f51d7683469',
+  ],
   inspect: {
     createdText: '2026-05-13T02:21:49Z',
     comment: '',
     sizeBytes: 6_801_943,
     rootFsLayers: ['sha256:4dd7911f7abf83cb83ef7d469bbd84ef71234e070bd8c93421282c3f82c098c2'],
     descriptorSizeBytes: 9535,
+    stopSignal: '',
   },
   platforms: [
     {

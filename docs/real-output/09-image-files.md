@@ -1500,3 +1500,213 @@ drwxr-xr-x    2 root     root          4096 Dec 15 11:44 sysctl.d
 drwxr-xr-x    2 root     root          4096 Dec 15 11:44 udhcpc
 [exit 0]
 ```
+
+## More folders, recorded later
+
+Recorded on 2026-12-28 in the same way, for the folders that servers write into when they start, with this script as `/in/list-more.sh`. A folder that holds nothing is listed only by its own line; a folder named twice in `DIRS` shows twice.
+
+```sh
+DIRS="/run /run/lock /var/cache /var/cache/nginx /run/postgresql /var/run"
+describe() {
+  target=""; [ -L "$1" ] && target=$(readlink "$1")
+  printf 'entry|%s|%s|%s\n' "$1" "$(stat -c '%A|%U|%G|%s|%Y|%h' "$1")" "$target"
+}
+for d in $DIRS; do
+  [ -L "$d" ] && { describe "$d"; continue; }
+  [ -d "$d" ] || continue
+  describe "$d"
+  for f in "$d"/* "$d"/.[!.]*; do
+    [ -e "$f" ] || [ -L "$f" ] || continue
+    describe "$f"
+  done
+done
+```
+
+## `docker run --rm -v /capture/inputs:/in:ro --entrypoint sh alpine:latest /in/list-more.sh`
+
+```text
+entry|/run|drwxr-xr-x|root|root|4096|1797335055|3|
+entry|/run/lock|drwxr-xr-x|root|root|4096|1797335055|2|
+entry|/run/lock|drwxr-xr-x|root|root|4096|1797335055|2|
+entry|/var/cache|drwxr-xr-x|root|root|4096|1797335055|4|
+entry|/var/cache/apk|drwxr-xr-x|root|root|4096|1797335055|2|
+entry|/var/cache/misc|drwxr-xr-x|root|root|4096|1797335055|2|
+entry|/var/run|lrwxrwxrwx|root|root|6|1797335055|1|../run
+[exit 0]
+```
+
+## `docker run --rm -v /capture/inputs:/in:ro --entrypoint sh alpine:3.24 /in/list-more.sh`
+
+```text
+entry|/run|drwxr-xr-x|root|root|4096|1793870342|3|
+entry|/run/lock|drwxr-xr-x|root|root|4096|1793870342|2|
+entry|/run/lock|drwxr-xr-x|root|root|4096|1793870342|2|
+entry|/var/cache|drwxr-xr-x|root|root|4096|1793870342|4|
+entry|/var/cache/apk|drwxr-xr-x|root|root|4096|1793870342|2|
+entry|/var/cache/misc|drwxr-xr-x|root|root|4096|1793870342|2|
+entry|/var/run|lrwxrwxrwx|root|root|6|1793870342|1|../run
+[exit 0]
+```
+
+## `docker run --rm -v /capture/inputs:/in:ro --entrypoint sh ubuntu:latest /in/list-more.sh`
+
+```text
+entry|/run|drwxr-xr-x|root|root|4096|1795448915|4|
+entry|/run/lock|drwxrwxrwt|root|root|4096|1795448859|2|
+entry|/run/systemd|drwxr-xr-x|root|root|4096|1795448915|2|
+entry|/run/lock|drwxrwxrwt|root|root|4096|1795448859|2|
+entry|/var/cache|drwxr-xr-x|root|root|4096|1795448915|5|
+entry|/var/cache/apt|drwxr-xr-x|root|root|4096|1795448915|3|
+entry|/var/cache/debconf|drwxr-xr-x|root|root|4096|1795448916|3|
+entry|/var/cache/ldconfig|drwx------|root|root|4096|1795448916|2|
+entry|/var/run|lrwxrwxrwx|root|root|4|1795448859|1|/run
+[exit 0]
+```
+
+## `docker run --rm -v /capture/inputs:/in:ro --entrypoint sh ubuntu:24.04 /in/list-more.sh`
+
+```text
+entry|/run|drwxr-xr-x|root|root|4096|1797267856|4|
+entry|/run/lock|drwxrwxrwt|root|root|4096|1797267372|2|
+entry|/run/systemd|drwxr-xr-x|root|root|4096|1797267856|2|
+entry|/run/lock|drwxrwxrwt|root|root|4096|1797267372|2|
+entry|/var/cache|drwxr-xr-x|root|root|4096|1797267851|5|
+entry|/var/cache/apt|drwxr-xr-x|root|root|4096|1797267856|3|
+entry|/var/cache/debconf|drwxr-xr-x|root|root|4096|1797267849|2|
+entry|/var/cache/ldconfig|drwx------|root|root|4096|1797267847|2|
+entry|/var/run|lrwxrwxrwx|root|root|4|1797267372|1|/run
+[exit 0]
+```
+
+## `docker run --rm -v /capture/inputs:/in:ro --entrypoint sh busybox:latest /in/list-more.sh`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker run --rm -v /capture/inputs:/in:ro --entrypoint sh nginx:alpine /in/list-more.sh`
+
+```text
+entry|/run|drwxr-xr-x|root|root|4096|1793870342|3|
+entry|/run/lock|drwxr-xr-x|root|root|4096|1793870342|2|
+entry|/run/lock|drwxr-xr-x|root|root|4096|1793870342|2|
+entry|/var/cache|drwxr-xr-x|root|root|4096|1796851112|1|
+entry|/var/cache/apk|drwxr-xr-x|root|root|4096|1793870342|2|
+entry|/var/cache/fontconfig|drwxr-xr-x|root|root|4096|1796851112|2|
+entry|/var/cache/misc|drwxr-xr-x|root|root|4096|1793870342|2|
+entry|/var/cache/nginx|drwxr-xr-x|root|root|4096|1796850890|2|
+entry|/var/cache/nginx|drwxr-xr-x|root|root|4096|1796850890|2|
+entry|/var/run|lrwxrwxrwx|root|root|6|1793870342|1|../run
+[exit 0]
+```
+
+## `docker run --rm -v /capture/inputs:/in:ro --entrypoint sh nginx:latest /in/list-more.sh`
+
+```text
+entry|/run|drwxr-xr-x|root|root|4096|1797552000|3|
+entry|/run/lock|drwxrwxrwt|root|root|4096|1797552000|2|
+entry|/run/lock|drwxrwxrwt|root|root|4096|1797552000|2|
+entry|/var/cache|drwxr-xr-x|root|root|4096|1797646634|1|
+entry|/var/cache/apt|drwxr-xr-x|root|root|4096|1797646618|1|
+entry|/var/cache/debconf|drwxr-xr-x|root|root|4096|1797646636|1|
+entry|/var/cache/ldconfig|drwx------|root|root|4096|1797646636|1|
+entry|/var/cache/nginx|drwxr-xr-x|root|root|4096|1796234971|2|
+entry|/var/cache/nginx|drwxr-xr-x|root|root|4096|1796234971|2|
+entry|/var/run|lrwxrwxrwx|root|root|4|1797552000|1|/run
+[exit 0]
+```
+
+## `docker run --rm -v /capture/inputs:/in:ro --entrypoint sh redis:alpine /in/list-more.sh`
+
+```text
+entry|/run|drwxr-xr-x|root|root|4096|1793870359|3|
+entry|/run/lock|drwxr-xr-x|root|root|4096|1793870359|2|
+entry|/run/lock|drwxr-xr-x|root|root|4096|1793870359|2|
+entry|/var/cache|drwxr-xr-x|root|root|4096|1793870359|4|
+entry|/var/cache/apk|drwxr-xr-x|root|root|4096|1793870359|2|
+entry|/var/cache/misc|drwxr-xr-x|root|root|4096|1793870359|2|
+entry|/var/run|lrwxrwxrwx|root|root|6|1793870359|1|../run
+[exit 0]
+```
+
+## `docker run --rm -v /capture/inputs:/in:ro --entrypoint sh redis:latest /in/list-more.sh`
+
+```text
+entry|/run|drwxr-xr-x|root|root|4096|1797552000|3|
+entry|/run/lock|drwxrwxrwt|root|root|4096|1797552000|2|
+entry|/run/lock|drwxrwxrwt|root|root|4096|1797552000|2|
+entry|/var/cache|drwxr-xr-x|root|root|4096|1797552000|1|
+entry|/var/cache/apt|drwxr-xr-x|root|root|4096|1797647535|1|
+entry|/var/cache/debconf|drwxr-xr-x|root|root|4096|1797647981|1|
+entry|/var/cache/ldconfig|drwx------|root|root|4096|1797647980|1|
+entry|/var/run|lrwxrwxrwx|root|root|4|1797552000|1|/run
+[exit 0]
+```
+
+## `docker run --rm -v /capture/inputs:/in:ro --entrypoint sh postgres:latest /in/list-more.sh`
+
+```text
+entry|/run|drwxr-xr-x|root|root|4096|1797647447|1|
+entry|/run/adduser|-rw-r--r--|root|root|0|1797647447|1|
+entry|/run/lock|drwxrwxrwt|root|root|4096|1797647447|1|
+entry|/run/log|drwxr-xr-x|root|root|4096|1797647447|2|
+entry|/run/postgresql|drwxrwsrwt|postgres|postgres|4096|1797647419|2|
+entry|/run/sendsigs.omit.d|drwxr-xr-x|root|root|4096|1797647447|2|
+entry|/run/shm|lrwxrwxrwx|root|root|8|1797647447|1|/dev/shm
+entry|/run/sshd|drwxr-xr-x|root|root|4096|1797647447|2|
+entry|/run/systemd|drwxr-xr-x|root|root|4096|1797647447|9|
+entry|/run/user|drwxr-xr-x|root|root|4096|1797647447|2|
+entry|/run/lock|drwxrwxrwt|root|root|4096|1797647447|1|
+entry|/run/lock/subsys|drwxr-xr-x|root|root|4096|1797647447|2|
+entry|/var/cache|drwxr-xr-x|root|root|4096|1797647447|1|
+entry|/var/cache/adduser|drwxr-xr-x|root|root|4096|1746555946|2|
+entry|/var/cache/apt|drwxr-xr-x|root|root|4096|1797647421|1|
+entry|/var/cache/debconf|drwxr-xr-x|root|root|4096|1797647452|1|
+entry|/var/cache/ldconfig|drwx------|root|root|4096|1797647457|1|
+entry|/var/cache/postgresql|drwxr-xr-x|root|root|4096|1797647447|3|
+entry|/var/cache/private|drwx------|root|root|4096|1797647447|2|
+entry|/run/postgresql|drwxrwsrwt|postgres|postgres|4096|1797647419|2|
+entry|/var/run|lrwxrwxrwx|root|root|4|1797552000|1|/run
+[exit 0]
+```
+
+## `docker run --rm -v /capture/inputs:/in:ro --entrypoint sh postgres:17-alpine /in/list-more.sh`
+
+```text
+entry|/run|drwxr-xr-x|root|root|4096|1797387761|1|
+entry|/run/lock|drwxr-xr-x|root|root|4096|1797335055|2|
+entry|/run/postgresql|drwxrwsrwt|postgres|postgres|4096|1797387761|2|
+entry|/run/lock|drwxr-xr-x|root|root|4096|1797335055|2|
+entry|/var/cache|drwxr-xr-x|root|root|4096|1797335055|4|
+entry|/var/cache/apk|drwxr-xr-x|root|root|4096|1797335055|2|
+entry|/var/cache/misc|drwxr-xr-x|root|root|4096|1797335055|2|
+entry|/run/postgresql|drwxrwsrwt|postgres|postgres|4096|1797387761|2|
+entry|/var/run|lrwxrwxrwx|root|root|6|1797335055|1|../run
+[exit 0]
+```
+
+## `/etc/profile.d` of the alpine images, recorded later
+
+Recorded on 2026-12-28 in the same way, with `list-more.sh` changed to `DIRS="/etc/profile.d"` and saved as `/in/list-profile.sh`, so `docker system df` can tell which files a container added there.
+
+list-more.sh
+## `docker run --rm -v /capture/inputs:/in:ro --entrypoint sh alpine:latest /in/list-profile.sh`
+
+```text
+entry|/etc/profile.d|drwxr-xr-x|root|root|4096|1797335055|2|
+entry|/etc/profile.d/20locale.sh|-rw-r--r--|root|root|97|1795976648|1|
+entry|/etc/profile.d/README|-rw-r--r--|root|root|249|1795976648|1|
+entry|/etc/profile.d/color_prompt.sh.disabled|-rw-r--r--|root|root|447|1795976648|1|
+[exit 0]
+```
+
+## `docker run --rm -v /capture/inputs:/in:ro --entrypoint sh alpine:3.24 /in/list-profile.sh`
+
+```text
+entry|/etc/profile.d|drwxr-xr-x|root|root|4096|1793870342|2|
+entry|/etc/profile.d/20locale.sh|-rw-r--r--|root|root|97|1774381254|1|
+entry|/etc/profile.d/README|-rw-r--r--|root|root|249|1774381254|1|
+entry|/etc/profile.d/color_prompt.sh.disabled|-rw-r--r--|root|root|447|1774381254|1|
+[exit 0]
+```

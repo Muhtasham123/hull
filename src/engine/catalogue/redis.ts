@@ -17,7 +17,7 @@ export const REDIS_ALPINE: CatalogueImage = {
       {
         digest: 'sha256:74c614fb2c68574f50c582dcc9c18c46618bd6ff2019768190aacfb861ce51d2',
         createdBy: 'ADD alpine-minirootfs-3.23.8-x86_64.tar.gz / # buildkit',
-        sizeBytes: 9_080_000,
+        sizeBytes: 9_084_928,
         downloadSizeBytes: 3_852_589,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 10, 5, 18, 0, 51, 0),
@@ -36,7 +36,7 @@ export const REDIS_ALPINE: CatalogueImage = {
         digest: 'sha256:541e7115be5c2694238a7dc39c287a630fff37471817cbefa005a02a29429461',
         createdBy:
           'RUN /bin/sh -c set -eux;  addgroup -S -g 1000 redis;  adduser -S -G redis -u 999 redis # buildkit',
-        sizeBytes: 41_000,
+        sizeBytes: 40_960,
         downloadSizeBytes: 949,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 8, 18, 2, 23, 0),
@@ -45,7 +45,7 @@ export const REDIS_ALPINE: CatalogueImage = {
       {
         digest: 'sha256:be6911281b5840decf257ce0b56e60cd2de2cde2723b196918f41653fcbcd186',
         createdBy: 'RUN /bin/sh -c set -eux;  apk add --no-cache   tzdata   setpriv  ; # buildkit',
-        sizeBytes: 1_750_000,
+        sizeBytes: 1_748_992,
         downloadSizeBytes: 201_046,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 8, 18, 2, 24, 0),
@@ -84,7 +84,7 @@ export const REDIS_ALPINE: CatalogueImage = {
         digest: 'sha256:fab26aba83d987a58b47d9980f2ceb18ccbd74a605d520d315b5583fdf914a01',
         createdBy:
           'RUN |2 REDIS_DOWNLOAD_URL=https://github.com/redis/redis/releases/download/8.12.2/redis-full-8.12.2.tar.gz REDIS_DOWNLOAD_SHA=29541480b7c953f555e18f0405fa3444a4df60e0140fcbfb7064d151b528d29a /bin/sh -c set -eux;   apk add --no-cache --virtual .build-deps   coreutils   dpkg-dev dpkg   gcc   linux-headers   make   musl-dev   openssl-dev   zstd-dev   g++;   arch="$(dpkg --print-architecture | awk -F- \'{ print $NF }\')";  case "$arch" in   \'amd64\' | \'arm64\') BUILD_WITH_MODULES=yes ;;   *) echo >&2 "Modules are NOT supported! unsupported architecture: \'$arch\'"; BUILD_WITH_MODULES=no ;;  esac;  if [ "$BUILD_WITH_MODULES" = "yes" ]; then  apk add --no-cache --virtual .module-build-deps   autoconf   automake   bash   bsd-compat-headers   build-base   cargo   clang21   clang21-static   clang21-libclang   cmake   curl   g++   git   libffi-dev   libgcc   libtool   llvm21-dev   lld21   ncurses-dev   openssh   openssl    py-virtualenv   py3-cryptography   py3-pip   py3-virtualenv   python3   python3-dev   rsync   tar   unzip   which   xsimd   xz;  fi;   pip install -q --upgrade setuptools &&  pip install -q --upgrade pip && PIP_BREAK_SYSTEM_PACKAGES=1 pip install -q addict toml jinja2 ramp-packer ; wget -O redis.tar.gz "$REDIS_DOWNLOAD_URL";  echo "$REDIS_DOWNLOAD_SHA *redis.tar.gz" | sha256sum -c -;  mkdir -p /usr/src/redis;  tar -xzf redis.tar.gz -C /usr/src/redis --strip-components=1;  rm redis.tar.gz;   grep -E \'^ *createBoolConfig[(]"protected-mode",.*, *1 *,.*[)],$\' /usr/src/redis/src/config.c;  sed -ri \'s!^( *createBoolConfig[(]"protected-mode",.*, *)1( *,.*[)],)$!\\10\\2!\' /usr/src/redis/src/config.c;  grep -E \'^ *createBoolConfig[(]"protected-mode",.*, *0 *,.*[)],$\' /usr/src/redis/src/config.c;   gnuArch="$(dpkg-architecture --query DEB_BUILD_GNU_TYPE)";  extraJemallocConfigureFlags="--build=$gnuArch";  dpkgArch="$(dpkg --print-architecture)";  case "${dpkgArch##*-}" in   amd64 | i386 | x32) extraJemallocConfigureFlags="$extraJemallocConfigureFlags --with-lg-page=12" ;;   *) extraJemallocConfigureFlags="$extraJemallocConfigureFlags --with-lg-page=16" ;;  esac;  extraJemallocConfigureFlags="$extraJemallocConfigureFlags --with-lg-hugepage=21";  grep -F \'cd jemalloc && ./configure \' /usr/src/redis/deps/Makefile;  sed -ri \'s!cd jemalloc && ./configure !&\'"$extraJemallocConfigureFlags"\' !\' /usr/src/redis/deps/Makefile;  grep -F "cd jemalloc && ./configure $extraJemallocConfigureFlags " /usr/src/redis/deps/Makefile;   export RUST_DYN_CRT=1;  export PATH="/usr/lib/llvm21/bin:$PATH";  export BUILD_TLS=yes;  export BUILD_COMPRESSION=yes;  if [ "$BUILD_WITH_MODULES" = "yes" ]; then   export LTO=1;   make -C /usr/src/redis/modules install-rust INSTALL_RUST_TOOLCHAIN=yes;   make -C /usr/src/redis -j "$(nproc)" deploy;   make -C /usr/src/redis/modules uninstall-rust INSTALL_RUST_TOOLCHAIN=yes;  else   make -C /usr/src/redis -j "$(nproc)" deploy redis;  fi;  rm -r /usr/src/redis;   runDeps="$(   scanelf --needed --nobanner --format \'%n#p\' --recursive /usr/local    | tr \',\' \'\\n\'    | sort -u    | awk \'system("[ -e /usr/local/lib/" $1 " ]") == 0 { next } { print "so:" $1 }\'  )";  apk add --no-network --virtual .redis-rundeps $runDeps;  if [ "$BUILD_WITH_MODULES" = "yes" ]; then   apk del --no-network .module-build-deps;  fi;  apk del --no-network .build-deps;  rm -rf ~/.cache ~/.gitconfig;   redis-cli --version;  redis-server --version; # buildkit',
-        sizeBytes: 126_000_000,
+        sizeBytes: 125_968_384,
         downloadSizeBytes: 41_361_104,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 8, 18, 21, 30, 0),
@@ -94,7 +94,7 @@ export const REDIS_ALPINE: CatalogueImage = {
         digest: 'sha256:f576f7c3a9cf04994ee6420464417bf3a08ec6cfa754ec27f93d3d5ee87b51f2',
         createdBy:
           'RUN |2 REDIS_DOWNLOAD_URL=https://github.com/redis/redis/releases/download/8.12.2/redis-full-8.12.2.tar.gz REDIS_DOWNLOAD_SHA=29541480b7c953f555e18f0405fa3444a4df60e0140fcbfb7064d151b528d29a /bin/sh -c mkdir /data && chown redis:redis /data # buildkit',
-        sizeBytes: 8190,
+        sizeBytes: 8192,
         downloadSizeBytes: 99,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 8, 18, 21, 30, 0),
@@ -103,7 +103,7 @@ export const REDIS_ALPINE: CatalogueImage = {
       {
         digest: 'sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1',
         createdBy: 'WORKDIR /data',
-        sizeBytes: 4100,
+        sizeBytes: 4096,
         downloadSizeBytes: 32,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 8, 18, 21, 30, 0),
@@ -112,7 +112,7 @@ export const REDIS_ALPINE: CatalogueImage = {
       {
         digest: 'sha256:ca5e9f77f69e208f7f023a7f6072fbc6d938ca3ec42a21d33a17cc594282ecdc',
         createdBy: 'COPY docker-entrypoint.sh /usr/local/bin/ # buildkit',
-        sizeBytes: 24_600,
+        sizeBytes: 24_576,
         downloadSizeBytes: 2183,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 8, 18, 21, 30, 0),
@@ -147,7 +147,7 @@ export const REDIS_ALPINE: CatalogueImage = {
       },
     ],
     contentSizeBytes: 45_900_000,
-    diskUsageBytes: 183_000_000,
+    diskUsageBytes: 182_810_424,
     createdAtMs: Date.UTC(2026, 11, 8, 18, 21, 30, 370),
     config: {
       env: {
@@ -204,6 +204,10 @@ export const REDIS_ALPINE: CatalogueImage = {
       isLayer: false,
     },
   ],
+  removedManifestDigests: [
+    'sha256:784c64a831a6005c2f37c2a3442beb9713360aa91f4c8c89e85af2a0e8428c1d',
+    'sha256:6ea2b218b52eb9da58909cd95a8e8ea240bee1eeac64b9f9554fc755dda9a2fa',
+  ],
   inspect: {
     createdText: '2026-12-08T18:21:30.370640532Z',
     comment: 'buildkit.dockerfile.v0',
@@ -218,6 +222,7 @@ export const REDIS_ALPINE: CatalogueImage = {
       'sha256:757ee75ab20abdd6f7d3c9a2d58d569ed0cc364b1351e68ed4898e46a817b870',
     ],
     descriptorSizeBytes: 10_213,
+    stopSignal: '',
   },
   platforms: [
     {
@@ -963,7 +968,7 @@ export const REDIS_LATEST: CatalogueImage = {
       {
         digest: 'sha256:95e67d9a68c49a4851abf3fb57c4ce47e2062edebb16dd0a4bd711b40f37a13b',
         createdBy: "# debian.sh --arch 'amd64' out/ 'trixie' '@1797552000'",
-        sizeBytes: 88_000_000,
+        sizeBytes: 87_961_600,
         downloadSizeBytes: 29_929_815,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 18, 0, 0, 0, 0),
@@ -973,7 +978,7 @@ export const REDIS_LATEST: CatalogueImage = {
         digest: 'sha256:950bdbea42bbd42e5c7192cf3d410c2edc1ebf13f8650c241ea6f64a3426e0c7',
         createdBy:
           'RUN /bin/sh -c set -eux;  groupadd -r -g 999 redis;  useradd -r -g redis -u 999 redis # buildkit',
-        sizeBytes: 41_000,
+        sizeBytes: 40_960,
         downloadSizeBytes: 1100,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 32, 13, 0),
@@ -983,7 +988,7 @@ export const REDIS_LATEST: CatalogueImage = {
         digest: 'sha256:9a4e1ad9185fc4923d6d9e03671be5f9386f100f5c01c441b96ae301185934ba',
         createdBy:
           'RUN /bin/sh -c set -eux;  apt-get update;  apt-get install -y --no-install-recommends   tzdata  ;  rm -rf /var/lib/apt/lists/* # buildkit',
-        sizeBytes: 45_100,
+        sizeBytes: 45_056,
         downloadSizeBytes: 941,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 32, 15, 0),
@@ -1022,7 +1027,7 @@ export const REDIS_LATEST: CatalogueImage = {
         digest: 'sha256:11ce85efd65c81d3887bedec8021150b222fc52d8f215cfc700380ec1a46a827',
         createdBy:
           'RUN |2 REDIS_DOWNLOAD_URL=https://github.com/redis/redis/releases/download/8.12.2/redis-full-8.12.2.tar.gz REDIS_DOWNLOAD_SHA=29541480b7c953f555e18f0405fa3444a4df60e0140fcbfb7064d151b528d29a /bin/sh -c set -eux;   savedAptMark="$(apt-mark showmanual)";  apt-get update;  apt-get install -y --no-install-recommends   ca-certificates   wget   dpkg-dev   gcc   g++   libc6-dev   libssl-dev   libsystemd-dev   libzstd-dev   pkg-config   make;   arch="$(dpkg --print-architecture | awk -F- \'{ print $NF }\')";  case "$arch" in   \'amd64\' | \'arm64\') BUILD_WITH_MODULES=yes ;;   *) echo >&2 "Modules are NOT supported! unsupported architecture: \'$arch\'"; BUILD_WITH_MODULES=no ;;  esac;  if [ "$BUILD_WITH_MODULES" = "yes" ]; then   echo \'deb http://deb.debian.org/debian trixie-backports main\' > /etc/apt/sources.list.d/backports.list;   apt-get update;   apt-get install -y --no-install-recommends    git    cmake    python3    python3-pip    python3-venv    python3-dev    unzip    rsync    automake    autoconf    libtool    g++;   apt-get install -y --no-install-recommends clang-21 lld-21 llvm-21;   export PATH="/usr/lib/llvm-21/bin:$PATH";  fi;   rm -f /etc/apt/sources.list.d/backports.list;  rm -rf /var/lib/apt/lists/*;   wget -O redis.tar.gz "$REDIS_DOWNLOAD_URL";  echo "$REDIS_DOWNLOAD_SHA *redis.tar.gz" | sha256sum -c -;  mkdir -p /usr/src/redis;  tar -xzf redis.tar.gz -C /usr/src/redis --strip-components=1;  rm redis.tar.gz;  grep -E \'^ *createBoolConfig[(]"protected-mode",.*, *1 *,.*[)],$\' /usr/src/redis/src/config.c;  sed -ri \'s!^( *createBoolConfig[(]"protected-mode",.*, *)1( *,.*[)],)$!\\10\\2!\' /usr/src/redis/src/config.c;  grep -E \'^ *createBoolConfig[(]"protected-mode",.*, *0 *,.*[)],$\' /usr/src/redis/src/config.c;   gnuArch="$(dpkg-architecture --query DEB_BUILD_GNU_TYPE)";  extraJemallocConfigureFlags="--build=$gnuArch";  case "${arch##*-}" in   amd64 | i386 | x32) extraJemallocConfigureFlags="$extraJemallocConfigureFlags --with-lg-page=12" ;;   *) extraJemallocConfigureFlags="$extraJemallocConfigureFlags --with-lg-page=16" ;;  esac;  extraJemallocConfigureFlags="$extraJemallocConfigureFlags --with-lg-hugepage=21";  grep -F \'cd jemalloc && ./configure \' /usr/src/redis/deps/Makefile;  sed -ri \'s!cd jemalloc && ./configure !&\'"$extraJemallocConfigureFlags"\' !\' /usr/src/redis/deps/Makefile;  grep -F "cd jemalloc && ./configure $extraJemallocConfigureFlags " /usr/src/redis/deps/Makefile;   export BUILD_TLS=yes;  export BUILD_COMPRESSION=yes;  if [ "$BUILD_WITH_MODULES" = "yes" ]; then   export LTO=1;   make -C /usr/src/redis/modules install-rust INSTALL_RUST_TOOLCHAIN=yes;   make -C /usr/src/redis -j "$(nproc)" deploy;   make -C /usr/src/redis/modules uninstall-rust INSTALL_RUST_TOOLCHAIN=yes;  else   make -C /usr/src/redis -j "$(nproc)" deploy redis;  fi;  rm -r /usr/src/redis;   apt-mark auto \'.*\' > /dev/null;  [ -z "$savedAptMark" ] || apt-mark manual $savedAptMark > /dev/null;  find /usr/local -type f -executable -exec ldd \'{}\' \';\'   | awk \'/=>/ { so = $(NF-1); if (index(so, "/usr/local/") == 1) { next }; gsub("^/(usr/)?", "", so); printf "*%s\\n", so }\'   | sort -u   | xargs -r dpkg-query --search   | cut -d: -f1   | sort -u   | xargs -r apt-mark manual  ;  apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false;  rm -rf /var/cache/debconf/*;   redis-cli --version;  redis-server --version # buildkit',
-        sizeBytes: 75_800_000,
+        sizeBytes: 75_792_384,
         downloadSizeBytes: 29_031_255,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 39, 42, 0),
@@ -1032,7 +1037,7 @@ export const REDIS_LATEST: CatalogueImage = {
         digest: 'sha256:418502f07e213cc074090f79f6756a1f3beed7ab324ee0a32d179baacde45b29',
         createdBy:
           'RUN |2 REDIS_DOWNLOAD_URL=https://github.com/redis/redis/releases/download/8.12.2/redis-full-8.12.2.tar.gz REDIS_DOWNLOAD_SHA=29541480b7c953f555e18f0405fa3444a4df60e0140fcbfb7064d151b528d29a /bin/sh -c mkdir /data && chown redis:redis /data # buildkit',
-        sizeBytes: 8190,
+        sizeBytes: 8192,
         downloadSizeBytes: 97,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 39, 42, 0),
@@ -1041,7 +1046,7 @@ export const REDIS_LATEST: CatalogueImage = {
       {
         digest: 'sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1',
         createdBy: 'WORKDIR /data',
-        sizeBytes: 4100,
+        sizeBytes: 4096,
         downloadSizeBytes: 32,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 39, 42, 0),
@@ -1050,7 +1055,7 @@ export const REDIS_LATEST: CatalogueImage = {
       {
         digest: 'sha256:56e4631888c8b8a2f680afbac369e1bbb3f2c75926111ba019f70bf36b08c53a',
         createdBy: 'COPY docker-entrypoint.sh /usr/local/bin/ # buildkit',
-        sizeBytes: 24_600,
+        sizeBytes: 24_576,
         downloadSizeBytes: 2180,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 39, 42, 0),
@@ -1085,7 +1090,7 @@ export const REDIS_LATEST: CatalogueImage = {
       },
     ],
     contentSizeBytes: 61_000_000,
-    diskUsageBytes: 225_000_000,
+    diskUsageBytes: 224_879_870,
     createdAtMs: Date.UTC(2026, 11, 19, 2, 39, 42, 187),
     config: {
       env: {
@@ -1142,6 +1147,10 @@ export const REDIS_LATEST: CatalogueImage = {
       isLayer: false,
     },
   ],
+  removedManifestDigests: [
+    'sha256:2b35f3c18edf60c6c7ba74d3f1515c2bd975b1b7b67222d6f248f63bb123da7a',
+    'sha256:8695b239f96f136181bcf55e3ce0bd2c11fd6ad23bf772699b6b65777ac30373',
+  ],
   inspect: {
     createdText: '2026-12-19T02:39:42.187825243Z',
     comment: 'buildkit.dockerfile.v0',
@@ -1156,6 +1165,7 @@ export const REDIS_LATEST: CatalogueImage = {
       'sha256:cac4c162247ef89511049f02153fa9f8cdbecb80cac4d220db1df98f7cf67546',
     ],
     descriptorSizeBytes: 10_213,
+    stopSignal: '',
   },
   platforms: [
     {

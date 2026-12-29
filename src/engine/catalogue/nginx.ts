@@ -17,7 +17,7 @@ export const NGINX_ALPINE: CatalogueImage = {
       {
         digest: 'sha256:881fc932939efef04ca120ad44bbd2c0917851eb247aa4995428afb1e80ede17',
         createdBy: 'ADD alpine-minirootfs-3.24.4-x86_64.tar.gz / # buildkit',
-        sizeBytes: 9_090_000,
+        sizeBytes: 9_089_024,
         downloadSizeBytes: 3_853_673,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 10, 5, 18, 0, 28, 0),
@@ -72,7 +72,7 @@ export const NGINX_ALPINE: CatalogueImage = {
         digest: 'sha256:430378e043dfc6bdc0ed06a7621ef1ab1192a95592922e1628f76e02c31b6430',
         createdBy:
           'RUN /bin/sh -c set -x     && addgroup -g 101 -S nginx     && adduser -S -D -H -u 101 -h /var/cache/nginx -s /sbin/nologin -G nginx -g nginx nginx     && apkArch="$(cat /etc/apk/arch)"     && nginxPackages="         nginx=${NGINX_VERSION}-r${PKG_RELEASE}     "     && apk add --no-cache --virtual .checksum-deps         openssl     && case "$apkArch" in         x86_64|aarch64)             set -x             && KEY_SHA512="e09fa32f0a0eab2b879ccbbc4d0e4fb9751486eedda75e35fac65802cc9faa266425edf83e261137a2f4d16281ce2c1a5f4502930fe75154723da014214f0655"             && wget -O /tmp/nginx_signing.rsa.pub https://nginx.org/keys/nginx_signing.rsa.pub             && if echo "$KEY_SHA512 */tmp/nginx_signing.rsa.pub" | sha512sum -c -; then                 echo "key verification succeeded!";                 mv /tmp/nginx_signing.rsa.pub /etc/apk/keys/;             else                 echo "key verification failed!";                 exit 1;             fi             && DEPS=$(apk query --summarize depends --recursive --no-cache                        --repository "@nginxorg https://nginx.org/packages/mainline/alpine/v$(egrep -o \'^[0-9]+\\.[0-9]+\' /etc/alpine-release)/main"                        ${nginxPackages/=/@nginxorg=})             && apk add --no-cache $DEPS             && apk add --repositories-file /dev/null -X "https://nginx.org/packages/mainline/alpine/v$(egrep -o \'^[0-9]+\\.[0-9]+\' /etc/alpine-release)/main" --no-cache $nginxPackages             ;;         *)             set -x             && tempDir="$(mktemp -d)"             && chown nobody:nobody $tempDir             && apk add --no-cache --virtual .build-deps                 gcc                 libc-dev                 make                 openssl-dev                 pcre2-dev                 zlib-dev                 linux-headers                 bash                 alpine-sdk                 findutils                 curl             && su nobody -s /bin/sh -c "                 export HOME=${tempDir}                 && cd ${tempDir}                 && curl -f -L -O https://github.com/nginx/pkg-oss/archive/${NGINX_VERSION}-${PKG_RELEASE}.tar.gz                 && PKGOSSCHECKSUM=\\"f7147a0886d037c75b36f0637a973beb07bf93ff34dea2c6d817f0272ae0d1814b5fa25aa8cc46dc7c57f91d5a7804f58dc1eac5813701ecd78654a88bcc563c *${NGINX_VERSION}-${PKG_RELEASE}.tar.gz\\"                 && if [ \\"\\$(openssl sha512 -r ${NGINX_VERSION}-${PKG_RELEASE}.tar.gz)\\" = \\"\\$PKGOSSCHECKSUM\\" ]; then                     echo \\"pkg-oss tarball checksum verification succeeded!\\";                 else                     echo \\"pkg-oss tarball checksum verification failed!\\";                     exit 1;                 fi                 && tar xzvf ${NGINX_VERSION}-${PKG_RELEASE}.tar.gz                 && cd pkg-oss-${NGINX_VERSION}-${PKG_RELEASE}                 && cd alpine                 && make base                 && apk index --allow-untrusted -o ${tempDir}/packages/alpine/${apkArch}/APKINDEX.tar.gz ${tempDir}/packages/alpine/${apkArch}/*.apk                 && abuild-sign -k ${tempDir}/.abuild/abuild-key.rsa ${tempDir}/packages/alpine/${apkArch}/APKINDEX.tar.gz                 "             && cp ${tempDir}/.abuild/abuild-key.rsa.pub /etc/apk/keys/             && apk del --no-network .build-deps             && DEPS=$(apk query --summarize depends --recursive --no-cache                        --repository "@nginxorg ${tempDir}/packages/alpine/"                        ${nginxPackages/=/@nginxorg=})             && apk add --no-cache $DEPS             && apk add --repositories-file /dev/null -X ${tempDir}/packages/alpine/ --no-cache $nginxPackages             ;;     esac     && apk del --no-network .checksum-deps     && if [ -n "$tempDir" ]; then rm -rf "$tempDir"; fi     && if [ -f "/etc/apk/keys/abuild-key.rsa.pub" ]; then rm -f /etc/apk/keys/abuild-key.rsa.pub; fi     && apk add --no-cache gettext-envsubst     && apk add --no-cache tzdata     && ln -sf /dev/stdout /var/log/nginx/access.log     && ln -sf /dev/stderr /var/log/nginx/error.log     && mkdir /docker-entrypoint.d # buildkit',
-        sizeBytes: 11_900_000,
+        sizeBytes: 11_874_304,
         downloadSizeBytes: 4_422_386,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 9, 21, 14, 51, 0),
@@ -81,7 +81,7 @@ export const NGINX_ALPINE: CatalogueImage = {
       {
         digest: 'sha256:a9c6fa43bf1ae56f54dbccd12b96f0a67371ae28159b4ae608383c15b00bd236',
         createdBy: 'COPY docker-entrypoint.sh / # buildkit',
-        sizeBytes: 8190,
+        sizeBytes: 8192,
         downloadSizeBytes: 629,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 9, 21, 14, 51, 0),
@@ -90,7 +90,7 @@ export const NGINX_ALPINE: CatalogueImage = {
       {
         digest: 'sha256:f4ebd0cf185181b4c5416519ddb686fae01a555cfb150abdf52c959722acd366',
         createdBy: 'COPY 10-listen-on-ipv6-by-default.sh /docker-entrypoint.d # buildkit',
-        sizeBytes: 12_300,
+        sizeBytes: 12_288,
         downloadSizeBytes: 964,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 9, 21, 14, 51, 0),
@@ -99,7 +99,7 @@ export const NGINX_ALPINE: CatalogueImage = {
       {
         digest: 'sha256:d72716520005da427f2d4eb2a1e45f3f21b701271fbcb92bbda80f68cbace716',
         createdBy: 'COPY 15-local-resolvers.envsh /docker-entrypoint.d # buildkit',
-        sizeBytes: 12_300,
+        sizeBytes: 12_288,
         downloadSizeBytes: 405,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 9, 21, 14, 51, 0),
@@ -108,7 +108,7 @@ export const NGINX_ALPINE: CatalogueImage = {
       {
         digest: 'sha256:efd59dbee6cb702d814d3a51dcd15d00675045e4734b90aef6135ce7b6734449',
         createdBy: 'COPY 20-envsubst-on-templates.sh /docker-entrypoint.d # buildkit',
-        sizeBytes: 12_300,
+        sizeBytes: 12_288,
         downloadSizeBytes: 1211,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 9, 21, 14, 51, 0),
@@ -117,7 +117,7 @@ export const NGINX_ALPINE: CatalogueImage = {
       {
         digest: 'sha256:1dbf173d44d834182da9fc2e8ef156a46b9ca75783b215e6eaa7b7268b0106d2',
         createdBy: 'COPY 30-tune-worker-processes.sh /docker-entrypoint.d # buildkit',
-        sizeBytes: 16_400,
+        sizeBytes: 16_384,
         downloadSizeBytes: 1398,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 9, 21, 14, 51, 0),
@@ -190,7 +190,7 @@ export const NGINX_ALPINE: CatalogueImage = {
         digest: 'sha256:2059805b74b570b36395a65a45f8a46bb7d961349e21830a7b6ed4b17b3ce684',
         createdBy:
           'RUN /bin/sh -c set -x     && apkArch="$(cat /etc/apk/arch)"     && nginxPackages="         nginx=${NGINX_VERSION}-r${PKG_RELEASE}         nginx-module-xslt=${NGINX_VERSION}-r${DYNPKG_RELEASE}         nginx-module-geoip=${NGINX_VERSION}-r${DYNPKG_RELEASE}         nginx-module-image-filter=${NGINX_VERSION}-r${DYNPKG_RELEASE}         nginx-module-njs=${NGINX_VERSION}.${NJS_VERSION}-r${NJS_RELEASE}         nginx-module-acme=${NGINX_VERSION}.${ACME_VERSION}-r${PKG_RELEASE}     "     && apk add --no-cache --virtual .checksum-deps         openssl     && case "$apkArch" in         x86_64|aarch64)             apk add -X "https://nginx.org/packages/mainline/alpine/v$(egrep -o \'^[0-9]+\\.[0-9]+\' /etc/alpine-release)/main" --no-cache $nginxPackages             ;;         *)             set -x             && tempDir="$(mktemp -d)"             && chown nobody:nobody $tempDir             && apk add --no-cache --virtual .build-deps                 gcc                 libc-dev                 make                 openssl-dev                 pcre2-dev                 zlib-dev                 linux-headers                 libxslt-dev                 gd-dev                 geoip-dev                 libedit-dev                 bash                 alpine-sdk                 findutils                 curl                 cargo                 clang-libclang             && su nobody -s /bin/sh -c "                 export HOME=${tempDir}                 && cd ${tempDir}                 && curl -f -L -O https://github.com/nginx/pkg-oss/archive/${NGINX_VERSION}-${PKG_RELEASE}.tar.gz                 && PKGOSSCHECKSUM=\\"f7147a0886d037c75b36f0637a973beb07bf93ff34dea2c6d817f0272ae0d1814b5fa25aa8cc46dc7c57f91d5a7804f58dc1eac5813701ecd78654a88bcc563c *${NGINX_VERSION}-${PKG_RELEASE}.tar.gz\\"                 && if [ \\"\\$(openssl sha512 -r ${NGINX_VERSION}-${PKG_RELEASE}.tar.gz)\\" = \\"\\$PKGOSSCHECKSUM\\" ]; then                     echo \\"pkg-oss tarball checksum verification succeeded!\\";                 else                     echo \\"pkg-oss tarball checksum verification failed!\\";                     exit 1;                 fi                 && tar xzvf ${NGINX_VERSION}-${PKG_RELEASE}.tar.gz                 && cd pkg-oss-${NGINX_VERSION}-${PKG_RELEASE}                 && cd alpine                 && export BUILDTARGET=\\"module-geoip module-image-filter module-njs module-xslt module-acme\\"                 && if [ \\"\\$(apk --print-arch)\\" = \\"armhf\\" ]; then BUILDTARGET=\\"\\$( echo \\$BUILDTARGET | sed \'s,module-acme,,\' )\\"; fi                 && make \\$BUILDTARGET                 && apk index --allow-untrusted -o ${tempDir}/packages/alpine/${apkArch}/APKINDEX.tar.gz ${tempDir}/packages/alpine/${apkArch}/*.apk                 && abuild-sign -k ${tempDir}/.abuild/abuild-key.rsa ${tempDir}/packages/alpine/${apkArch}/APKINDEX.tar.gz                 "             && cp ${tempDir}/.abuild/abuild-key.rsa.pub /etc/apk/keys/             && apk del --no-network .build-deps             && if [ "$apkArch" = "armhf" ]; then nginxPackages="$( echo $nginxPackages | sed \'s,nginx-module-acme=.*,,\')"; fi             && apk add -X ${tempDir}/packages/alpine/ --no-cache $nginxPackages             ;;     esac     && apk del --no-network .checksum-deps     && if [ -n "$tempDir" ]; then rm -rf "$tempDir"; fi     && if [ -f "/etc/apk/keys/abuild-key.rsa.pub" ]; then rm -f /etc/apk/keys/abuild-key.rsa.pub; fi     && apk add --no-cache curl ca-certificates # buildkit',
-        sizeBytes: 52_300_000,
+        sizeBytes: 52_330_496,
         downloadSizeBytes: 20_511_227,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 9, 21, 18, 33, 0),
@@ -198,7 +198,7 @@ export const NGINX_ALPINE: CatalogueImage = {
       },
     ],
     contentSizeBytes: 29_700_000,
-    diskUsageBytes: 103_000_000,
+    diskUsageBytes: 103_055_215,
     createdAtMs: Date.UTC(2026, 11, 9, 21, 18, 33, 198),
     config: {
       env: {
@@ -266,6 +266,10 @@ export const NGINX_ALPINE: CatalogueImage = {
       isLayer: false,
     },
   ],
+  removedManifestDigests: [
+    'sha256:fce2b71d84902b403d4049ba71a7d04131a6f22e9d3229bca6bbd9e9bb367b3e',
+    'sha256:a0ec32abb9f43888bf6f581c11464ca7d4eb3a6fd07f0cbb884605614793cee1',
+  ],
   inspect: {
     createdText: '2026-12-09T21:18:33.198352844Z',
     comment: 'buildkit.dockerfile.v0',
@@ -281,6 +285,7 @@ export const NGINX_ALPINE: CatalogueImage = {
       'sha256:93fcd1b9836f63dbb1ce4eb0ac2aa20d72a5ca68cbc3dc5a899cacded2ab5101',
     ],
     descriptorSizeBytes: 10_349,
+    stopSignal: 'SIGQUIT',
   },
   platforms: [
     {
@@ -892,6 +897,20 @@ export const NGINX_ALPINE: CatalogueImage = {
       group: 'root',
       modifiedAtMs: 1_793_870_342_000,
     },
+    '/run/lock': {
+      kind: 'directory',
+      mode: 'drwxr-xr-x',
+      owner: 'root',
+      group: 'root',
+      modifiedAtMs: 1_793_870_342_000,
+    },
+    '/var/cache/nginx': {
+      kind: 'directory',
+      mode: 'drwxr-xr-x',
+      owner: 'root',
+      group: 'root',
+      modifiedAtMs: 1_796_850_890_000,
+    },
     '/sbin': {
       kind: 'directory',
       mode: 'drwxr-xr-x',
@@ -1083,6 +1102,8 @@ export const NGINX_ALPINE: CatalogueImage = {
   },
   listedDirectories: [
     '/',
+    '/run',
+    '/var/cache/nginx',
     '/etc',
     '/tmp',
     '/root',
@@ -1096,6 +1117,8 @@ export const NGINX_ALPINE: CatalogueImage = {
     '/docker-entrypoint.d',
   ],
   linkCounts: {
+    '/run/lock': 2,
+    '/var/cache/nginx': 2,
     '/': 1,
     '/bin': 2,
     '/dev': 5,
@@ -1166,7 +1189,7 @@ export const NGINX_LATEST: CatalogueImage = {
       {
         digest: 'sha256:95e67d9a68c49a4851abf3fb57c4ce47e2062edebb16dd0a4bd711b40f37a13b',
         createdBy: "# debian.sh --arch 'amd64' out/ 'trixie' '@1797552000'",
-        sizeBytes: 88_000_000,
+        sizeBytes: 87_961_600,
         downloadSizeBytes: 29_929_815,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 18, 0, 0, 0, 0),
@@ -1239,7 +1262,7 @@ export const NGINX_LATEST: CatalogueImage = {
         digest: 'sha256:d91fe17b82dc7f0699fdcde4ec180c7ac41f93fa8f20e8b01f1aeeaf01b4e2b4',
         createdBy:
           'RUN /bin/sh -c set -x     && groupadd --system --gid 101 nginx     && useradd --system --gid nginx --no-create-home --home /nonexistent --comment "nginx user" --shell /bin/false --uid 101 nginx     && apt-get update     && apt-get install --no-install-recommends --no-install-suggests -y gnupg1 ca-certificates     &&     NGINX_GPGKEYS="573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62 8540A6F18833A80E9C1653A42FD21310B49F6B46 9E9BE90EACBCDE69FE9B204CBCDCD8A38D88A2B3";     NGINX_GPGKEY_PATH=/etc/apt/keyrings/nginx-archive-keyring.gpg;     export GNUPGHOME="$(mktemp -d)";     found=\'\';     for NGINX_GPGKEY in $NGINX_GPGKEYS; do     for server in         hkp://keyserver.ubuntu.com:80         pgp.mit.edu     ; do         echo "Fetching GPG key $NGINX_GPGKEY from $server";         gpg1 --batch --keyserver "$server" --keyserver-options timeout=10 --recv-keys "$NGINX_GPGKEY" && found=yes && break;     done;     test -z "$found" && echo >&2 "error: failed to fetch GPG key $NGINX_GPGKEY" && exit 1;     done;     gpg1 --batch --export $NGINX_GPGKEYS > "$NGINX_GPGKEY_PATH" ;     rm -rf "$GNUPGHOME";     apt-get remove --purge --auto-remove -y gnupg1 && rm -rf /var/lib/apt/lists/*     && dpkgArch="$(dpkg --print-architecture)"     && nginxPackages="         nginx=${NGINX_VERSION}-${PKG_RELEASE}         nginx-module-xslt=${NGINX_VERSION}-${DYNPKG_RELEASE}         nginx-module-geoip=${NGINX_VERSION}-${DYNPKG_RELEASE}         nginx-module-image-filter=${NGINX_VERSION}-${DYNPKG_RELEASE}         nginx-module-njs=${NGINX_VERSION}+${NJS_VERSION}-${NJS_RELEASE}         nginx-module-acme=${NGINX_VERSION}+${ACME_VERSION}-${PKG_RELEASE}     "     && case "$dpkgArch" in         amd64|arm64)             echo "deb [signed-by=$NGINX_GPGKEY_PATH] https://nginx.org/packages/mainline/debian/ trixie nginx" >> /etc/apt/sources.list.d/nginx.list             && apt-get update             ;;         *)             tempDir="$(mktemp -d)"             && chmod 777 "$tempDir"                         && savedAptMark="$(apt-mark showmanual)"                         && apt-get update             && apt-get install --no-install-recommends --no-install-suggests -y                 cargo                 curl                 devscripts                 equivs                 git                 libxml2-utils                 lsb-release                 xsltproc             && (                 cd "$tempDir"                 && export CARGO_HOME="$tempDir/.cargo"                 && REVISION="${NGINX_VERSION}-${PKG_RELEASE}"                 && REVISION=${REVISION%~*}                 && curl -f -L -O https://github.com/nginx/pkg-oss/archive/${REVISION}.tar.gz                 && PKGOSSCHECKSUM="f7147a0886d037c75b36f0637a973beb07bf93ff34dea2c6d817f0272ae0d1814b5fa25aa8cc46dc7c57f91d5a7804f58dc1eac5813701ecd78654a88bcc563c *${REVISION}.tar.gz"                 && if [ "$(openssl sha512 -r ${REVISION}.tar.gz)" = "$PKGOSSCHECKSUM" ]; then                     echo "pkg-oss tarball checksum verification succeeded!";                 else                     echo "pkg-oss tarball checksum verification failed!";                     exit 1;                 fi                 && tar xzvf ${REVISION}.tar.gz                 && cd pkg-oss-${REVISION}                 && cd debian                 && for target in base module-geoip module-image-filter module-njs module-xslt module-acme; do                     make rules-$target;                     mk-build-deps --install --tool="apt-get -o Debug::pkgProblemResolver=yes --no-install-recommends --yes"                         debuild-$target/nginx-$NGINX_VERSION/debian/control;                 done                 && make base module-geoip module-image-filter module-njs module-xslt module-acme             )                         && apt-mark showmanual | xargs apt-mark auto > /dev/null             && { [ -z "$savedAptMark" ] || apt-mark manual $savedAptMark; }                         && ls -lAFh "$tempDir"             && ( cd "$tempDir" && dpkg-scanpackages . > Packages )             && grep \'^Package: \' "$tempDir/Packages"             && echo "deb [ trusted=yes ] file://$tempDir ./" > /etc/apt/sources.list.d/temp.list             && apt-get -o Acquire::GzipIndexes=false update             ;;     esac         && apt-get install --no-install-recommends --no-install-suggests -y                         $nginxPackages                         gettext-base                         curl     && apt-get remove --purge --auto-remove -y && rm -rf /var/lib/apt/lists/* /etc/apt/sources.list.d/nginx.list         && if [ -n "$tempDir" ]; then         apt-get purge -y --auto-remove         && rm -rf "$tempDir" /etc/apt/sources.list.d/temp.list;     fi     && ln -sf /dev/stdout /var/log/nginx/access.log     && ln -sf /dev/stderr /var/log/nginx/error.log     && mkdir /docker-entrypoint.d # buildkit',
-        sizeBytes: 88_900_000,
+        sizeBytes: 88_944_640,
         downloadSizeBytes: 34_100_658,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 17, 17, 0),
@@ -1248,7 +1271,7 @@ export const NGINX_LATEST: CatalogueImage = {
       {
         digest: 'sha256:ab565037da215401f6f4551f83fa888d7b1e755492a5227315fc922851e9c7f3',
         createdBy: 'COPY docker-entrypoint.sh / # buildkit',
-        sizeBytes: 8190,
+        sizeBytes: 8192,
         downloadSizeBytes: 628,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 17, 17, 0),
@@ -1257,7 +1280,7 @@ export const NGINX_LATEST: CatalogueImage = {
       {
         digest: 'sha256:147fd8b14fd093f531a20271c834ee0c2aa9908eae291c0e284bea1804e4c5ed',
         createdBy: 'COPY 10-listen-on-ipv6-by-default.sh /docker-entrypoint.d # buildkit',
-        sizeBytes: 12_300,
+        sizeBytes: 12_288,
         downloadSizeBytes: 962,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 17, 17, 0),
@@ -1266,7 +1289,7 @@ export const NGINX_LATEST: CatalogueImage = {
       {
         digest: 'sha256:220eb3f9e8fb47cfa00f4ab0f9b894de9f683476127acec5b9d1b2c326ff2427',
         createdBy: 'COPY 15-local-resolvers.envsh /docker-entrypoint.d # buildkit',
-        sizeBytes: 12_300,
+        sizeBytes: 12_288,
         downloadSizeBytes: 404,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 17, 17, 0),
@@ -1275,7 +1298,7 @@ export const NGINX_LATEST: CatalogueImage = {
       {
         digest: 'sha256:c87a3ba02c07a27221dc65d76a08dc28a1e090a53c42318040c4fba280566219',
         createdBy: 'COPY 20-envsubst-on-templates.sh /docker-entrypoint.d # buildkit',
-        sizeBytes: 12_300,
+        sizeBytes: 12_288,
         downloadSizeBytes: 1210,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 17, 17, 0),
@@ -1284,7 +1307,7 @@ export const NGINX_LATEST: CatalogueImage = {
       {
         digest: 'sha256:5a65bce0453a8bc036e3a85ef58bbde6fb52c7ae1bce040943c54d27d3fdacd5',
         createdBy: 'COPY 30-tune-worker-processes.sh /docker-entrypoint.d # buildkit',
-        sizeBytes: 16_400,
+        sizeBytes: 16_384,
         downloadSizeBytes: 1397,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 17, 17, 0),
@@ -1328,7 +1351,7 @@ export const NGINX_LATEST: CatalogueImage = {
       },
     ],
     contentSizeBytes: 66_900_000,
-    diskUsageBytes: 244_000_000,
+    diskUsageBytes: 243_892_999,
     createdAtMs: Date.UTC(2026, 11, 19, 2, 17, 17, 916),
     config: {
       env: {
@@ -1392,6 +1415,10 @@ export const NGINX_LATEST: CatalogueImage = {
       isLayer: false,
     },
   ],
+  removedManifestDigests: [
+    'sha256:144b24fd704def7924df78fac0fc838b95c576bdf332d36884b285eca2a010ad',
+    'sha256:912af3c9c9073ec9f3f1dc45c7eda0c3ee21a862a87c52d4dc5260e049b6ee6c',
+  ],
   inspect: {
     createdText: '2026-12-19T02:17:17.916414205Z',
     comment: 'buildkit.dockerfile.v0',
@@ -1406,6 +1433,7 @@ export const NGINX_LATEST: CatalogueImage = {
       'sha256:71c7f081c820e825bbdba0938bd16994f2bb032b0c31654575eb3022b12776ab',
     ],
     descriptorSizeBytes: 10_236,
+    stopSignal: 'SIGQUIT',
   },
   platforms: [
     {
@@ -2262,6 +2290,20 @@ export const NGINX_LATEST: CatalogueImage = {
       group: 'root',
       modifiedAtMs: 1_797_552_000_000,
     },
+    '/run/lock': {
+      kind: 'directory',
+      mode: 'drwxrwxrwt',
+      owner: 'root',
+      group: 'root',
+      modifiedAtMs: 1_797_552_000_000,
+    },
+    '/var/cache/nginx': {
+      kind: 'directory',
+      mode: 'drwxr-xr-x',
+      owner: 'root',
+      group: 'root',
+      modifiedAtMs: 1_796_234_971_000,
+    },
     '/sbin': {
       kind: 'symlink',
       owner: 'root',
@@ -2488,6 +2530,8 @@ export const NGINX_LATEST: CatalogueImage = {
   },
   listedDirectories: [
     '/',
+    '/run',
+    '/var/cache/nginx',
     '/etc',
     '/etc/skel',
     '/tmp',
@@ -2502,6 +2546,8 @@ export const NGINX_LATEST: CatalogueImage = {
     '/docker-entrypoint.d',
   ],
   linkCounts: {
+    '/run/lock': 2,
+    '/var/cache/nginx': 2,
     '/': 1,
     '/boot': 2,
     '/dev': 5,

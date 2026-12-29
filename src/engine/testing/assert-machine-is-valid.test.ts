@@ -67,7 +67,13 @@ describe('assertMachineIsValid', () => {
   });
 
   it('rule 3: two running containers cannot publish the same host port', () => {
-    const port = { hostIp: '0.0.0.0', hostPort: 8080, containerPort: 80, protocol: 'tcp' as const };
+    const port = {
+      hostIp: '0.0.0.0',
+      hostPort: 8080,
+      containerPort: 80,
+      protocol: 'tcp' as const,
+      binding: null,
+    };
     const first = running('web', { ports: [port] });
     const second = running('web2', { id: 'second', ports: [port] });
     const machine = machineWith({ images: [image], containers: [first, second] });
@@ -76,7 +82,13 @@ describe('assertMachineIsValid', () => {
   });
 
   it('rule 3: a created container may name a port that is taken', () => {
-    const port = { hostIp: '0.0.0.0', hostPort: 8080, containerPort: 80, protocol: 'tcp' as const };
+    const port = {
+      hostIp: '0.0.0.0',
+      hostPort: 8080,
+      containerPort: 80,
+      protocol: 'tcp' as const,
+      binding: null,
+    };
     const first = running('web', { ports: [port] });
     const second = createTestContainer(image, { id: 'second', name: 'web2', ports: [port] });
 
@@ -129,7 +141,7 @@ describe('assertMachineIsValid', () => {
     });
     const machine = machineWith({ images: [image], containers: [noStart, noFinish] });
 
-    expectBroken(machine, 'running container web has the wrong start or finish time');
+    expectBroken(machine, 'running container web has no start time');
     expectBroken(machine, 'exited container old lacks a start or finish time');
     expectBroken(machine, 'exited container old has no exit code');
   });
@@ -165,6 +177,8 @@ describe('assertMachineIsValid', () => {
         currentDirectory: '/',
         isMainProcess: false,
         lastExitCode: 0,
+        user: '',
+        env: {},
       },
     });
 

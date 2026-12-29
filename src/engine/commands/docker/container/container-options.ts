@@ -1,7 +1,7 @@
 import { hostFileView, lookUp } from '../../../files/file-view';
 import { resolvePath } from '../../../files/paths';
 import type { OptionDefinition, ParsedCommand } from '../../../types/command';
-import type { Machine, PublishedPort, RestartPolicy } from '../../../types/machine';
+import type { Machine, PortBinding, PublishedPort, RestartPolicy } from '../../../types/machine';
 
 /*
  * The options of "docker run" and "docker create", read into the container the
@@ -35,8 +35,10 @@ export const RUN_OPTIONS: readonly OptionDefinition[] = [
 ];
 
 /** The simulated host, from 08-simulator-spec.md section 11. */
-const HOST_CPUS = 4;
-const MINIMUM_MEMORY_BYTES = 6 * 1024 * 1024;
+export const HOST_CPUS = 4;
+/** The simulated host's memory, from 08-simulator-spec.md, section 11. */
+export const HOST_MEMORY_BYTES = 8 * 1024 ** 3;
+export const MINIMUM_MEMORY_BYTES = 6 * 1024 * 1024;
 const PULL_POLICIES = ['always', 'missing', 'never'] as const;
 
 export type PullPolicy = (typeof PULL_POLICIES)[number];
@@ -47,6 +49,8 @@ export interface PortRequest {
   hostPort: number | null;
   containerPort: number;
   protocol: 'tcp' | 'udp';
+  /** What was typed, for "docker inspect". Null for a port that "-P" adds. */
+  binding: PortBinding | null;
 }
 
 export interface ContainerRequest {
@@ -148,6 +152,7 @@ function readPort(text: string): PortRequest {
     hostPort: hostText === '' ? null : readPortNumber(hostText, 'hostPort'),
     containerPort: readPortNumber(containerText, 'containerPort'),
     protocol: protocolText,
+    binding: { hostIp: ipText, hostPort: hostText },
   };
 }
 
@@ -181,8 +186,17 @@ function readEnvironment(options: OptionValues, machine: Machine): Record<string
   for (const path of listOption(options['env-file'])) {
     Object.assign(environment, readEnvFile(path, machine));
   }
+  return { ...environment, ...readEnvironmentList(listOption(options['env']), machine) };
+}
+
+/** The "-e" values of "docker run" and "docker exec", in the order they were typed. */
+export function readEnvironmentList(
+  entries: readonly string[],
+  machine: Machine,
+): Record<string, string> {
+  const environment: Record<string, string> = {};
   const hostEnvironment = machine.sessions[0].env;
-  for (const entry of listOption(options['env'])) {
+  for (const entry of entries) {
     const separator = entry.indexOf('=');
     if (separator !== -1) {
       environment[entry.slice(0, separator)] = entry.slice(separator + 1);
@@ -263,6 +277,22 @@ function readCpus(value: OptionValues[string] | undefined): number | null {
   return value;
 }
 
+/** A restart policy as "docker update --restart" reads it, or the error Docker gives. */
+export function parseRestartPolicy(
+  text: string,
+):
+  | { kind: 'policy'; policy: RestartPolicy }
+  | { kind: 'daemon-error' | 'client-error'; message: string } {
+  try {
+    return { kind: 'policy', policy: readRestartPolicy(text) };
+  } catch (error) {
+    if (error instanceof ReadingStop && error.reading.kind !== 'unsupported') {
+      return { kind: error.reading.kind, message: error.reading.message };
+    }
+    throw error;
+  }
+}
+
 function readRestartPolicy(text: string | null): RestartPolicy {
   if (text === null || text === 'no') {
     return { kind: 'no' };
@@ -312,15 +342,7 @@ export function choosePorts(
 ): PublishedPort[] {
   const wanted: PortRequest[] = [...requests];
   if (publishesAll) {
-    for (const exposed of exposedPorts) {
-      const [port = '', protocol = 'tcp'] = exposed.split('/');
-      wanted.push({
-        hostIp: '0.0.0.0',
-        hostPort: null,
-        containerPort: Number(port),
-        protocol: protocol === 'udp' ? 'udp' : 'tcp',
-      });
-    }
+    wanted.push(...portsOfPublishAll(requests, exposedPorts));
   }
   const used = new Set(takenPorts);
   return wanted.map((request) => {
@@ -328,6 +350,26 @@ export function choosePorts(
     used.add(hostPort);
     return { ...request, hostPort };
   });
+}
+
+/** "-P" publishes each exposed port that "-p" did not already publish. */
+function portsOfPublishAll(
+  requests: readonly PortRequest[],
+  exposedPorts: readonly string[],
+): PortRequest[] {
+  const added: PortRequest[] = [];
+  for (const exposed of exposedPorts) {
+    const [port = '', protocolText = 'tcp'] = exposed.split('/');
+    const containerPort = Number(port);
+    const protocol = protocolText === 'udp' ? 'udp' : 'tcp';
+    const isRequested = requests.some(
+      (request) => request.containerPort === containerPort && request.protocol === protocol,
+    );
+    if (!isRequested) {
+      added.push({ hostIp: '0.0.0.0', hostPort: null, containerPort, protocol, binding: null });
+    }
+  }
+  return added;
 }
 
 /** Docker hands out free ports from 32768 up, as "docker port pub" shows. */

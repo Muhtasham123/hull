@@ -93,6 +93,8 @@ export interface ShellCommandContext {
   terminalColumns: number;
   /** False when the output goes into a pipe or a file. "ls" prints columns only to a terminal. */
   isTerminal: boolean;
+  /** The lines the host's bash remembers, oldest first, this one last. Empty in a container. */
+  history: readonly string[];
   /** Plans another command, word by word, on a given machine, for "xargs". */
   planWords: (words: readonly string[], stdin: string | null, machine: Machine) => CommandPlan;
 }

@@ -57,6 +57,8 @@ export class SessionShell {
   constructor(
     private readonly machine: Machine,
     private readonly terminalColumns: number,
+    /** The lines the host's bash remembers, for "history". */
+    private readonly history: readonly string[] = [],
   ) {
     this.session = activeSessionOf(machine);
   }
@@ -93,7 +95,8 @@ export class SessionShell {
     if (this.session.kind === 'host') {
       return this.session.env[name] ?? this.session.shellVariables[name];
     }
-    return processEnvironment(this.containerOf(this.session), {})[name];
+    const { env, user } = this.session;
+    return processEnvironment(this.containerOf(this.session), env, user)[name];
   }
 
   homeDirectory(): string {
@@ -154,8 +157,9 @@ export class SessionShell {
       env: session.env,
       terminalColumns: this.terminalColumns,
       isTerminal: input.isTerminal,
+      history: this.history,
       planWords: (words, stdin, nextMachine) => {
-        const shell = new SessionShell(nextMachine, this.terminalColumns);
+        const shell = new SessionShell(nextMachine, this.terminalColumns, this.history);
         const result = shell.planCommand(words, { stdin, isTerminal: false, nowMs: input.nowMs });
         return result.kind === 'planned' ? result.plan : planUnsupported(nextMachine, result.what);
       },
@@ -241,9 +245,9 @@ export class SessionShell {
       nowMs: input.nowMs,
       isTerminal: input.isTerminal,
       terminalColumns: this.terminalColumns,
-      user: container.user,
+      user: session.user,
       workingDir: session.currentDirectory,
-      extraEnv: {},
+      extraEnv: session.env,
       stdin: input.stdin,
       shellName: session.shell,
     };

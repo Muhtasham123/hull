@@ -17,7 +17,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
       {
         digest: 'sha256:95e67d9a68c49a4851abf3fb57c4ce47e2062edebb16dd0a4bd711b40f37a13b',
         createdBy: "# debian.sh --arch 'amd64' out/ 'trixie' '@1797552000'",
-        sizeBytes: 88_000_000,
+        sizeBytes: 87_961_600,
         downloadSizeBytes: 29_929_815,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 18, 0, 0, 0, 0),
@@ -27,7 +27,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
         digest: 'sha256:0347c1bf629e9ee8d97c909f5c30613e0f54147dce236120bec0b8a183eb8ebc',
         createdBy:
           "RUN /bin/sh -c set -eux;  groupadd -r postgres --gid=999;  useradd -r -g postgres --uid=999 --home-dir=/var/lib/postgresql --shell=/bin/bash postgres;   install --verbose --directory --owner postgres --group postgres --mode 1777 /var/lib/postgresql;   install --verbose --directory --owner postgres --group postgres --mode 3777 /run/postgresql;   mkdir -p /usr/local/lib/tmpfiles.d;  printf '%s\\n'   'd /var/lib/postgresql 1777 postgres postgres'   'd /run/postgresql 3777 postgres postgres'   > /usr/local/lib/tmpfiles.d/postgresql-common.conf # buildkit",
-        sizeBytes: 81_900,
+        sizeBytes: 81_920,
         downloadSizeBytes: 1328,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 30, 19, 0),
@@ -37,7 +37,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
         digest: 'sha256:1ad96e3d26bbf588bc3b392097271d321d47160636d4ada8a10705f2352fc40a',
         createdBy:
           'RUN /bin/sh -c set -ex;  apt-get update;  apt-get install -y --no-install-recommends   gnupg   less  ;  rm -rf /var/lib/apt/lists/* # buildkit',
-        sizeBytes: 16_900_000,
+        sizeBytes: 16_941_056,
         downloadSizeBytes: 6_443_102,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 30, 25, 0),
@@ -56,7 +56,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
         digest: 'sha256:dac87e3a267d6b22c3c512d60c71b366474ac2779e8bf6e29b4d45a892ec51b0',
         createdBy:
           'RUN /bin/sh -c set -eux;  savedAptMark="$(apt-mark showmanual)";  apt-get update;  apt-get install -y --no-install-recommends ca-certificates wget;  rm -rf /var/lib/apt/lists/*;  dpkgArch="$(dpkg --print-architecture | awk -F- \'{ print $NF }\')";  wget -O /usr/local/bin/gosu "https://github.com/tianon/gosu/releases/download/$GOSU_VERSION/gosu-$dpkgArch";  wget -O /usr/local/bin/gosu.asc "https://github.com/tianon/gosu/releases/download/$GOSU_VERSION/gosu-$dpkgArch.asc";  export GNUPGHOME="$(mktemp -d)";  gpg --batch --keyserver hkps://keys.openpgp.org --recv-keys B42F6819007F00F88E364FD4036A9C25BF357DD4;  gpg --batch --verify /usr/local/bin/gosu.asc /usr/local/bin/gosu;  gpgconf --kill all;  rm -rf "$GNUPGHOME" /usr/local/bin/gosu.asc;  apt-mark auto \'.*\' > /dev/null;  [ -z "$savedAptMark" ] || apt-mark manual $savedAptMark > /dev/null;  apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false;  chmod +x /usr/local/bin/gosu;  gosu --version;  gosu nobody true # buildkit',
-        sizeBytes: 3_760_000,
+        sizeBytes: 3_756_032,
         downloadSizeBytes: 1_261_762,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 30, 32, 0),
@@ -66,7 +66,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
         digest: 'sha256:3bf7f1cb790c4c7a2de71ebbfea307736cce8695617ca1b3620b6962886da9c9',
         createdBy:
           "RUN /bin/sh -c set -eux;  if [ -f /etc/dpkg/dpkg.cfg.d/docker ]; then   grep -q '/usr/share/locale' /etc/dpkg/dpkg.cfg.d/docker;   sed -ri '/\\/usr\\/share\\/locale/d' /etc/dpkg/dpkg.cfg.d/docker;   ! grep -q '/usr/share/locale' /etc/dpkg/dpkg.cfg.d/docker;  fi;  apt-get update; apt-get install -y --no-install-recommends locales; rm -rf /var/lib/apt/lists/*;  echo 'en_US.UTF-8 UTF-8' >> /etc/locale.gen;  locale-gen;  locale -a | grep 'en_US.utf8' # buildkit",
-        sizeBytes: 27_300_000,
+        sizeBytes: 27_308_032,
         downloadSizeBytes: 8_207_742,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 30, 37, 0),
@@ -85,7 +85,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
         digest: 'sha256:d80ce70e30389e7dd6514d3504217e47f8fd1c5d40d0ce09223443c62ce0e8c4',
         createdBy:
           'RUN /bin/sh -c set -eux;  apt-get update;  apt-get install -y --no-install-recommends   libnss-wrapper   xz-utils   zstd  ;  rm -rf /var/lib/apt/lists/* # buildkit',
-        sizeBytes: 3_830_000,
+        sizeBytes: 3_829_760,
         downloadSizeBytes: 1_312_192,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 30, 40, 0),
@@ -94,7 +94,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
       {
         digest: 'sha256:fb4ee8d51eafff00ddc714f2471ecc1d95889cb842a7bcdd877f1956a375a921',
         createdBy: 'RUN /bin/sh -c mkdir /docker-entrypoint-initdb.d # buildkit',
-        sizeBytes: 8190,
+        sizeBytes: 8192,
         downloadSizeBytes: 116,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 30, 40, 0),
@@ -104,7 +104,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
         digest: 'sha256:46f3d694b4cda45c64a9c6746189012f0c8918cc1e0be6294379757013e4880a',
         createdBy:
           'RUN /bin/sh -c set -ex;  key=\'B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8\';  export GNUPGHOME="$(mktemp -d)";  mkdir -p /usr/local/share/keyrings/;  gpg --batch --keyserver keyserver.ubuntu.com --recv-keys "$key";  gpg --batch --export --armor "$key" > /usr/local/share/keyrings/postgres.gpg.asc;  gpgconf --kill all;  rm -rf "$GNUPGHOME" # buildkit',
-        sizeBytes: 24_600,
+        sizeBytes: 24_576,
         downloadSizeBytes: 3142,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 30, 41, 0),
@@ -142,7 +142,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
         digest: 'sha256:bedcd3df2fb7529bd40b2d493645bd174b99d1b2c61b17de282b6d6ffe1e57a6',
         createdBy:
           'RUN /bin/sh -c set -ex;   export PYTHONDONTWRITEBYTECODE=1;   dpkgArch="$(dpkg --print-architecture)";  aptRepo="[ signed-by=/usr/local/share/keyrings/postgres.gpg.asc ] http://apt.postgresql.org/pub/repos/apt trixie-pgdg main $PG_MAJOR";  case "$dpkgArch" in   amd64 | arm64 | loong64 | ppc64el)    echo "deb $aptRepo" > /etc/apt/sources.list.d/pgdg.list;    apt-get update;    ;;   *)    echo "deb-src $aptRepo" > /etc/apt/sources.list.d/pgdg.list;       savedAptMark="$(apt-mark showmanual)";       tempDir="$(mktemp -d)";    cd "$tempDir";       apt-get update;    apt-get install -y --no-install-recommends dpkg-dev;    echo "deb [ trusted=yes ] file://$tempDir ./" > /etc/apt/sources.list.d/temp.list;    _update_repo() {     dpkg-scanpackages . > Packages;     apt-get -o Acquire::GzipIndexes=false update;    };    _update_repo;       nproc="$(nproc)";    export DEB_BUILD_OPTIONS="nocheck parallel=$nproc";    apt-get build-dep -y postgresql-common-dev;    apt-get source --compile postgresql-common-dev;    _update_repo;    apt-get build-dep -y "postgresql-$PG_MAJOR=$PG_VERSION";    apt-get source --compile "postgresql-$PG_MAJOR=$PG_VERSION";          apt-mark showmanual | xargs apt-mark auto > /dev/null;    apt-mark manual $savedAptMark;       ls -lAFh;    _update_repo;    grep \'^Package: \' Packages;    cd /;    ;;  esac;   apt-get install -y --no-install-recommends postgresql-common;  sed -ri \'s/#(create_main_cluster) .*$/\\1 = false/\' /etc/postgresql-common/createcluster.conf;  apt-get install -y --no-install-recommends   "postgresql-$PG_MAJOR=$PG_VERSION"  ;  if apt-get install -s "postgresql-$PG_MAJOR-jit" > /dev/null 2>&1; then   apt-get install -y --no-install-recommends "postgresql-$PG_MAJOR-jit=$PG_VERSION";  fi;   rm -rf /var/lib/apt/lists/*;   if [ -n "$tempDir" ]; then   apt-get purge -y --auto-remove;   rm -rf "$tempDir" /etc/apt/sources.list.d/temp.list;  fi;   find /usr -name \'*.pyc\' -type f -exec bash -c \'for pyc; do dpkg -S "$pyc" &> /dev/null || rm -vf "$pyc"; done\' -- \'{}\' +;   postgres --version # buildkit',
-        sizeBytes: 365_000_000,
+        sizeBytes: 364_695_552,
         downloadSizeBytes: 122_785_068,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 30, 58, 0),
@@ -152,7 +152,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
         digest: 'sha256:0dfbc1cd1ed6bb617414cdc72148e983fd03c72995f8200d08b42bb9cb9e3f0a',
         createdBy:
           'RUN /bin/sh -c set -eux;  dpkg-divert --add --rename --divert "/usr/share/postgresql/postgresql.conf.sample.dpkg" "/usr/share/postgresql/$PG_MAJOR/postgresql.conf.sample";  cp -v /usr/share/postgresql/postgresql.conf.sample.dpkg /usr/share/postgresql/postgresql.conf.sample;  ln -sv ../postgresql.conf.sample "/usr/share/postgresql/$PG_MAJOR/";  sed -ri "s!^#?(listen_addresses)\\s*=\\s*\\S+.*!\\1 = \'*\'!" /usr/share/postgresql/postgresql.conf.sample;  grep -F "listen_addresses = \'*\'" /usr/share/postgresql/postgresql.conf.sample # buildkit',
-        sizeBytes: 139_000,
+        sizeBytes: 139_264,
         downloadSizeBytes: 21_605,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 30, 59, 0),
@@ -179,7 +179,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
       {
         digest: 'sha256:d2389964a5f5674347526774db0f6755f48499c2fbe21dd08bcf8b4476b3a4b3',
         createdBy: 'COPY docker-entrypoint.sh docker-ensure-initdb.sh /usr/local/bin/ # buildkit',
-        sizeBytes: 36_900,
+        sizeBytes: 36_864,
         downloadSizeBytes: 6172,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 30, 59, 0),
@@ -189,7 +189,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
         digest: 'sha256:9a64aceb311e0866edcb9092205eb9aa46a59c82ec834eb2baf6f9eb00a7afec',
         createdBy:
           'RUN /bin/sh -c ln -sT docker-ensure-initdb.sh /usr/local/bin/docker-enforce-initdb.sh # buildkit',
-        sizeBytes: 16_400,
+        sizeBytes: 16_384,
         downloadSizeBytes: 185,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 19, 2, 30, 59, 0),
@@ -233,7 +233,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
       },
     ],
     contentSizeBytes: 176_000_000,
-    diskUsageBytes: 681_000_000,
+    diskUsageBytes: 681_233_984,
     createdAtMs: Date.UTC(2026, 11, 19, 2, 30, 59, 171),
     config: {
       env: {
@@ -314,6 +314,10 @@ export const POSTGRES_LATEST: CatalogueImage = {
       isLayer: false,
     },
   ],
+  removedManifestDigests: [
+    'sha256:d455254c50c665d80688ad9e17f061fcb1ce9c317a213ef8a3816022f10efd81',
+    'sha256:5749de7593762f0e2574b99390d161bcb7e16139c1d126bbf4388dd0bac0c79b',
+  ],
   inspect: {
     createdText: '2026-12-19T02:30:59.1711196Z',
     comment: 'buildkit.dockerfile.v0',
@@ -333,6 +337,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
       'sha256:3726d851cc47ddc925c87af55f48d25bccb473915d6ecde1ec66ccd4eadd55ee',
     ],
     descriptorSizeBytes: 10_229,
+    stopSignal: 'SIGINT',
   },
   platforms: [
     {
@@ -1275,6 +1280,13 @@ export const POSTGRES_LATEST: CatalogueImage = {
       group: 'root',
       modifiedAtMs: 1_797_647_447_000,
     },
+    '/run/postgresql': {
+      kind: 'directory',
+      mode: 'drwxrwsrwt',
+      owner: 'postgres',
+      group: 'postgres',
+      modifiedAtMs: 1_797_647_419_000,
+    },
     '/sbin': {
       kind: 'symlink',
       owner: 'root',
@@ -1515,6 +1527,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
   },
   listedDirectories: [
     '/',
+    '/run/postgresql',
     '/etc',
     '/etc/skel',
     '/tmp',
@@ -1526,6 +1539,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
     '/var/lib/postgresql',
   ],
   linkCounts: {
+    '/run/postgresql': 2,
     '/': 1,
     '/boot': 2,
     '/dev': 5,
@@ -1619,7 +1633,7 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
       {
         digest: 'sha256:da0a1c98e295b19bf90c5840431e659b00b7b814a34fb0f154b38040131cf2a1',
         createdBy: 'ADD alpine-minirootfs-3.25.1-x86_64.tar.gz / # buildkit',
-        sizeBytes: 9_120_000,
+        sizeBytes: 9_121_792,
         downloadSizeBytes: 3_873_817,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 16, 1, 13, 48, 0),
@@ -1638,7 +1652,7 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
         digest: 'sha256:7246a447f5c557e08aa11dd581ecc2d2a7468e109e6c1fd11bc0e7ecbd4c8a6f',
         createdBy:
           'RUN /bin/sh -c set -eux;  addgroup -g 70 -S postgres;  adduser -u 70 -S -D -G postgres -H -h /var/lib/postgresql -s /bin/sh postgres;   install --verbose --directory --owner postgres --group postgres --mode 1777 /var/lib/postgresql;   install --verbose --directory --owner postgres --group postgres --mode 3777 /run/postgresql # buildkit',
-        sizeBytes: 53_200,
+        sizeBytes: 53_248,
         downloadSizeBytes: 1004,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 16, 2, 22, 41, 0),
@@ -1657,7 +1671,7 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
         digest: 'sha256:bb61f8e6075dd3ea418463b6b59f959e7bdf02899c3255205dbfbaccb3d0c86c',
         createdBy:
           'RUN /bin/sh -c set -eux;   apk add --no-cache --virtual .gosu-deps   ca-certificates   dpkg   gnupg  ;   dpkgArch="$(dpkg --print-architecture | awk -F- \'{ print $NF }\')";  wget -O /usr/local/bin/gosu "https://github.com/tianon/gosu/releases/download/$GOSU_VERSION/gosu-$dpkgArch";  wget -O /usr/local/bin/gosu.asc "https://github.com/tianon/gosu/releases/download/$GOSU_VERSION/gosu-$dpkgArch.asc";   export GNUPGHOME="$(mktemp -d)";  gpg --batch --keyserver hkps://keys.openpgp.org --recv-keys B42F6819007F00F88E364FD4036A9C25BF357DD4;  gpg --batch --verify /usr/local/bin/gosu.asc /usr/local/bin/gosu;  gpgconf --kill all;  rm -rf "$GNUPGHOME" /usr/local/bin/gosu.asc;   apk del --no-network .gosu-deps;   chmod +x /usr/local/bin/gosu;  gosu --version;  gosu nobody true # buildkit',
-        sizeBytes: 2_050_000,
+        sizeBytes: 2_052_096,
         downloadSizeBytes: 901_065,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 16, 2, 22, 44, 0),
@@ -1675,7 +1689,7 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
       {
         digest: 'sha256:eeddd9e6ccef4131cd771dee27b547dfc7bfde6d95552beb39045429b53ba87f',
         createdBy: 'RUN /bin/sh -c mkdir /docker-entrypoint-initdb.d # buildkit',
-        sizeBytes: 8190,
+        sizeBytes: 8192,
         downloadSizeBytes: 116,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 16, 2, 22, 44, 0),
@@ -1721,7 +1735,7 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
         digest: 'sha256:70b1bfeec3f87efc788ca247315495e5c0493880cdf875966eaaf7b6a014786f',
         createdBy:
           'RUN /bin/sh -c set -eux;   wget -O postgresql.tar.bz2 "https://ftp.postgresql.org/pub/source/v$PG_VERSION/postgresql-$PG_VERSION.tar.bz2";  echo "$PG_SHA256 *postgresql.tar.bz2" | sha256sum -c -;  mkdir -p /usr/src/postgresql;  tar   --extract   --file postgresql.tar.bz2   --directory /usr/src/postgresql   --strip-components 1  ;  rm postgresql.tar.bz2;   apk add --no-cache --virtual .build-deps   $DOCKER_PG_LLVM_DEPS   bison   coreutils   dpkg-dev dpkg   flex   g++   gcc   krb5-dev   libc-dev   libedit-dev   libxml2-dev   libxslt-dev   linux-headers   make   openldap-dev   openssl-dev   perl-dev   perl-ipc-run   perl-utils   python3-dev   tcl-dev   util-linux-dev   zlib-dev   icu-dev   lz4-dev   zstd-dev  ;   cd /usr/src/postgresql;  awk \'$1 == "#define" && $2 == "DEFAULT_PGSOCKET_DIR" && $3 == "\\"/tmp\\"" { $3 = "\\"/run/postgresql\\""; print; next } { print }\' src/include/pg_config_manual.h > src/include/pg_config_manual.h.new;  grep \'/run/postgresql\' src/include/pg_config_manual.h.new;  mv src/include/pg_config_manual.h.new src/include/pg_config_manual.h;  gnuArch="$(dpkg-architecture --query DEB_BUILD_GNU_TYPE)";   export LLVM_CONFIG="/usr/lib/llvm22/bin/llvm-config";  export CLANG=clang-22;   ./configure   --enable-option-checking=fatal   --build="$gnuArch"   --enable-integer-datetimes   --enable-tap-tests   --disable-rpath   --with-uuid=e2fs   --with-pgport=5432   --with-system-tzdata=/usr/share/zoneinfo   --prefix=/usr/local   --with-includes=/usr/local/include   --with-libraries=/usr/local/lib   --with-gssapi   --with-icu   --with-ldap   --with-libxml   --with-libxslt   --with-llvm   --with-lz4   --with-openssl   --with-perl   --with-python   --with-tcl   --with-zstd  ;  make -j "$(nproc)" world-bin;  make install-world-bin;  make -C contrib install;   runDeps="$(   scanelf --needed --nobanner --format \'%n#p\' --recursive /usr/local    | tr \',\' \'\\n\'    | sort -u    | awk \'system("[ -e /usr/local/lib/" $1 " ]") == 0 { next } { print "so:" $1 }\'    | grep -v -e perl -e python -e tcl  )";  apk add --no-cache --virtual .postgresql-rundeps   $runDeps   bash   tzdata   zstd   icu-data-full   $([ "$(apk --print-arch)" != \'ppc64le\' ] && echo \'nss_wrapper\')  ;  apk del --no-network .build-deps;  cd /;  rm -rf   /usr/src/postgresql   /usr/local/share/doc   /usr/local/share/man  ;   postgres --version # buildkit',
-        sizeBytes: 307_000_000,
+        sizeBytes: 307_167_232,
         downloadSizeBytes: 115_342_126,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 16, 2, 25, 27, 0),
@@ -1731,7 +1745,7 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
         digest: 'sha256:574f973f7101e4730cff172512e786983be97e990c14a6295518fda000049e57',
         createdBy:
           'RUN /bin/sh -c set -eux;  cp -v /usr/local/share/postgresql/postgresql.conf.sample /usr/local/share/postgresql/postgresql.conf.sample.orig;  sed -ri "s!^#?(listen_addresses)\\s*=\\s*\\S+.*!\\1 = \'*\'!" /usr/local/share/postgresql/postgresql.conf.sample;  grep -F "listen_addresses = \'*\'" /usr/local/share/postgresql/postgresql.conf.sample # buildkit',
-        sizeBytes: 86_000,
+        sizeBytes: 86_016,
         downloadSizeBytes: 10_002,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 16, 2, 25, 28, 0),
@@ -1750,7 +1764,7 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
         digest: 'sha256:213527543bc16a209c883d53f0891eb155998209642ba87ab50e63cefedddd79',
         createdBy:
           'RUN /bin/sh -c install --verbose --directory --owner postgres --group postgres --mode 1777 "$PGDATA" # buildkit',
-        sizeBytes: 20_500,
+        sizeBytes: 20_480,
         downloadSizeBytes: 167,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 16, 2, 25, 28, 0),
@@ -1768,7 +1782,7 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
       {
         digest: 'sha256:0acea3ff5eefdf8fd1585a2359357a4f81119fb39c1dbc35ac83a98e9f546277',
         createdBy: 'COPY docker-entrypoint.sh docker-ensure-initdb.sh /usr/local/bin/ # buildkit',
-        sizeBytes: 36_900,
+        sizeBytes: 36_864,
         downloadSizeBytes: 6175,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 16, 2, 25, 28, 0),
@@ -1778,7 +1792,7 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
         digest: 'sha256:50fae9c942c27b2fd8340118876047f6c17f2de06672c3944fb25928307dfd5e',
         createdBy:
           'RUN /bin/sh -c ln -sT docker-ensure-initdb.sh /usr/local/bin/docker-enforce-initdb.sh # buildkit',
-        sizeBytes: 16_400,
+        sizeBytes: 16_384,
         downloadSizeBytes: 185,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 16, 2, 25, 28, 0),
@@ -1822,7 +1836,7 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
       },
     ],
     contentSizeBytes: 121_000_000,
-    diskUsageBytes: 439_000_000,
+    diskUsageBytes: 439_368_127,
     createdAtMs: Date.UTC(2026, 11, 16, 2, 25, 28, 296),
     config: {
       env: {
@@ -1893,6 +1907,10 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
       isLayer: false,
     },
   ],
+  removedManifestDigests: [
+    'sha256:a14efa697bb582f59212a4f2005ba9429e8d5d1211c0473420c5355b81413006',
+    'sha256:d8a028afd952435ee6b6da7b9a59c303dab8be50670b0241a4e776f072f7adfe',
+  ],
   inspect: {
     createdText: '2026-12-16T02:25:28.29641059Z',
     comment: 'buildkit.dockerfile.v0',
@@ -1909,6 +1927,7 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
       'sha256:1a39b61d207a810f919f870de14a9cae6e1b20718eba7c5d94ceea7b990a074b',
     ],
     descriptorSizeBytes: 10_301,
+    stopSignal: 'SIGINT',
   },
   platforms: [
     {
@@ -2382,6 +2401,13 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
       mode: 'drwxr-xr-x',
       owner: 'root',
       group: 'root',
+      modifiedAtMs: 1_797_387_761_000,
+    },
+    '/run/postgresql': {
+      kind: 'directory',
+      mode: 'drwxrwsrwt',
+      owner: 'postgres',
+      group: 'postgres',
       modifiedAtMs: 1_797_387_761_000,
     },
     '/sbin': {
@@ -2936,6 +2962,7 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
   },
   listedDirectories: [
     '/',
+    '/run/postgresql',
     '/etc',
     '/tmp',
     '/root',
@@ -2946,6 +2973,7 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
     '/var/lib/postgresql',
   ],
   linkCounts: {
+    '/run/postgresql': 2,
     '/': 1,
     '/bin': 1,
     '/dev': 5,

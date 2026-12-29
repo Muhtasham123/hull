@@ -94,8 +94,8 @@ function findTimeProblems(machine: Machine): string[] {
   const problems: string[] = [];
   for (const container of Object.values(machine.containers)) {
     const isRunning = container.status === 'running' || container.status === 'paused';
-    if (isRunning && (container.startedAtMs === null || container.finishedAtMs !== null)) {
-      problems.push(`running container ${container.name} has the wrong start or finish time`);
+    if (isRunning && container.startedAtMs === null) {
+      problems.push(`running container ${container.name} has no start time`);
     }
     if (container.status !== 'exited') {
       continue;

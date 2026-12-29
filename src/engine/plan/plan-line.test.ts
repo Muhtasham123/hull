@@ -67,8 +67,9 @@ describe('planLine in the recorded host sessions', () => {
   it('plays the second session: variables, errors, lists and redirections', () => {
     const session = new LineSession({ nowMs: SECOND_SESSION_MS, terminalColumns: COLUMNS });
     session.run('mkdir notes');
+    // bash saved the first session's lines to ~/.bash_history and read them back.
+    session.typedLines.splice(0, Infinity, ...sessionSteps(0).map((step) => step.command));
     const notSimulated = new Set([
-      'history',
       'cat < nope.txt',
       'ls 1>&2',
       'echo ${HOME:-x}',

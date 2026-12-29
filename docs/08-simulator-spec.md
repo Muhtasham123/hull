@@ -153,7 +153,11 @@ export interface Container {
   restartPolicy: RestartPolicy;
   isAutoRemoved: boolean;
   isDetached: boolean;
+  /** "-i": the main process keeps its input open. */
+  isInteractive: boolean;
   hasTty: boolean;
+  /** "-P": every exposed port is published on a free host port. */
+  publishesAllPorts: boolean;
   labels: Record<string, string>;
   /** Files added or changed since the image: the writable layer. */
   writableLayer: FileTree;
@@ -165,6 +169,14 @@ export interface PublishedPort {
   hostPort: number;
   containerPort: number;
   protocol: 'tcp' | 'udp';
+  /** What "-p" asked for, as "docker inspect" shows it in PortBindings. Null for "-P". */
+  binding: PortBinding | null;
+}
+
+/** Empty text where "-p" left the address or the host port out, as in "-p 80". */
+export interface PortBinding {
+  hostIp: string;
+  hostPort: string;
 }
 
 export type Mount =
@@ -180,6 +192,8 @@ export interface NetworkEndpoint {
 
 export interface ResourceLimits {
   memoryBytes: number | null;
+  /** Memory plus swap. Null for Docker's default, twice the memory; -1 for no limit. */
+  memorySwapBytes: number | null;
   cpus: number | null;
   pids: number | null;
 }
@@ -250,6 +264,10 @@ export interface ContainerSession {
   isMainProcess: boolean;
   /** What "$?" gives: the exit code of the last command. */
   lastExitCode: number;
+  /** Who the shell runs as: "docker exec -u", or else the container's own user. */
+  user: string;
+  /** Variables "docker exec -e" gave this shell, on top of the container's own. */
+  env: Record<string, string>;
 }
 
 export type ShellSession = HostSession | ContainerSession;
@@ -264,7 +282,7 @@ These are checked by `assertMachineIsValid(machine)` in tests, after every step 
 3. No two running containers publish the same host IP, port and protocol.
 4. An IP address is used once per network and lies inside its subnet.
 5. `bridge`, `host` and `none` networks always exist.
-6. A running container has `startedAtMs` and no `finishedAtMs`. An exited one has both, and an `exitCode`.
+6. A running container has `startedAtMs`. An exited one also has `finishedAtMs` and an `exitCode`. A container that starts again keeps the `finishedAtMs` of its last exit, as `docker inspect` shows in `State.FinishedAt` (recorded in `docs/real-output/10-inspect.md`).
 7. An image tag belongs to one image.
 8. Every named volume in a mount exists.
 
@@ -316,6 +334,13 @@ export type StateEvent =
   | { type: 'container.unpaused'; containerId: string }
   | { type: 'container.exited'; containerId: string; atMs: number; exitCode: number }
   | { type: 'container.renamed'; containerId: string; name: string }
+  /** "docker update": new limits or a new restart policy. */
+  | {
+      type: 'container.updated';
+      containerId: string;
+      limits: ResourceLimits;
+      restartPolicy: RestartPolicy;
+    }
   | { type: 'container.removed'; containerId: string }
   | { type: 'container.health-changed'; containerId: string; health: HealthStatus }
   | { type: 'container.logged'; containerId: string; lines: LogLine[] }
@@ -490,7 +515,6 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       const container = requireContainer(draft, event.containerId);
       container.status = 'running';
       container.startedAtMs = event.atMs;
-      container.finishedAtMs = null;
       container.exitCode = null;
       container.plannedExit = event.plannedExit;
       return;
@@ -517,6 +541,12 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     case 'container.renamed':
       requireContainer(draft, event.containerId).name = event.name;
       return;
+    case 'container.updated': {
+      const container = requireContainer(draft, event.containerId);
+      container.limits = event.limits;
+      container.restartPolicy = event.restartPolicy;
+      return;
+    }
     case 'container.removed':
       removeEntry(draft.containers, event.containerId);
       return;
@@ -928,6 +958,8 @@ export interface ShellCommandContext {
   terminalColumns: number;
   /** False when the output goes into a pipe or a file. "ls" prints columns only to a terminal. */
   isTerminal: boolean;
+  /** The lines the host's bash remembers, oldest first, this one last. Empty in a container. */
+  history: readonly string[];
   /** Plans another command, word by word, on a given machine, for "xargs". */
   planWords: (words: readonly string[], stdin: string | null, machine: Machine) => CommandPlan;
 }
@@ -1158,7 +1190,7 @@ Everything the curriculum uses. **Phase** says when it is built. Anything not li
 | `logs` | `-f --tail --since -t` | 1 |
 | `exec` | `-d -i -t -e -u -w` | 1 |
 | `inspect` | `--format --type` | 1 |
-| `top`, `stats`, `port`, `diff`, `cp`, `update` | `--no-stream`, `--memory --cpus --restart` | 1 |
+| `top`, `stats`, `port`, `diff`, `cp`, `update` | `--no-stream`, `-q`, `--memory --memory-swap --cpus --restart` | 1 |
 | `pull`, `images`, `image ls` | `-a`, `-q --filter --format --digests --no-trunc --tree` | 1 |
 | `rmi`, `image prune`, `history`, `tag` | `-f`, `-a -f`, `--no-trunc` | 1 |
 | `container prune`, `system prune`, `system df` | `-f -a --volumes`, `-v` | 1 |
@@ -1248,7 +1280,7 @@ If the version is older, run a migration. If data does not match its schema, ign
 | Function | Purpose |
 |---|---|
 | `createMachine(seed, nowMs)` | A fresh computer |
-| `planLine(line, machine, nowMs, options?)` | Plan for a shell line. `options.terminalColumns` is the width of the terminal, 80 when left out |
+| `planLine(line, machine, nowMs, options?)` | Plan for a shell line. `options.terminalColumns` is the width of the terminal, 80 when left out. `options.history` is the lines typed into the host's bash before this one, oldest first, for `history` |
 | `planInterrupt(attachment, machine, nowMs)` | Plan for Ctrl+C on a running attachment |
 | `planElapsedTime(machine, nowMs)` | Events that are due by now |
 | `applyEvent(machine, event)`, `applyEvents(machine, events)` | Next machine |

@@ -1,3 +1,4 @@
+import { imageLacks } from '../../behaviours/program-presence';
 import { PlanBuilder } from '../../plan/plan-builder';
 import { expandWords } from '../../shell/expansion';
 import { parseLine } from '../../shell/parser';
@@ -22,7 +23,9 @@ import { sortCommand } from '../text-filters/sort';
 import { tailCommand } from '../text-filters/tail';
 import { uniqCommand } from '../text-filters/uniq';
 import { wcCommand } from '../text-filters/wc';
-import { processEnvironment, repositoryOf, toolsOf } from './container-process';
+import { processEnvironment, toolsOf } from './container-process';
+import { planContainerCurl, planNslookup, planPing, planWget } from './network-programs';
+import { planPsql, planRedisCli } from './service-clients';
 
 /*
  * Programs a container runs, as its main process ("docker run alpine echo hi") or
@@ -94,6 +97,7 @@ const KNOWN_UNSIMULATED = new Set([
   'find',
   'free',
   'gzip',
+  'ip',
   'kill',
   'less',
   'ln',
@@ -102,13 +106,10 @@ const KNOWN_UNSIMULATED = new Set([
   'nginx',
   'nproc',
   'od',
-  'ping',
   'postgres',
   'printf',
   'ps',
-  'psql',
   'readlink',
-  'redis-cli',
   'redis-server',
   'sed',
   'seq',
@@ -120,7 +121,6 @@ const KNOWN_UNSIMULATED = new Set([
   'tr',
   'uname',
   'vi',
-  'wget',
   'which',
   'xargs',
   'yes',
@@ -177,15 +177,47 @@ export function planProgram(words: readonly string[], context: ProgramContext): 
       return ranWith(shellContext, new ShellOutput(), name === 'true' ? 0 : 1);
     case 'sh':
     case 'bash':
-      return planShell(name, argumentsAfter, context);
+      return planShellIfPresent(name, argumentsAfter, context);
     default:
-      return planOther(name, context);
+      return planOther(name, argumentsAfter, context);
   }
 }
 
-function planOther(name: string, context: ProgramContext): ProgramPlan {
+/** Programs that answer only in images that have them. */
+const IMAGE_PROGRAMS: Readonly<
+  Record<string, (words: readonly string[], context: ProgramContext) => ProgramPlan>
+> = {
+  curl: planContainerCurl,
+  nslookup: planNslookup,
+  ping: planPing,
+  psql: planPsql,
+  'redis-cli': planRedisCli,
+  wget: planWget,
+};
+
+// bash is missing from BusyBox images, even when it is only asked to run one command.
+function planShellIfPresent(
+  name: string,
+  argumentsAfter: readonly string[],
+  context: ProgramContext,
+): ProgramPlan {
   if (isMissingFromImage(name, context)) {
     return { kind: 'not-found', program: name };
+  }
+  return planShell(name, argumentsAfter, context);
+}
+
+function planOther(
+  name: string,
+  argumentsAfter: readonly string[],
+  context: ProgramContext,
+): ProgramPlan {
+  if (isMissingFromImage(name, context)) {
+    return { kind: 'not-found', program: name };
+  }
+  const planImageProgram = IMAGE_PROGRAMS[name];
+  if (planImageProgram !== undefined) {
+    return planImageProgram(argumentsAfter, context);
   }
   if (KNOWN_UNSIMULATED.has(name)) {
     return { kind: 'unsupported', what: `${name} inside a container` };
@@ -193,23 +225,19 @@ function planOther(name: string, context: ProgramContext): ProgramPlan {
   return { kind: 'not-found', program: name };
 }
 
-/** What 08-simulator-spec.md, section 9, says each image lacks. */
+/** What each image lacks, as recorded; bash is missing from any other BusyBox image. */
 function isMissingFromImage(name: string, context: ProgramContext): boolean {
-  const tools = toolsOf(context.machine, context.container);
-  const repository = repositoryOf(context.container);
-  if (name === 'curl') {
-    return repository === 'alpine' || repository === 'busybox' || repository === 'ubuntu';
+  const lacks = imageLacks(context.container, name);
+  if (lacks !== null) {
+    return lacks;
   }
-  if (name === 'ping' || name === 'wget') {
-    return repository === 'ubuntu';
-  }
-  return name === 'bash' && tools === 'busybox';
+  return name === 'bash' && toolsOf(context.machine, context.container) === 'busybox';
 }
 
 export function createShellContext(context: ProgramContext): ShellCommandContext {
   const { container, machine } = context;
   const tools = toolsOf(machine, container);
-  const env = processEnvironment(container, context.extraEnv);
+  const env = processEnvironment(container, context.extraEnv, context.user);
   return {
     machine,
     nowMs: context.nowMs,
@@ -224,6 +252,7 @@ export function createShellContext(context: ProgramContext): ShellCommandContext
     env,
     terminalColumns: context.terminalColumns,
     isTerminal: context.isTerminal,
+    history: [],
     planWords: (words, _stdin, nextMachine) => {
       const result = planProgram(words, { ...context, machine: nextMachine });
       return result.kind === 'ran' ? result.plan : new PlanBuilder(nextMachine).fail('', 127);
@@ -329,7 +358,7 @@ function shouldRun(
 }
 
 function shellExpansion(context: ProgramContext, run: ShellRun) {
-  const env = processEnvironment(context.container, context.extraEnv);
+  const env = processEnvironment(context.container, context.extraEnv, context.user);
   return {
     readVariable: (variable: string) => (variable === '?' ? String(run.exitCode) : env[variable]),
     homeDirectory: env['HOME'] ?? '/root',

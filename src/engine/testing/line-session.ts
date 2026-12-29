@@ -22,6 +22,8 @@ export class LineSession {
   machine: Machine;
   nowMs: number;
   terminalColumns: number;
+  /** Every line typed so far, oldest first, which bash's "history" lists. */
+  readonly typedLines: string[] = [];
 
   constructor(
     options: { seed?: string; nowMs?: number; machine?: Machine; terminalColumns?: number } = {},
@@ -38,7 +40,9 @@ export class LineSession {
   run(line: string): LineRun {
     const plan = planLine(line, this.machine, this.nowMs, {
       terminalColumns: this.terminalColumns,
+      history: this.typedLines,
     });
+    this.typedLines.push(line);
     for (const step of plan.steps) {
       this.machine = applyEvents(this.machine, step.events);
       assertMachineIsValid(this.machine);

@@ -15,7 +15,14 @@ import type { CommandPlan } from '../../types/plan';
 import { planUnsupported } from '../docker/errors';
 import { planShellResult, ShellOutput } from '../shell-output';
 import { readShortFlags } from '../short-flags';
-import { formatGnuColumns, formatGnuLongListing, totalBlocks, type ListedFile } from './ls-format';
+import {
+  formatBusyBoxColumns,
+  formatBusyBoxLongListing,
+  formatGnuColumns,
+  formatGnuLongListing,
+  totalBlocks,
+  type ListedFile,
+} from './ls-format';
 
 interface ListingOptions {
   showsHidden: boolean;
@@ -168,7 +175,7 @@ function printNames(
     return;
   }
   const lines = options.isLong
-    ? formatGnuLongListing(listed, context.nowMs)
+    ? longListingOf(listed, context)
     : namesAsLines(
         listed.map((file) => file.name),
         context,
@@ -176,8 +183,19 @@ function printNames(
   output.out(`${lines.join('\n')}\n`);
 }
 
+function longListingOf(listed: readonly ListedFile[], context: ShellCommandContext): string[] {
+  return context.tools === 'busybox'
+    ? formatBusyBoxLongListing(listed, context.nowMs)
+    : formatGnuLongListing(listed, context.nowMs);
+}
+
 function namesAsLines(names: readonly string[], context: ShellCommandContext): string[] {
-  return context.isTerminal ? formatGnuColumns(names, context.terminalColumns) : [...names];
+  if (!context.isTerminal) {
+    return [...names];
+  }
+  return context.tools === 'busybox'
+    ? formatBusyBoxColumns(names, context.terminalColumns)
+    : formatGnuColumns(names, context.terminalColumns);
 }
 
 function listDirectory(path: string, options: ListingOptions, view: FileView): ListedFile[] {

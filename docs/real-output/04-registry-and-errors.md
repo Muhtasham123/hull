@@ -353,3 +353,27 @@ Server:
 WARNING: Support for cgroup v1 is deprecated and planned to be removed by no later than May 2029 (https://github.com/moby/moby/issues/51111)
 [exit 0]
 ```
+
+## Which stream the warnings of `docker info` use
+
+Recorded on 2026-12-28 in a throwaway isolated engine (`docker:29.10.2-dind` started with `DOCKER_TLS_CERTDIR=` so the daemon warns about its unencrypted API, then removed). The daemon's warnings go to stderr; stdout ends with the empty line seen before `WARNING:` in `docker info` above.
+
+## `docker info 2>&1 >/dev/null`
+
+```text
+[DEPRECATION NOTICE]: API is accessible on http://0.0.0.0:2375 without encryption.
+         Access to the remote API is equivalent to root access on the host. Refer
+         to the 'Docker daemon attack surface' section in the documentation for
+         more information: https://docs.docker.com/go/attack-surface/
+In future versions this will be a hard failure preventing the daemon from starting! Learn more at: https://docs.docker.com/go/api-security/
+[exit 0]
+```
+
+## `docker info 2>/dev/null | tail -3 | cat -A`
+
+```text
+  EnableUserlandProxy: true$
+  UserlandProxyPath: /usr/local/bin/docker-proxy$
+$
+[exit 0]
+```

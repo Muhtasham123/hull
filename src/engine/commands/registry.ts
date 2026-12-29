@@ -11,11 +11,30 @@ import { pauseCommand } from './docker/container/pause';
 import { unpauseCommand } from './docker/container/unpause';
 import { waitCommand } from './docker/container/wait';
 import { logsCommand } from './docker/container/logs';
+import { execCommand } from './docker/container/exec';
+import { containerInspectCommand } from './docker/container/inspect';
+import { portCommand } from './docker/container/port';
+import { diffCommand } from './docker/container/diff';
+import { cpCommand } from './docker/container/cp';
+import { updateCommand } from './docker/container/update';
+import { topCommand } from './docker/container/top';
+import { statsCommand } from './docker/container/stats';
 
 import { pullCommand } from './docker/image/pull';
 import { imagesCommand } from './docker/image/images';
 import { tagCommand } from './docker/image/tag';
 import { rmiCommand } from './docker/image/rmi';
+import { historyCommand } from './docker/image/history';
+import { systemDfCommand } from './docker/system/df';
+import { infoCommand } from './docker/system/info';
+import { versionCommand } from './docker/system/version';
+import {
+  containerPruneCommand,
+  imagePruneCommand,
+  systemPruneCommand,
+} from './docker/system/prune';
+import { imageInspectCommand } from './docker/image/inspect';
+import { inspectCommand } from './docker/inspect';
 
 /**
  * Every Docker command the simulator runs. A real Docker command that is missing here
@@ -35,10 +54,27 @@ export const DOCKER_COMMANDS: readonly CommandDefinition[] = [
   unpauseCommand,
   waitCommand,
   logsCommand,
+  execCommand,
+  containerInspectCommand,
+  portCommand,
+  diffCommand,
+  cpCommand,
+  updateCommand,
+  topCommand,
+  statsCommand,
   pullCommand,
   imagesCommand,
   tagCommand,
   rmiCommand,
+  imageInspectCommand,
+  historyCommand,
+  imagePruneCommand,
+  containerPruneCommand,
+  systemPruneCommand,
+  systemDfCommand,
+  versionCommand,
+  infoCommand,
+  inspectCommand,
 ];
 
 export interface CommandEntry {

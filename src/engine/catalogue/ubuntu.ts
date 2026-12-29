@@ -18,7 +18,7 @@ export const UBUNTU_LATEST: CatalogueImage = {
         digest: 'sha256:07873f573b71b12308b6c7fe38318dd9970613a2c6bc77b3bfe5cb60a7bee04f',
         createdBy:
           'umoci raw add-layer --image /home/buildd/rockcraft-ubuntu-49a17f033f402ec29c094cfd7caf5354/images/ubuntu:rockcraft-base /home/buildd/rockcraft-ubuntu-49a17f033f402ec29c094cfd7caf5354/images/.temp_layer.8938.tar --tag 26.04',
-        sizeBytes: 117_000_000,
+        sizeBytes: 116_789_248,
         downloadSizeBytes: 42_167_406,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 10, 23, 15, 48, 40, 0),
@@ -78,7 +78,7 @@ export const UBUNTU_LATEST: CatalogueImage = {
         digest: 'sha256:061e132f606220c8d42ae98242ab863bbc69f6f6c8c843fe203da74664d22264',
         createdBy:
           'umoci raw add-layer --image /home/buildd/rockcraft-ubuntu-49a17f033f402ec29c094cfd7caf5354/images/ubuntu:26.04 /home/buildd/rockcraft-ubuntu-49a17f033f402ec29c094cfd7caf5354/images/.temp_layer.control_data.8938.tar',
-        sizeBytes: 12_300,
+        sizeBytes: 12_288,
         downloadSizeBytes: 407,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 10, 23, 15, 48, 40, 0),
@@ -86,7 +86,7 @@ export const UBUNTU_LATEST: CatalogueImage = {
       },
     ],
     contentSizeBytes: 45_900_000,
-    diskUsageBytes: 163_000_000,
+    diskUsageBytes: 162_722_451,
     createdAtMs: Date.UTC(1970, 0, 1, 0, 0, 0, 0),
     config: {
       env: {
@@ -124,6 +124,10 @@ export const UBUNTU_LATEST: CatalogueImage = {
       isLayer: false,
     },
   ],
+  removedManifestDigests: [
+    'sha256:59ece4bf6b7ecc5850550e13c2703fd252715fa4b0108bddb402651f68274c4c',
+    'sha256:18607bf17d6139450ce4798af944cffff4914c349e3f950b015091d1e3eba6bb',
+  ],
   inspect: {
     createdText: '1970-01-01T00:00:00Z',
     comment: 'Add rock control metadata',
@@ -133,6 +137,7 @@ export const UBUNTU_LATEST: CatalogueImage = {
       'sha256:2faec1a7ba5675d02a8054de36490762767e2835908df06b02bb211480fea98c',
     ],
     descriptorSizeBytes: 6694,
+    stopSignal: '',
   },
   platforms: [
     {
@@ -971,6 +976,16 @@ export const UBUNTU_LATEST: CatalogueImage = {
       group: 'root',
       modifiedAtMs: 1_795_448_915_000,
     },
+    '/usr/lib/os-release': {
+      kind: 'file',
+      mode: '-rw-r--r--',
+      owner: 'root',
+      group: 'root',
+      content:
+        'PRETTY_NAME="Ubuntu 26.04.1 LTS"\nNAME="Ubuntu"\nVERSION_ID="26.04"\nVERSION="26.04.1 LTS (Resolute Raccoon)"\nVERSION_CODENAME=resolute\nID=ubuntu\nID_LIKE=debian\nHOME_URL="https://www.ubuntu.com/"\nSUPPORT_URL="https://help.ubuntu.com/"\nBUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"\nPRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"\nUBUNTU_CODENAME=resolute\nLOGO=ubuntu-logo\n',
+      sizeBytes: 410,
+      modifiedAtMs: 1_792_139_870_000,
+    },
     '/usr/libexec': {
       kind: 'directory',
       mode: 'drwxr-xr-x',
@@ -1218,7 +1233,7 @@ export const UBUNTU_24_04: CatalogueImage = {
         digest: 'sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55',
         createdBy:
           '/bin/sh -c #(nop) ADD file:386e8095830c34a79fdb0d6c794ef42edc41f22d265be423b66bf5f7812db703 in / ',
-        sizeBytes: 87_700_000,
+        sizeBytes: 87_654_400,
         downloadSizeBytes: 29_795_825,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 14, 21, 28, 36, 0),
@@ -1235,7 +1250,7 @@ export const UBUNTU_24_04: CatalogueImage = {
       },
     ],
     contentSizeBytes: 31_700_000,
-    diskUsageBytes: 119_000_000,
+    diskUsageBytes: 119_402_911,
     createdAtMs: Date.UTC(2026, 11, 14, 21, 28, 37, 364),
     config: {
       env: {
@@ -1265,12 +1280,17 @@ export const UBUNTU_24_04: CatalogueImage = {
       isLayer: false,
     },
   ],
+  removedManifestDigests: [
+    'sha256:2cdbdced2e493da98397988c0b9d4da21e8d4e4294a9bda51ee17d2df95e246a',
+    'sha256:c06e6bc7799d269fbcdfec7705b38fd4ec7539865a2abc8e78560bb775f691c3',
+  ],
   inspect: {
     createdText: '2026-12-14T21:28:37.364119692Z',
     comment: '',
     sizeBytes: 117_452_701,
     rootFsLayers: ['sha256:855889d32447ce372fa8c98ee62f260af318983a1580b4470812cfb1e5a75124'],
     descriptorSizeBytes: 6688,
+    stopSignal: '',
   },
   platforms: [
     {
@@ -2117,6 +2137,16 @@ export const UBUNTU_24_04: CatalogueImage = {
       owner: 'root',
       group: 'root',
       modifiedAtMs: 1_797_267_838_000,
+    },
+    '/usr/lib/os-release': {
+      kind: 'file',
+      mode: '-rw-r--r--',
+      owner: 'root',
+      group: 'root',
+      content:
+        'PRETTY_NAME="Ubuntu 24.04.5 LTS"\nNAME="Ubuntu"\nVERSION_ID="24.04"\nVERSION="24.04.5 LTS (Noble Numbat)"\nVERSION_CODENAME=noble\nID=ubuntu\nID_LIKE=debian\nHOME_URL="https://www.ubuntu.com/"\nSUPPORT_URL="https://help.ubuntu.com/"\nBUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"\nPRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"\nUBUNTU_CODENAME=noble\nLOGO=ubuntu-logo\n',
+      sizeBytes: 400,
+      modifiedAtMs: 1_788_704_983_000,
     },
     '/usr/libexec': {
       kind: 'directory',

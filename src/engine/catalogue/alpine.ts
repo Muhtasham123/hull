@@ -17,7 +17,7 @@ export const ALPINE_LATEST: CatalogueImage = {
       {
         digest: 'sha256:da0a1c98e295b19bf90c5840431e659b00b7b814a34fb0f154b38040131cf2a1',
         createdBy: 'ADD alpine-minirootfs-3.25.1-x86_64.tar.gz / # buildkit',
-        sizeBytes: 9_120_000,
+        sizeBytes: 9_121_792,
         downloadSizeBytes: 3_873_817,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 11, 16, 1, 13, 48, 0),
@@ -34,7 +34,7 @@ export const ALPINE_LATEST: CatalogueImage = {
       },
     ],
     contentSizeBytes: 3_970_000,
-    diskUsageBytes: 13_100_000,
+    diskUsageBytes: 13_092_048,
     createdAtMs: Date.UTC(2026, 11, 16, 1, 13, 48, 182),
     config: {
       env: {
@@ -66,12 +66,17 @@ export const ALPINE_LATEST: CatalogueImage = {
       isLayer: false,
     },
   ],
+  removedManifestDigests: [
+    'sha256:4982316723c1242097cdb63f1362899011d8f95168da8a619a774453b7d9e1c1',
+    'sha256:614757873d93bbdde45e69e11b283aecbc5ead507eb1a0b48123bb19b0603c7e',
+  ],
   inspect: {
     createdText: '2026-12-16T01:13:48.182679512Z',
     comment: 'buildkit.dockerfile.v0',
     sizeBytes: 12_997_242,
     rootFsLayers: ['sha256:192ef72f2d77ba1ab2ecf129e48326122398b53a3b67f8b5301e97c807a02eb3'],
     descriptorSizeBytes: 9218,
+    stopSignal: '',
   },
   platforms: [
     {
@@ -328,6 +333,33 @@ export const ALPINE_LATEST: CatalogueImage = {
       owner: 'root',
       group: 'root',
       modifiedAtMs: 1_797_335_055_000,
+    },
+    '/etc/profile.d/20locale.sh': {
+      kind: 'file',
+      mode: '-rw-r--r--',
+      owner: 'root',
+      group: 'root',
+      content: null,
+      sizeBytes: 97,
+      modifiedAtMs: 1_795_976_648_000,
+    },
+    '/etc/profile.d/README': {
+      kind: 'file',
+      mode: '-rw-r--r--',
+      owner: 'root',
+      group: 'root',
+      content: null,
+      sizeBytes: 249,
+      modifiedAtMs: 1_795_976_648_000,
+    },
+    '/etc/profile.d/color_prompt.sh.disabled': {
+      kind: 'file',
+      mode: '-rw-r--r--',
+      owner: 'root',
+      group: 'root',
+      content: null,
+      sizeBytes: 447,
+      modifiedAtMs: 1_795_976_648_000,
     },
     '/etc/protocols': {
       kind: 'file',
@@ -636,7 +668,17 @@ export const ALPINE_LATEST: CatalogueImage = {
       modifiedAtMs: 1_797_335_055_000,
     },
   },
-  listedDirectories: ['/', '/etc', '/tmp', '/root', '/home', '/var', '/usr', '/usr/local/bin'],
+  listedDirectories: [
+    '/',
+    '/etc',
+    '/etc/profile.d',
+    '/tmp',
+    '/root',
+    '/home',
+    '/var',
+    '/usr',
+    '/usr/local/bin',
+  ],
   linkCounts: {
     '/': 1,
     '/bin': 2,
@@ -699,7 +741,7 @@ export const ALPINE_3_24: CatalogueImage = {
       {
         digest: 'sha256:881fc932939efef04ca120ad44bbd2c0917851eb247aa4995428afb1e80ede17',
         createdBy: 'ADD alpine-minirootfs-3.24.4-x86_64.tar.gz / # buildkit',
-        sizeBytes: 9_090_000,
+        sizeBytes: 9_089_024,
         downloadSizeBytes: 3_853_673,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 10, 5, 18, 0, 28, 0),
@@ -716,7 +758,7 @@ export const ALPINE_3_24: CatalogueImage = {
       },
     ],
     contentSizeBytes: 3_940_000,
-    diskUsageBytes: 13_000_000,
+    diskUsageBytes: 13_030_721,
     createdAtMs: Date.UTC(2026, 10, 5, 18, 0, 28, 583),
     config: {
       env: {
@@ -748,12 +790,17 @@ export const ALPINE_3_24: CatalogueImage = {
       isLayer: false,
     },
   ],
+  removedManifestDigests: [
+    'sha256:0f49f331d9212aff11b932863be4eb01cdf962969aa86dab7d1ee21ac6f5f52b',
+    'sha256:7d08e6cd44b4e0c144e32a527544890794b73795ad1e8d60bfd8578e3eccf79d',
+  ],
   inspect: {
     createdText: '2026-11-05T18:00:28.583714131Z',
     comment: 'buildkit.dockerfile.v0',
     sizeBytes: 12_944_330,
     rootFsLayers: ['sha256:75f1d9657d880da5f75298e8f40e9928bb6e260c50d26f97af196845307e3064'],
     descriptorSizeBytes: 9218,
+    stopSignal: '',
   },
   platforms: [
     {
@@ -1010,6 +1057,33 @@ export const ALPINE_3_24: CatalogueImage = {
       owner: 'root',
       group: 'root',
       modifiedAtMs: 1_793_870_342_000,
+    },
+    '/etc/profile.d/20locale.sh': {
+      kind: 'file',
+      mode: '-rw-r--r--',
+      owner: 'root',
+      group: 'root',
+      content: null,
+      sizeBytes: 97,
+      modifiedAtMs: 1_774_381_254_000,
+    },
+    '/etc/profile.d/README': {
+      kind: 'file',
+      mode: '-rw-r--r--',
+      owner: 'root',
+      group: 'root',
+      content: null,
+      sizeBytes: 249,
+      modifiedAtMs: 1_774_381_254_000,
+    },
+    '/etc/profile.d/color_prompt.sh.disabled': {
+      kind: 'file',
+      mode: '-rw-r--r--',
+      owner: 'root',
+      group: 'root',
+      content: null,
+      sizeBytes: 447,
+      modifiedAtMs: 1_774_381_254_000,
     },
     '/etc/protocols': {
       kind: 'file',
@@ -1318,7 +1392,17 @@ export const ALPINE_3_24: CatalogueImage = {
       modifiedAtMs: 1_793_870_342_000,
     },
   },
-  listedDirectories: ['/', '/etc', '/tmp', '/root', '/home', '/var', '/usr', '/usr/local/bin'],
+  listedDirectories: [
+    '/',
+    '/etc',
+    '/etc/profile.d',
+    '/tmp',
+    '/root',
+    '/home',
+    '/var',
+    '/usr',
+    '/usr/local/bin',
+  ],
   linkCounts: {
     '/': 1,
     '/bin': 2,

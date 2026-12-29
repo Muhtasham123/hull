@@ -25,6 +25,7 @@ const MONTH_NAMES = [
 const SIX_MONTHS_MS = (365.2425 * 24 * 60 * 60 * 1000) / 2;
 const BLOCK_BYTES = 4096;
 const GNU_COLUMN_GAP = 2;
+const BUSYBOX_COLUMN_GAP = 2;
 const TAB_SIZE = 8;
 
 /**
@@ -109,6 +110,53 @@ export function gnuIndent(from: number, to: number): string {
     }
   }
   return gap;
+}
+
+/**
+ * Names in columns the way BusyBox ls prints to a terminal: every column as wide as the
+ * longest name plus two spaces, as many as fit, filled top to bottom. The recorded
+ * Alpine "ls" (05-shells.md) and "docker exec -t web ls /" (08-containers.md) show it.
+ */
+export function formatBusyBoxColumns(names: readonly string[], terminalColumns: number): string[] {
+  if (names.length === 0) {
+    return [];
+  }
+  const columnWidth = widestOf(names) + BUSYBOX_COLUMN_GAP;
+  const fittingColumns = Math.max(1, Math.floor(terminalColumns / columnWidth));
+  const rowCount = Math.ceil(names.length / fittingColumns);
+  const columnCount = Math.ceil(names.length / rowCount);
+  const rows: string[] = [];
+  for (let row = 0; row < rowCount; row += 1) {
+    const cells: string[] = [];
+    for (let column = 0; column < columnCount; column += 1) {
+      const name = names[column * rowCount + row];
+      if (name !== undefined) {
+        cells.push(name);
+      }
+    }
+    const lastCell = cells.pop() ?? '';
+    rows.push(cells.map((cell) => cell.padEnd(columnWidth)).join('') + lastCell);
+  }
+  return rows;
+}
+
+/**
+ * The lines of BusyBox "ls -l": link counts four wide, owner and group eight wide and
+ * sizes nine wide, as in "-rw-r--r--    1 root     root           497 Dec  2 18:21".
+ */
+export function formatBusyBoxLongListing(files: readonly ListedFile[], nowMs: number): string[] {
+  return files.map((file) => {
+    const name = file.entry.kind === 'symlink' ? `${file.name} -> ${file.entry.target}` : file.name;
+    return [
+      modeOf(file.entry),
+      String(file.linkCount).padStart(4),
+      file.entry.owner.padEnd(8),
+      file.entry.group.padEnd(8),
+      String(sizeOf(file.entry)).padStart(9),
+      formatLsDate(file.entry.modifiedAtMs, nowMs),
+      name,
+    ].join(' ');
+  });
 }
 
 /** The lines of "ls -l" for these files, without the "total" line. */

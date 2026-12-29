@@ -17,7 +17,7 @@ export const HELLO_WORLD_LATEST: CatalogueImage = {
       {
         digest: 'sha256:4f55086f7dd096d48b0e49be066971a8ed996521c2e190aa21b2435a847198b4',
         createdBy: 'COPY hello / # buildkit',
-        sizeBytes: 16_400,
+        sizeBytes: 16_384,
         downloadSizeBytes: 2415,
         isMetadataOnly: false,
         createdAtMs: Date.UTC(2026, 2, 23, 21, 33, 59, 0),
@@ -34,7 +34,7 @@ export const HELLO_WORLD_LATEST: CatalogueImage = {
       },
     ],
     contentSizeBytes: 9490,
-    diskUsageBytes: 25_900,
+    diskUsageBytes: 25_874,
     createdAtMs: Date.UTC(2026, 2, 23, 21, 33, 59, 562),
     config: {
       env: {
@@ -62,12 +62,17 @@ export const HELLO_WORLD_LATEST: CatalogueImage = {
       isLayer: false,
     },
   ],
+  removedManifestDigests: [
+    'sha256:d1a8d0a4eeb63aff09f5f34d4d80505e0ba81905f36158cc3970d8e07179e59e',
+    'sha256:8e752a1cddeafc02597e756f4a0ec96e29f63ac4bc4af87682daf3f1de843bb7',
+  ],
   inspect: {
     createdText: '2026-03-23T21:33:59.562202219Z',
     comment: 'buildkit.dockerfile.v0',
     sizeBytes: 20_399,
     rootFsLayers: ['sha256:897b3f2a7c1bc2f3d02432f7892fe31c6272c521ad4d70257df624504a3238b4'],
     descriptorSizeBytes: 11_062,
+    stopSignal: '',
   },
   platforms: [
     {
