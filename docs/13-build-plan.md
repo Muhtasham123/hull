@@ -61,15 +61,15 @@ Every phase starts on a new branch from an up-to-date `main` and ends with a mer
 
 ## Phase 2. Shell
 
-- [ ] Workspace store with machine, plan and playback state
-- [ ] Playback without the view: steps in order, speed, stop, instant
-- [ ] xterm panel with theme, resizing and prompt
-- [ ] Line editing: cursor keys, Home, End, Ctrl+A, E, U, K, W, L, C, history, Tab completion, paste
-- [ ] Lines that replace each other, for pull progress
-- [ ] Shells inside containers, and foreground containers with Ctrl+C
-- [ ] The yes/no question of `image prune`, `container prune` and `system prune` without `-f`
-- [ ] `docker stats` without `--no-stream`, and `top` inside a container, that go on updating until Ctrl+C or `q`
-- [ ] A temporary page at `/playground`
+- [x] Workspace store with machine, plan and playback state
+- [x] Playback without the view: steps in order, speed, stop, instant
+- [x] xterm panel with theme, resizing and prompt
+- [x] Line editing: cursor keys, Home, End, Ctrl+A, E, U, K, W, L, C, history, Tab completion, paste
+- [x] Lines that replace each other, for pull progress
+- [x] Shells inside containers, and foreground containers with Ctrl+C
+- [x] The yes/no question of `image prune`, `container prune` and `system prune` without `-f`
+- [x] `docker stats` without `--no-stream`, and `top` inside a container, that go on updating until Ctrl+C or `q`
+- [x] A temporary page at `/playground`
 
 **Finished when** a person can use the shell for five minutes without noticing it is not a real terminal, for the supported commands.
 
