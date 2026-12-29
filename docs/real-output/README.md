@@ -21,6 +21,7 @@ These files are the ground truth for the simulated shell. They were recorded by 
 | [15-processes-and-addresses.md](15-processes-and-addresses.md) | `ps`, `top` and `ip` inside a container of every catalogue image that has them, process IDs, background programs and `sh -c` |
 | [16-packages.md](16-packages.md) | `apk` and `apt-get`: updating, installing `curl` and `iputils-ping` in every catalogue image that has a package manager, their errors, and the installed programs at work |
 | [17-package-files.md](17-package-files.md) | The long `docker diff` lists after `apt-get update` and `apt-get install` |
+| [18-container-shells.md](18-container-shells.md) | Variables, `export`, `env` and `cd` in the shell of every catalogue image, typed and with `sh -c`; every command each image has |
 
 ## Oddities to know before copying
 

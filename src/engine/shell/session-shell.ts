@@ -4,7 +4,7 @@ import { planUnsupported } from '../commands/docker/errors';
 import { planDockerCommand } from '../commands/docker/plan-docker-command';
 import { cdCommand } from '../commands/host/cd';
 import { HOST_COMMANDS, HOST_UNSIMULATED } from '../commands/host/host-commands';
-import { processEnvironment, toolsOf } from '../commands/in-container/container-process';
+import { toolsOf } from '../commands/in-container/container-process';
 import {
   createShellContext,
   isInteractiveShell,
@@ -17,12 +17,19 @@ import type {
   ProgramContext,
   ProgramPlan,
 } from '../commands/in-container/programs';
+import {
+  canSetVariable,
+  environmentOf,
+  shellKindOf,
+} from '../commands/in-container/shell-environment';
+import type { ContainerShell } from '../commands/in-container/shell-environment';
+import { notFoundMessage } from '../commands/shell-message';
+import { exportCommand } from '../commands/host/export';
 import { createLine, PlanBuilder } from '../plan/plan-builder';
 import type { ShellCommandContext } from '../types/command';
 import type { MachineEvent } from '../types/events';
 import type { ContainerSession, HostSession, Machine, ShellSession } from '../types/machine';
 import type { CommandPlan } from '../types/plan';
-import type { Word } from './tokenizer';
 
 /*
  * The shell the student types into: bash on the host, or the shell of a container after
@@ -41,23 +48,12 @@ export interface CommandInput {
   listLaterCommands: (() => string[][]) | null;
 }
 
-const ASSIGNMENT_NAME = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const BASH_SYNTAX_EXIT_CODE = 2;
 const NOT_FOUND_EXIT_CODE = 127;
 
 /** The shell that gets the next typed line: the last one opened. */
 export function activeSessionOf(machine: Machine): ShellSession {
   return machine.sessions.at(-1) ?? machine.sessions[0];
-}
-
-/** True for a word such as NAME=web, which bash reads as setting a variable. */
-export function readAssignment(word: Word): string | null {
-  const [first] = word.parts;
-  if (first?.kind !== 'text' || first.isQuoted) {
-    return null;
-  }
-  const match = ASSIGNMENT_NAME.exec(first.text);
-  return match === null ? null : match[0].slice(0, -1);
 }
 
 export class SessionShell {
@@ -91,21 +87,43 @@ export class SessionShell {
 
   /** "NAME=value" changes an exported variable, or else makes one only the shell sees. */
   assignmentEvents(name: string, value: string): MachineEvent[] | null {
-    if (this.session.kind !== 'host') {
+    const isHost = this.session.kind === 'host';
+    if (!isHost && !canSetVariable(name, value, this.readVariable('PATH') ?? '')) {
       return null;
     }
-    if (name in this.session.env) {
+    const exported = isHost ? this.session.env : this.containerEnvironment(this.session);
+    if (name in exported) {
       return [{ type: 'session.variable-set', name, value }];
     }
     return [{ type: 'session.shell-variable-set', name, value }];
   }
 
   readVariable(name: string): string | undefined {
-    if (this.session.kind === 'host') {
-      return this.session.env[name] ?? this.session.shellVariables[name];
-    }
-    const { env, user } = this.session;
-    return processEnvironment(this.containerOf(this.session), env, user)[name];
+    const { session } = this;
+    const exported = session.kind === 'host' ? session.env : this.containerEnvironment(session);
+    return exported[name] ?? session.shellVariables[name];
+  }
+
+  private containerEnvironment(session: ContainerSession): Record<string, string> {
+    return environmentOf({
+      container: this.containerOf(session),
+      user: session.user,
+      extraEnv: session.env,
+      hasTerminal: true,
+      directory: session.currentDirectory,
+      shell: this.containerShell(session),
+    });
+  }
+
+  private containerShell(session: ContainerSession): ContainerShell {
+    const kind = shellKindOf(session.shell, toolsOf(this.machine, this.containerOf(session)));
+    return {
+      kind,
+      runsLine: false,
+      level: kind === 'dash' ? null : 1,
+      unexported: session.shellVariables,
+      previousDirectory: session.previousDirectory,
+    };
   }
 
   homeDirectory(): string {
@@ -158,12 +176,15 @@ export class SessionShell {
       stdin: input.stdin,
       files: { kind: 'host' },
       tools: 'gnu',
-      shellName: 'bash',
+      shellKind: 'bash',
+      runsShellLine: false,
       currentDirectory: session.currentDirectory,
       homeDirectory: session.env['HOME'] ?? '/home/student',
       user: session.user,
       hostname: session.hostname,
       env: session.env,
+      shellVariables: session.shellVariables,
+      canSet: () => true,
       terminalColumns: this.terminalColumns,
       isTerminal: input.isTerminal,
       history: this.history,
@@ -193,8 +214,9 @@ export class SessionShell {
       return { kind: 'unsupported', what: `a shell inside the shell of a container: ${name}` };
     }
     const context = this.programContext(session, input);
-    if (name === 'cd') {
-      return { kind: 'planned', plan: cdCommand.plan(rest, createShellContext(context)) };
+    const builtin = [cdCommand, exportCommand].find((command) => command.name === name);
+    if (builtin !== undefined) {
+      return { kind: 'planned', plan: builtin.plan(rest, createShellContext(context)) };
     }
     const result = this.planTypedProgram(session, words, context, input);
     switch (result.kind) {
@@ -225,16 +247,10 @@ export class SessionShell {
     });
   }
 
-  /** bash: "bash: ping: command not found". BusyBox sh: "sh: curl: not found". */
   private planNotFound(session: ContainerSession, name: string): CommandResult {
-    const tools = toolsOf(this.machine, this.containerOf(session));
-    let message: string;
-    if (session.shell === 'bash') {
-      message = `bash: ${name}: command not found`;
-    } else if (tools === 'busybox') {
-      message = `sh: ${name}: not found`;
-    } else {
-      // dash, the sh of Debian and Ubuntu, was not recorded.
+    const { kind } = this.containerShell(session);
+    const message = notFoundMessage({ shellKind: kind, runsShellLine: false }, name);
+    if (message === null) {
       return { kind: 'unsupported', what: `${name} in sh` };
     }
     const plan = new PlanBuilder(this.machine).fail(message, NOT_FOUND_EXIT_CODE);
@@ -281,7 +297,7 @@ export class SessionShell {
       workingDir: session.currentDirectory,
       extraEnv: session.env,
       stdin: input.stdin,
-      shellName: session.shell,
+      shell: this.containerShell(session),
       process: {
         pid: session.pid,
         parentPid: 0,

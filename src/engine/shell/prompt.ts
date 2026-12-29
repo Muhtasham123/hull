@@ -21,12 +21,16 @@ export function getPrompt(machine: Machine): string {
   if (container === undefined) {
     throw new Error(`The shell's container ${session.containerId} is missing.`);
   }
-  const user = container.user === '' ? 'root' : container.user;
+  const user = session.user === '' ? 'root' : session.user;
   const sign = user === 'root' || user === '0' ? '#' : '$';
+  const isBusyBox = toolsOf(machine, container) === 'busybox';
   if (session.shell === 'bash') {
-    return `${user}@${container.hostname}:${directory}${sign} `;
+    // Alpine's bash, which postgres:17-alpine has, leaves the user out.
+    return isBusyBox
+      ? `${container.hostname}:${directory}${sign} `
+      : `${user}@${container.hostname}:${directory}${sign} `;
   }
-  if (toolsOf(machine, container) === 'busybox') {
+  if (isBusyBox) {
     return `${directory} ${sign} `;
   }
   // Ubuntu's sh is dash, whose prompt is only "# " or "$ ", as its manual says.

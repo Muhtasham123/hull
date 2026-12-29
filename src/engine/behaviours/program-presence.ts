@@ -1,4 +1,5 @@
 import { findCatalogueImageById } from '../catalogue/catalogue';
+import { commandsOfImage } from '../catalogue/image-commands';
 import { hasInstalled } from '../catalogue/packages/packages';
 import type { Container, SimulatedPackage } from '../types/machine';
 
@@ -93,6 +94,13 @@ const PROGRAMS_OF_PACKAGES: Readonly<Record<string, SimulatedPackage>> = {
   curl: 'curl',
   ping: 'iputils-ping',
 };
+
+/** True for a command the image really has, whether or not the simulator runs it. */
+export function isInImage(container: Container, program: string): boolean {
+  const entry = findCatalogueImageById(container.imageId);
+  const commands = entry === null ? null : commandsOfImage(entry.repository, entry.tag);
+  return commands?.has(program) === true;
+}
 
 /** True or false for a program the recordings checked; null for any other program or image. */
 export function containerLacks(container: Container, program: string): boolean | null {

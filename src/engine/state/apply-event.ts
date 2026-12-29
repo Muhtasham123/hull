@@ -196,15 +196,20 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       if (session.kind === 'host') {
         session.env['OLDPWD'] = session.currentDirectory;
         session.env['PWD'] = event.path;
+      } else {
+        session.previousDirectory = session.currentDirectory;
       }
       session.currentDirectory = event.path;
       return;
     }
-    case 'session.variable-set':
-      draft.sessions[0].env[event.name] = event.value;
+    case 'session.variable-set': {
+      const session = activeSession(draft);
+      session.env[event.name] = event.value;
+      removeEntry(session.shellVariables, event.name);
       return;
+    }
     case 'session.shell-variable-set':
-      draft.sessions[0].shellVariables[event.name] = event.value;
+      activeSession(draft).shellVariables[event.name] = event.value;
       return;
     case 'session.exit-code-set':
       activeSession(draft).lastExitCode = event.exitCode;

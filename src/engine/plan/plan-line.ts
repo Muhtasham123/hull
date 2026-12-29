@@ -11,7 +11,8 @@ import { fileDestinations, routeOutput } from '../shell/output-routing';
 import type { FileDestination, Routing } from '../shell/output-routing';
 import { parseLine } from '../shell/parser';
 import type { ListItem, Pipeline, SimpleCommand } from '../shell/parser';
-import { activeSessionOf, readAssignment, SessionShell } from '../shell/session-shell';
+import { isAssignment, splitAssignment } from '../shell/assignment';
+import { activeSessionOf, SessionShell } from '../shell/session-shell';
 import { writeRedirectedFile } from '../shell/redirected-file';
 
 /*
@@ -185,7 +186,7 @@ class LineRunner {
 
   /** "NAME=value" alone sets a variable. Before a command it would set it for that command only. */
   private runAssignments(command: SimpleCommand): boolean {
-    const leading = command.words.findIndex((word) => readAssignment(word) === null);
+    const leading = command.words.findIndex((word) => !isAssignment(word));
     if (command.words.length === 0 || leading === 0) {
       return false;
     }
@@ -194,11 +195,8 @@ class LineRunner {
     }
     for (const word of command.words) {
       const text = expandWordToText(word, this.expansion());
-      const separator = text.indexOf('=');
-      const events = this.shell().assignmentEvents(
-        text.slice(0, separator),
-        text.slice(separator + 1),
-      );
+      const { name, value } = splitAssignment(text);
+      const events = this.shell().assignmentEvents(name, value);
       if (events === null) {
         throw this.unsupported(`setting a variable in this shell: ${text}`);
       }

@@ -5,6 +5,7 @@ import { hasAccess } from '../../files/permissions';
 import type { ShellCommand, ShellCommandContext } from '../../types/command';
 import type { CommandPlan } from '../../types/plan';
 import { planUnsupported } from '../docker/errors';
+import { shellMessage } from '../shell-message';
 import { planShellResult, ShellOutput } from '../shell-output';
 
 /** "cd" is part of the shell, so its messages start with the shell's name. */
@@ -24,8 +25,8 @@ export const cdCommand: ShellCommand = {
       return planCdError(context, typed, 'No such file or directory');
     }
     if (found.entry.kind !== 'directory') {
-      if (context.tools === 'busybox') {
-        // BusyBox's wording for a file was not recorded.
+      if (context.shellKind !== 'bash') {
+        // sh's wording for a file was not recorded.
         return planUnsupported(context.machine, `cd ${typed}`);
       }
       return planCdError(context, typed, 'Not a directory');
@@ -43,10 +44,22 @@ export const cdCommand: ShellCommand = {
   },
 };
 
-/** bash says "bash: cd: nope: ...", BusyBox "sh: cd: can't cd to nope: ...". */
+const BASH_ERROR_EXIT_CODE = 1;
+const SH_ERROR_EXIT_CODE = 2;
+
+/** bash: "cd: nope: No such file...". BusyBox: "cd: can't cd to nope: No such...". dash gives no reason. */
 function planCdError(context: ShellCommandContext, typed: string, reason: string): CommandPlan {
+  const texts = {
+    bash: `${typed}: ${reason}`,
+    ash: `can't cd to ${typed}: ${reason}`,
+    dash: `can't cd to ${typed}`,
+  };
+  const message = shellMessage(context, 'cd', texts[context.shellKind]);
+  if (message === null) {
+    return planUnsupported(context.machine, `cd ${typed}`);
+  }
   const output = new ShellOutput();
-  const subject = context.tools === 'busybox' ? `can't cd to ${typed}` : typed;
-  output.error(`${context.shellName}: cd: ${subject}: ${reason}`);
-  return planShellResult(context.machine, { output, exitCode: 1, title: 'Change directory' });
+  output.error(message);
+  const exitCode = context.shellKind === 'bash' ? BASH_ERROR_EXIT_CODE : SH_ERROR_EXIT_CODE;
+  return planShellResult(context.machine, { output, exitCode, title: 'Change directory' });
 }

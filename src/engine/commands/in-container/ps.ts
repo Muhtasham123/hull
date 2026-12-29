@@ -191,7 +191,7 @@ function usageLines(processes: readonly VisibleProcess[], context: ProgramContex
 function describeState(process: VisibleProcess, context: ProgramContext): string {
   const leads = process.parentPid === 0 || process.command.startsWith('postgres: ');
   const isWaitingPrompt =
-    context.shellName !== undefined && process.pid === context.process.parentPid;
+    context.shell?.runsLine === false && process.pid === context.process.parentPid;
   return [
     process.isLooking ? 'R' : 'S',
     leads ? 's' : '',

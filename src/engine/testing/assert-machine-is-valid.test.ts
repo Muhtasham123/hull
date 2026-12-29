@@ -182,6 +182,8 @@ describe('assertMachineIsValid', () => {
         lastExitCode: 0,
         user: '',
         env: {},
+        shellVariables: {},
+        previousDirectory: null,
       },
     });
 

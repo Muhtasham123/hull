@@ -315,8 +315,12 @@ export interface ContainerSession {
   lastExitCode: number;
   /** Who the shell runs as: "docker exec -u", or else the container's own user. */
   user: string;
-  /** Variables "docker exec -e" gave this shell, on top of the container's own. */
+  /** Exported here or given by "docker exec -e", on top of the container's own. */
   env: Record<string, string>;
+  /** Variables set without "export", such as "NAME=web". Only the shell sees them. */
+  shellVariables: Record<string, string>;
+  /** Where the shell was before the last "cd". Null until then. */
+  previousDirectory: string | null;
 }
 
 export type ShellSession = HostSession | ContainerSession;
@@ -431,9 +435,9 @@ export type StateEvent =
   | { type: 'session.opened'; session: ShellSession }
   | { type: 'session.closed' }
   | { type: 'session.directory-changed'; path: string }
-  /** Sets an exported variable of the host shell, as "export NAME=value" does. */
+  /** Sets an exported variable of the active shell, as "export NAME=value" does. */
   | { type: 'session.variable-set'; name: string; value: string }
-  /** Sets a variable of the host shell that programs do not see, as "NAME=value" does. */
+  /** Sets a variable of the active shell that programs do not see, as "NAME=value" does. */
   | { type: 'session.shell-variable-set'; name: string; value: string }
   /** Remembers the exit code of a line in the active shell, for "$?". */
   | { type: 'session.exit-code-set'; exitCode: number };
@@ -728,15 +732,20 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       if (session.kind === 'host') {
         session.env['OLDPWD'] = session.currentDirectory;
         session.env['PWD'] = event.path;
+      } else {
+        session.previousDirectory = session.currentDirectory;
       }
       session.currentDirectory = event.path;
       return;
     }
-    case 'session.variable-set':
-      draft.sessions[0].env[event.name] = event.value;
+    case 'session.variable-set': {
+      const session = activeSession(draft);
+      session.env[event.name] = event.value;
+      removeEntry(session.shellVariables, event.name);
       return;
+    }
     case 'session.shell-variable-set':
-      draft.sessions[0].shellVariables[event.name] = event.value;
+      activeSession(draft).shellVariables[event.name] = event.value;
       return;
     case 'session.exit-code-set':
       activeSession(draft).lastExitCode = event.exitCode;
@@ -1335,6 +1344,11 @@ The commands above are built, but these parts of them are not. Each one gives th
 | `curl` inside a container | Addresses outside the machine, servers other than nginx on port 80, and options other than `-s`, `-I`, `-o`, `-w` and `--version` in their recorded forms |
 | `ping` inside a container | A run without `-c`, a count other than 1 or 2, and addresses that no container has |
 | `which` inside a container | All of it |
+| `sh -c` and `bash -c` | Pipes and redirection inside the quotes |
+| `export` inside a container | `-p`, `-n`, a name that has no value yet, `PWD`, `OLDPWD`, `SHLVL`, and a `PATH` that loses a folder |
+| Any shell | A variable for one command only, such as `X=5 env`, and `unset` |
+| `cd` | `cd -` |
+| A shell of Ubuntu or Debian opened as `sh` | Messages for a missing command or folder, because they count the lines typed so far |
 | Ctrl+C | While postgres still sets up its first database with a terminal, and on a program that ignores it when a restart policy is set and there is no terminal |
 | `cp` | A tar archive on stdin or stdout, a copy between two containers, a container that is waiting to restart |
 | `update` | Options other than `--memory --memory-swap --cpus --restart`, and swap limits without a memory limit |
@@ -1357,6 +1371,10 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 ### Inside a container
 
 `ls cd pwd cat echo mkdir touch rm env export whoami hostname id ps top ping curl wget nslookup ip apt-get apk sleep exit`, plus `psql`, `redis-cli`, `node` and `python` with a few fixed answers in images that have them. A command missing from the image fails, because `curl: not found` in a slim image is a lesson in itself.
+
+**Variables.** A shell adds `PWD`, `SHLVL` and, after the first `cd`, `OLDPWD` to the variables Docker gave it, and prints them in the order of its own table. `NAME=value`, `export` and `cd` work in a typed shell and inside `sh -c`. They last as long as that shell. The texts are in `docs/real-output/18-container-shells.md`.
+
+**Commands an image has.** `src/engine/catalogue/image-commands.ts` lists every command of each catalogue image. One that the simulator does not run gives the "not supported" message there. In an image that lacks it, the shell says `not found`.
 
 **Process IDs.** Each container has its own counter, `Container.programs.lastPid`, which starts again when the container starts. The main process is always 1, and the first program after it gets 7, because Docker's own work takes the numbers between. `docker exec` takes the next number and 5 more behind it. A shell gives each program it starts, and each side of a pipe, the next number. A command built into the shell gets none. nginx and postgres keep the numbers their logs name, and the next program comes after them. Programs of `docker exec -d`, and those that a shell of the main process waits for, stay in `Container.programs.started` until they end, so `ps`, `docker top` and `docker stats` see them.
 

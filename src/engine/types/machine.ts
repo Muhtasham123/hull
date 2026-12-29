@@ -306,8 +306,12 @@ export interface ContainerSession {
   lastExitCode: number;
   /** Who the shell runs as: "docker exec -u", or else the container's own user. */
   user: string;
-  /** Variables "docker exec -e" gave this shell, on top of the container's own. */
+  /** Exported here or given by "docker exec -e", on top of the container's own. */
   env: Record<string, string>;
+  /** Variables set without "export", such as "NAME=web". Only the shell sees them. */
+  shellVariables: Record<string, string>;
+  /** Where the shell was before the last "cd". Null until then. */
+  previousDirectory: string | null;
 }
 
 export type ShellSession = HostSession | ContainerSession;

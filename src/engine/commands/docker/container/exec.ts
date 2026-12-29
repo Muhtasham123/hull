@@ -166,6 +166,8 @@ function planOpenShell(
     lastExitCode: 0,
     user: request.user,
     env: request.extraEnv,
+    shellVariables: {},
+    previousDirectory: null,
   };
   builder.addStep({
     title: 'Attach the terminal',

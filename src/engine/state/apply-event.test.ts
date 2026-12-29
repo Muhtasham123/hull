@@ -286,6 +286,8 @@ describe('host and session events', () => {
       lastExitCode: 0,
       user: '',
       env: {},
+      shellVariables: {},
+      previousDirectory: null,
     };
     const opened = applyEvents(machineWithContainer(), [
       { type: 'session.opened', session },
@@ -294,7 +296,12 @@ describe('host and session events', () => {
     ]);
     const closed = applyEvent(opened, { type: 'session.closed' });
 
-    expect(opened.sessions[1]).toEqual({ ...session, currentDirectory: '/etc', lastExitCode: 127 });
+    expect(opened.sessions[1]).toEqual({
+      ...session,
+      currentDirectory: '/etc',
+      previousDirectory: '/',
+      lastExitCode: 127,
+    });
     expect(opened.sessions[0].currentDirectory).toBe('/home/student');
     expect(closed.sessions).toHaveLength(1);
   });

@@ -258,6 +258,8 @@ function openShell(
           lastExitCode: 0,
           user: container.user,
           env: {},
+          shellVariables: {},
+          previousDirectory: null,
         },
       },
     ],
