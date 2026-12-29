@@ -1189,11 +1189,13 @@ Everything the curriculum uses. **Phase** says when it is built. Anything not li
 | `rm`, `rename`, `pause`, `unpause`, `wait` | `-f -v` | 1 |
 | `logs` | `-f --tail --since -t` | 1 |
 | `exec` | `-d -i -t -e -u -w` | 1 |
-| `inspect` | `--format --type` | 1 |
-| `top`, `stats`, `port`, `diff`, `cp`, `update` | `--no-stream`, `-q`, `--memory --memory-swap --cpus --restart` | 1 |
+| `inspect` | `--format --type` | 1, containers with a volume or on a user network 6 |
+| `top`, `port`, `diff`, `cp`, `update` | `--memory --memory-swap --cpus --restart` | 1 |
+| `stats` | `-a --format --no-stream` | 1 with `--no-stream`, live 2 |
 | `pull`, `images`, `image ls` | `-a`, `-q --filter --format --digests --no-trunc --tree` | 1 |
 | `rmi`, `image prune`, `history`, `tag` | `-f`, `-a -f`, `--no-trunc` | 1 |
-| `container prune`, `system prune`, `system df` | `-f -a --volumes`, `-v` | 1 |
+| `container prune`, `system prune`, `system df` | `-f -a --volumes`, `-v` | 1, build cache 5, volumes, networks, redis and postgres 6 |
+| The question every `prune` asks without `-f` | | 2 |
 | `version`, `info`, `--help` on every command | | 1 |
 | `build`, `buildx build` | `-t -f --build-arg --target --no-cache --progress --secret --platform --push --load` | 5 |
 | `builder prune`, `save`, `load`, `commit` | `-f`, `-o`, `-i`, `-m` | 5 |
@@ -1202,6 +1204,29 @@ Everything the curriculum uses. **Phase** says when it is built. Anything not li
 | `login`, `logout`, `push`, `search` | `-u --password-stdin`, `--limit` | 7 |
 | `context ls`, `buildx ls`, `buildx imagetools inspect` | | 9 |
 | `swarm init`, `swarm leave`, `node ls`, `service create`, `ls`, `ps`, `scale`, `rm`, `stack deploy`, `ls`, `rm` | `--replicas --name -p`, `-c` | 9 |
+
+### Not supported
+
+The commands above are built, but these parts of them are not. Each one gives the "not supported" message. They have no phase: a part is built when a lesson needs it.
+
+| Command | Not supported |
+|---|---|
+| `run`, `create` | Options in the table above that no phase has built yet: `-v --mount --tmpfs --network --network-alias --entrypoint --read-only --cap-add --cap-drop --security-opt --health-cmd --health-interval --init`. Port ranges such as `-p 8000-8010:80`. In the foreground: `-t` without `-i`, `-i` without `-t`, and `-i` with a program other than a shell |
+| `ps` | `-s`. Filters other than `name`, `status`, `label` and `ancestor` |
+| `start` | `-i` |
+| `kill` | Signals other than `KILL` |
+| `wait` | A container that has not stopped |
+| `logs` | `--until`. `--since` with anything other than a number of seconds, minutes or hours |
+| `exec` | `-i` without `-t` when nothing is piped in, `-t` without `-i` for a shell, `-d` together with `-i` or `-t` |
+| `inspect` | Health checks |
+| `top` | Options for `ps` |
+| `cp` | A tar archive on stdin or stdout, a copy between two containers |
+| `update` | Options other than `--memory --memory-swap --cpus --restart`, and swap limits without a memory limit |
+| `pull` | `-a`, and registries other than Docker Hub |
+| `images` | Filters other than `reference` and `dangling` |
+| `rmi` | `-f` on an image that a container uses |
+| `system df` | Paused containers |
+| Every command | An ID prefix that fits more than one container or image |
 
 ### Docker Compose (phase 8)
 

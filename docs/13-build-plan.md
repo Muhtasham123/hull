@@ -67,6 +67,8 @@ Every phase starts on a new branch from an up-to-date `main` and ends with a mer
 - [ ] Line editing: cursor keys, Home, End, Ctrl+A, E, U, K, W, L, C, history, Tab completion, paste
 - [ ] Lines that replace each other, for pull progress
 - [ ] Shells inside containers, and foreground containers with Ctrl+C
+- [ ] The yes/no question of `image prune`, `container prune` and `system prune` without `-f`
+- [ ] `docker stats` without `--no-stream`, and `top` inside a container, that go on updating until Ctrl+C or `q`
 - [ ] A temporary page at `/playground`
 
 **Finished when** a person can use the shell for five minutes without noticing it is not a real terminal, for the supported commands.
@@ -111,6 +113,7 @@ Every phase starts on a new branch from an up-to-date `main` and ends with a mer
 - [ ] Dockerfile parser with real error messages
 - [ ] Cache keys, stages, `.dockerignore`, `RUN` recipes
 - [ ] `build` and the other phase 5 commands
+- [ ] Build cache in `system df` and `system prune`
 - [ ] Build scene
 - [ ] Catalogue: `node`, `python`, `golang`
 - [ ] 8 lessons of module 4, journey 8
@@ -124,6 +127,10 @@ Every phase starts on a new branch from an up-to-date `main` and ends with a mer
 - [ ] Volume and network commands; mounts that really share files between containers
 - [ ] IP addresses, names, reachability between containers, host ports
 - [ ] `curl`, `ping`, `nslookup`, `wget` using those rules; `tar` for backups
+- [ ] Container names and `nslookup` on user networks made with `docker network create`, not only with test events
+- [ ] Anonymous volumes, for images with a `VOLUME` such as redis and postgres, and `rm -v`
+- [ ] `docker inspect` of postgres and redis containers, which have a volume
+- [ ] Volumes, networks, redis and postgres in `system df` and `system prune`
 - [ ] Storage scene, full Network scene
 - [ ] 11 lessons of modules 5 and 6
 
