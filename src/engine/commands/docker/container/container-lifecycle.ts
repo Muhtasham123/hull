@@ -78,6 +78,7 @@ export function buildContainer(
     },
     restartPolicy: request.restartPolicy,
     restarts: { count: 0, waitMs: 0, nextStartAtMs: null },
+    programs: { lastPid: 0, started: [] },
     isAutoRemoved: request.isAutoRemoved,
     isDetached: request.isDetached,
     isInteractive: request.isInteractive,
@@ -252,6 +253,15 @@ function addSignalSteps(
     });
   }
   return builder.elapsedMs - startedMs;
+}
+
+/** The image a container was made from, which stays as long as the container does. */
+export function requireImage(machine: Machine, container: Container): Image {
+  const image = machine.images[container.imageId];
+  if (image === undefined) {
+    throw new Error(`Container ${container.name} has no image.`);
+  }
+  return image;
 }
 
 export function requireContainer(machine: Machine, containerId: string): Container {

@@ -1,4 +1,5 @@
 import { produce } from 'immer';
+import { LAST_PID_OF_START } from './process-ids';
 import type { MachineEvent } from '../types/events';
 import type { Container, Machine } from '../types/machine';
 
@@ -68,6 +69,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       // Docker keeps the time of the last exit, which "docker inspect" still shows.
       container.exitCode = null;
       container.plannedExit = event.plannedExit;
+      container.programs = { lastPid: LAST_PID_OF_START, started: [] };
       container.restarts.nextStartAtMs = null;
       if (event.startedBy === 'student') {
         container.restarts = { count: 0, waitMs: 0, nextStartAtMs: null };
@@ -96,6 +98,12 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
         nextStartAtMs: event.nextStartAtMs,
       };
       endMainProcess(container, event);
+      return;
+    }
+    case 'container.programs-started': {
+      const { programs } = requireContainer(draft, event.containerId);
+      programs.lastPid = event.lastPid;
+      programs.started.push(...event.programs);
       return;
     }
     case 'container.renamed':

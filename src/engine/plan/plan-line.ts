@@ -127,12 +127,18 @@ class LineRunner {
     pipeline.commands.forEach((command, index) => {
       const isLast = index === pipeline.commands.length - 1;
       const pipe: TextSink = { text: '' };
-      this.runCommand(command, stdin, isLast ? sink : pipe);
+      const later = pipeline.commands.length > 1 ? pipeline.commands.slice(index + 1) : null;
+      this.runCommand(command, stdin, isLast ? sink : pipe, later);
       stdin = pipe.text;
     });
   }
 
-  private runCommand(command: SimpleCommand, stdin: string | null, sink: TextSink | null): void {
+  private runCommand(
+    command: SimpleCommand,
+    stdin: string | null,
+    sink: TextSink | null,
+    laterInPipe: readonly SimpleCommand[] | null,
+  ): void {
     if (this.endedBy !== null) {
       throw this.unsupported(`a pipe after ${this.endedBy}`);
     }
@@ -152,6 +158,8 @@ class LineRunner {
       stdin,
       isTerminal: routing.stdout.kind === 'terminal',
       nowMs: this.nowMs + this.builder.elapsedMs,
+      listLaterCommands:
+        laterInPipe === null ? null : () => laterInPipe.map((later) => this.readWords(later)),
     });
     if (plan.kind === 'unsupported') {
       throw this.unsupported(plan.what);
@@ -163,6 +171,16 @@ class LineRunner {
     }
     this.exitCode = plan.plan.exitCode;
     this.noteHandOver(plan.plan, words, routing, sessionsBefore);
+  }
+
+  /** The words of a command that did not start yet, without running a $(...) in them. */
+  private readWords(command: SimpleCommand): string[] {
+    return expandWords(command.words, {
+      ...this.expansion(),
+      substitute: (source) => {
+        throw this.unsupported(`$(${source}) after a pipe from this command`);
+      },
+    });
   }
 
   /** "NAME=value" alone sets a variable. Before a command it would set it for that command only. */

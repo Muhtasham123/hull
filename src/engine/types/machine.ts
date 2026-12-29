@@ -120,6 +120,28 @@ export interface RestartState {
   nextStartAtMs: number | null;
 }
 
+/** Which process IDs are taken, and what runs next to the image's own processes. */
+export interface ProgramState {
+  /** The last process ID given out since the container started. The main process has 1. */
+  lastPid: number;
+  /** Programs of "docker exec -d", and those a shell of the main process waits for. */
+  started: StartedProgram[];
+}
+
+export interface StartedProgram {
+  /** 1 when a shell that is the main process became this program. */
+  pid: number;
+  /** The process that started it, 0 for "docker exec". */
+  parentPid: number;
+  user: string;
+  command: string;
+  /** "pts/0", or "?" without a terminal, as "ps" shows it. */
+  terminal: string;
+  startsAtMs: number;
+  /** Null when it runs until the container ends. */
+  endsAtMs: number | null;
+}
+
 /** A main process that ends by itself, such as "sleep 5", ends at atMs with exitCode. */
 export interface PlannedExit {
   atMs: number;
@@ -153,6 +175,7 @@ export interface Container {
   limits: ResourceLimits;
   restartPolicy: RestartPolicy;
   restarts: RestartState;
+  programs: ProgramState;
   isAutoRemoved: boolean;
   isDetached: boolean;
   /** "-i": the main process keeps its input open. */
@@ -264,6 +287,11 @@ export interface ContainerSession {
   currentDirectory: string;
   /** True when leaving this shell also stops the container. */
   isMainProcess: boolean;
+  /** The shell's process ID inside the container. */
+  pid: number;
+  /** The shell as it was typed, such as "sh" or "/bin/sh", which "ps" shows. */
+  command: string;
+  openedAtMs: number;
   /** What "$?" gives: the exit code of the last command. */
   lastExitCode: number;
   /** Who the shell runs as: "docker exec -u", or else the container's own user. */

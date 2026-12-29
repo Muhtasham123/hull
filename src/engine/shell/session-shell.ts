@@ -1,3 +1,4 @@
+import { execTerminalOf, mainTerminalOf } from '../behaviours/processes';
 import { addExitStep } from '../commands/docker/container/container-lifecycle';
 import { planUnsupported } from '../commands/docker/errors';
 import { planDockerCommand } from '../commands/docker/plan-docker-command';
@@ -7,9 +8,15 @@ import { processEnvironment, toolsOf } from '../commands/in-container/container-
 import {
   createShellContext,
   isInteractiveShell,
+  isShellBuiltin,
+  planAsNewProcess,
   planProgram,
 } from '../commands/in-container/programs';
-import type { ProgramContext } from '../commands/in-container/programs';
+import type {
+  NeighbourProcess,
+  ProgramContext,
+  ProgramPlan,
+} from '../commands/in-container/programs';
 import { createLine, PlanBuilder } from '../plan/plan-builder';
 import type { ShellCommandContext } from '../types/command';
 import type { MachineEvent } from '../types/events';
@@ -30,6 +37,8 @@ export interface CommandInput {
   stdin: string | null;
   isTerminal: boolean;
   nowMs: number;
+  /** The commands after this one in its pipe, which run at the same time. Null without a pipe. */
+  listLaterCommands: (() => string[][]) | null;
 }
 
 const ASSIGNMENT_NAME = /^[A-Za-z_][A-Za-z0-9_]*=/;
@@ -105,7 +114,7 @@ export class SessionShell {
 
   /** A context for writing the files a redirection names. */
   fileContext(nowMs: number): ShellCommandContext {
-    const input = { stdin: null, isTerminal: false, nowMs };
+    const input = { stdin: null, isTerminal: false, nowMs, listLaterCommands: null };
     if (this.session.kind === 'host') {
       return this.hostContext(this.session, input);
     }
@@ -160,7 +169,12 @@ export class SessionShell {
       history: this.history,
       planWords: (words, stdin, nextMachine) => {
         const shell = new SessionShell(nextMachine, this.terminalColumns, this.history);
-        const result = shell.planCommand(words, { stdin, isTerminal: false, nowMs: input.nowMs });
+        const result = shell.planCommand(words, {
+          stdin,
+          isTerminal: false,
+          nowMs: input.nowMs,
+          listLaterCommands: null,
+        });
         return result.kind === 'planned' ? result.plan : planUnsupported(nextMachine, result.what);
       },
     };
@@ -182,7 +196,7 @@ export class SessionShell {
     if (name === 'cd') {
       return { kind: 'planned', plan: cdCommand.plan(rest, createShellContext(context)) };
     }
-    const result = planProgram(words, context);
+    const result = this.planTypedProgram(session, words, context, input);
     switch (result.kind) {
       case 'ran':
         return { kind: 'planned', plan: result.plan };
@@ -191,6 +205,24 @@ export class SessionShell {
       case 'not-found':
         return this.planNotFound(session, name);
     }
+  }
+
+  /** A program gets a process of its own. So does a command of the shell inside a pipe. */
+  private planTypedProgram(
+    session: ContainerSession,
+    words: readonly string[],
+    context: ProgramContext,
+    input: CommandInput,
+  ): ProgramPlan {
+    if (isShellBuiltin(words[0] ?? '') && input.listLaterCommands === null) {
+      return planProgram(words, context);
+    }
+    return planAsNewProcess(words, context, {
+      parentPid: session.pid,
+      terminal: context.process.terminal,
+      isRemembered: false,
+      listBeside: (pid) => listPipeNeighbours(session, pid, input),
+    });
   }
 
   /** bash: "bash: ping: command not found". BusyBox sh: "sh: curl: not found". */
@@ -250,6 +282,15 @@ export class SessionShell {
       extraEnv: session.env,
       stdin: input.stdin,
       shellName: session.shell,
+      process: {
+        pid: session.pid,
+        parentPid: 0,
+        terminal: session.isMainProcess
+          ? mainTerminalOf(container)
+          : execTerminalOf(container, true),
+        isRemembered: false,
+        listBeside: () => [],
+      },
     };
   }
 
@@ -264,4 +305,24 @@ export class SessionShell {
   private shellName(): string {
     return this.session.kind === 'host' ? 'bash' : this.session.shell;
   }
+}
+
+/** The other side of a pipe starts at the same moment, with the next process IDs. */
+function listPipeNeighbours(
+  session: ContainerSession,
+  pid: number,
+  input: CommandInput,
+): NeighbourProcess[] {
+  const later = input.listLaterCommands?.() ?? [];
+  return later.map((words, index) => ({
+    pid: pid + index + 1,
+    parentPid: session.pid,
+    command: (session.shell === 'bash' ? withColour(words) : words).join(' '),
+  }));
+}
+
+/** Ubuntu's bash turns "grep" and "ls" into "grep --color=auto" and "ls --color=auto". */
+function withColour(words: readonly string[]): readonly string[] {
+  const [name = '', ...rest] = words;
+  return name === 'grep' || name === 'ls' ? [name, '--color=auto', ...rest] : words;
 }

@@ -182,7 +182,7 @@ describe('planLine in the shell of a container', () => {
     expect(session.run('cd nope').text).toBe(
       "sh: cd: can't cd to nope: No such file or directory\n",
     );
-    expect(session.run('ls /etc | wc -l').exitCode).toBe(0);
+    expect(session.run('echo hi | wc -l').exitCode).toBe(0);
     const exit = session.run('exit 3');
     expect({ text: exit.text, exitCode: exit.exitCode }).toEqual({ text: '', exitCode: 3 });
     expect(session.machine.sessions).toHaveLength(1);

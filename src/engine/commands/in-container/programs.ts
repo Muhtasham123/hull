@@ -1,8 +1,10 @@
+import { nextProcessId } from '../../behaviours/processes';
 import { imageLacks } from '../../behaviours/program-presence';
 import { PlanBuilder } from '../../plan/plan-builder';
 import { expandWords } from '../../shell/expansion';
 import { parseLine } from '../../shell/parser';
 import type { ShellCommand, ShellCommandContext, ToolSet } from '../../types/command';
+import type { MachineEvent } from '../../types/events';
 import type { Container, Machine } from '../../types/machine';
 import type { CommandPlan, OutputLine } from '../../types/plan';
 import { catCommand } from '../host/cat';
@@ -16,6 +18,9 @@ import { pwdCommand } from '../host/pwd';
 import { rmCommand } from '../host/rm';
 import { touchCommand } from '../host/touch';
 import { whoamiCommand } from '../host/whoami';
+import { applyEvents } from '../../state/apply-event';
+import type { StartedProgram } from '../../types/machine';
+import { unsupportedPartOf } from '../docker/errors';
 import { planShellResult, ShellOutput } from '../shell-output';
 import { grepCommand } from '../text-filters/grep';
 import { headCommand } from '../text-filters/head';
@@ -24,8 +29,11 @@ import { tailCommand } from '../text-filters/tail';
 import { uniqCommand } from '../text-filters/uniq';
 import { wcCommand } from '../text-filters/wc';
 import { processEnvironment, toolsOf } from './container-process';
+import { planIp } from './ip';
 import { planContainerCurl, planNslookup, planPing, planWget } from './network-programs';
+import { planPs } from './ps';
 import { planPsql, planRedisCli } from './service-clients';
+import { planTopProgram } from './top';
 
 /*
  * Programs a container runs, as its main process ("docker run alpine echo hi") or
@@ -44,6 +52,25 @@ export interface WaitingShell {
   untilStep: number;
 }
 
+/** The program's place among the processes of its container. */
+export interface ProgramProcess {
+  pid: number;
+  /** 0 for the main process and for "docker exec". */
+  parentPid: number;
+  /** "pts/0", or "?" without a terminal. */
+  terminal: string;
+  /** True when the student can look at the container while the program runs. */
+  isRemembered: boolean;
+  /** Processes next to it that the machine does not know: its shell, or the rest of its pipe. */
+  listBeside: () => readonly NeighbourProcess[];
+}
+
+export interface NeighbourProcess {
+  pid: number;
+  parentPid: number;
+  command: string;
+}
+
 export interface ProgramContext {
   machine: Machine;
   container: Container;
@@ -60,6 +87,7 @@ export interface ProgramContext {
   stdin?: string | null;
   /** The shell the student types into, which names itself in messages: "sh" or "bash". */
   shellName?: string;
+  process: ProgramProcess;
 }
 
 const SHARED_PROGRAMS: readonly ShellCommand[] = [
@@ -103,7 +131,6 @@ const KNOWN_UNSIMULATED = new Set([
   'find',
   'free',
   'gzip',
-  'ip',
   'kill',
   'less',
   'ln',
@@ -114,7 +141,6 @@ const KNOWN_UNSIMULATED = new Set([
   'od',
   'postgres',
   'printf',
-  'ps',
   'readlink',
   'redis-server',
   'sed',
@@ -123,7 +149,6 @@ const KNOWN_UNSIMULATED = new Set([
   'tar',
   'tee',
   'test',
-  'top',
   'tr',
   'uname',
   'vi',
@@ -169,7 +194,7 @@ export function planProgram(words: readonly string[], context: ProgramContext): 
   const name = program.split('/').pop() ?? program;
   const shared = SHARED_PROGRAMS.find((command) => command.name === name);
   if (shared !== undefined) {
-    return { kind: 'ran', plan: shared.plan(argumentsAfter, shellContext), runsForMs: 0 };
+    return planShared(shared, argumentsAfter, shellContext);
   }
   switch (name) {
     case 'env':
@@ -189,15 +214,113 @@ export function planProgram(words: readonly string[], context: ProgramContext): 
   }
 }
 
+function planShared(
+  command: ShellCommand,
+  words: readonly string[],
+  context: ShellCommandContext,
+): ProgramPlan {
+  if (command.name === 'tail' && words.join(' ') === '-f /dev/null') {
+    return planEndlessTail(context);
+  }
+  const plan = command.plan(words, context);
+  const unsupported = unsupportedPartOf(plan);
+  return unsupported === null
+    ? { kind: 'ran', plan, runsForMs: 0 }
+    : { kind: 'unsupported', what: unsupported };
+}
+
+/** "tail -f /dev/null" waits for lines that never come: a way to keep a container running. */
+function planEndlessTail(context: ShellCommandContext): ProgramPlan {
+  const builder = new PlanBuilder(context.machine);
+  builder.addStep({ title: 'Wait for new lines' });
+  return { kind: 'ran', plan: builder.succeed(), runsForMs: null };
+}
+
+/** Commands that are part of the shell, so they run without a process of their own. */
+const SHELL_BUILTINS = new Set(['cd', 'echo', 'exit', 'false', 'pwd', 'true']);
+
+export function isShellBuiltin(name: string): boolean {
+  return SHELL_BUILTINS.has(name);
+}
+
+export interface NewProcess extends Omit<ProgramProcess, 'pid' | 'listBeside'> {
+  listBeside?: (pid: number) => readonly NeighbourProcess[];
+  /** Process IDs that Docker itself takes after the program's. */
+  idsUsedAfterwards?: number;
+}
+
+/** Plans a program that gets the next process ID of its container. */
+export function planAsNewProcess(
+  words: readonly string[],
+  context: Omit<ProgramContext, 'process'>,
+  options: NewProcess,
+): ProgramPlan {
+  const container = context.machine.containers[context.container.id] ?? context.container;
+  const image = context.machine.images[container.imageId];
+  if (image === undefined) {
+    throw new Error(`Container ${container.name} has no image.`);
+  }
+  const { parentPid, terminal, isRemembered, listBeside } = options;
+  const pid = nextProcessId(context.machine, container, image, context.nowMs);
+  const lastPid = pid + (options.idsUsedAfterwards ?? 0);
+  const started = {
+    type: 'container.programs-started' as const,
+    containerId: container.id,
+    lastPid,
+  };
+  const machine = applyEvents(context.machine, [{ ...started, programs: [] }]);
+  const process = {
+    pid,
+    parentPid,
+    terminal,
+    isRemembered,
+    listBeside: () => listBeside?.(pid) ?? [],
+  };
+  const result = planProgram(words, { ...context, machine, process });
+  return startWith({ ...started, programs: [] }, result, words, { ...context, process });
+}
+
+/** Puts the event that the program started in front of all it does. */
+function startWith(
+  event: Extract<MachineEvent, { type: 'container.programs-started' }>,
+  result: ProgramPlan,
+  words: readonly string[],
+  context: ProgramContext,
+): ProgramPlan {
+  if (result.kind !== 'ran') {
+    return result;
+  }
+  const started: StartedProgram = {
+    pid: context.process.pid,
+    parentPid: context.process.parentPid,
+    user: context.user,
+    command: words.join(' '),
+    terminal: context.process.terminal,
+    startsAtMs: context.nowMs,
+    endsAtMs: result.runsForMs === null ? null : context.nowMs + result.runsForMs,
+  };
+  const isSeen = context.process.isRemembered && result.runsForMs !== 0;
+  const events = [{ ...event, programs: isSeen ? [started] : [] }];
+  const [first, ...others] = result.plan.steps;
+  if (first === undefined) {
+    return result;
+  }
+  const steps = [{ ...first, events: [...events, ...first.events] }, ...others];
+  return { ...result, plan: { ...result.plan, steps } };
+}
+
 /** Programs that answer only in images that have them. */
 const IMAGE_PROGRAMS: Readonly<
   Record<string, (words: readonly string[], context: ProgramContext) => ProgramPlan>
 > = {
   curl: planContainerCurl,
+  ip: planIp,
   nslookup: planNslookup,
   ping: planPing,
+  ps: planPs,
   psql: planPsql,
   'redis-cli': planRedisCli,
+  top: planTopProgram,
   wget: planWget,
 };
 
@@ -330,6 +453,8 @@ interface ShellRun {
   stepCount: number;
   /** The step where the last command of the line starts. */
   lastCommandStep: number;
+  /** The whole line, as "ps" shows the shell that runs it. */
+  shellCommand: string;
 }
 
 function runShellLine(name: 'sh' | 'bash', line: string, context: ProgramContext): ProgramPlan {
@@ -343,6 +468,7 @@ function runShellLine(name: 'sh' | 'bash', line: string, context: ProgramContext
     runsForMs: 0,
     stepCount: 0,
     lastCommandStep: Number.POSITIVE_INFINITY,
+    shellCommand: `${name} -c ${line}`,
   };
   for (const item of parsed.items) {
     if (!shouldRun(item.runsWhen, run.exitCode)) {
@@ -356,10 +482,11 @@ function runShellLine(name: 'sh' | 'bash', line: string, context: ProgramContext
     if (words[0] === 'exit') {
       return finishShell(name, run, Number(words[1] ?? run.exitCode), context);
     }
-    if (item === parsed.items.at(-1)) {
+    const isLast = item === parsed.items.at(-1);
+    if (isLast) {
       run.lastCommandStep = run.stepCount;
     }
-    const problem = runOneCommand(name, words, context, run);
+    const problem = runOneCommand(name, words, context, run, isLast);
     if (problem !== null) {
       return { kind: 'unsupported', what: `${name} -c '${line}'` };
     }
@@ -386,14 +513,61 @@ function shellExpansion(context: ProgramContext, run: ShellRun) {
   };
 }
 
+/**
+ * The last command of a line runs in the shell's own process, except in dash. Any other
+ * gets the next process ID, while the shell waits for it.
+ */
+function planShellCommand(
+  shell: string,
+  words: readonly string[],
+  context: ProgramContext,
+  run: ShellRun,
+  isLast: boolean,
+): ProgramPlan {
+  const { process } = context;
+  const { machine } = run.builder;
+  const commandContext = { ...context, machine, nowMs: context.nowMs + (run.runsForMs ?? 0) };
+  if (isShellBuiltin(words[0] ?? '')) {
+    return planProgram(words, commandContext);
+  }
+  if (isLast && !isDash(shell, context)) {
+    const result = planProgram(words, commandContext);
+    const lastPid = machine.containers[context.container.id]?.programs.lastPid ?? process.pid;
+    const started = {
+      type: 'container.programs-started' as const,
+      containerId: context.container.id,
+      lastPid,
+      programs: [],
+    };
+    return startWith(started, result, words, commandContext);
+  }
+  const waitingShell = {
+    pid: process.pid,
+    parentPid: process.parentPid,
+    command: run.shellCommand,
+  };
+  return planAsNewProcess(words, commandContext, {
+    parentPid: process.pid,
+    terminal: process.terminal,
+    isRemembered: process.isRemembered,
+    listBeside: () => [...process.listBeside(), waitingShell],
+  });
+}
+
+/** dash is the sh of Debian and Ubuntu. */
+function isDash(shell: string, context: ProgramContext): boolean {
+  return shell === 'sh' && toolsOf(context.machine, context.container) === 'gnu';
+}
+
 /** Runs one command of the line. Returns a reason when the simulator cannot. */
 function runOneCommand(
   name: string,
   words: readonly string[],
   context: ProgramContext,
   run: ShellRun,
+  isLast: boolean,
 ): string | null {
-  const result = planProgram(words, { ...context, machine: run.builder.machine });
+  const result = planShellCommand(name, words, context, run, isLast);
   if (result.kind === 'unsupported') {
     return result.what;
   }
@@ -428,14 +602,13 @@ function finishShell(
   exitCode: number,
   context: ProgramContext,
 ): ProgramPlan {
-  const isDash = shell === 'sh' && toolsOf(context.machine, context.container) === 'gnu';
   return {
     kind: 'ran',
     plan: { ...run.builder.succeed(), exitCode },
     runsForMs: run.runsForMs,
     waitingShell: {
       shell,
-      untilStep: isDash ? Number.POSITIVE_INFINITY : run.lastCommandStep,
+      untilStep: isDash(shell, context) ? Number.POSITIVE_INFINITY : run.lastCommandStep,
     },
   };
 }

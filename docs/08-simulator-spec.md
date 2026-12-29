@@ -129,6 +129,28 @@ export interface RestartState {
   nextStartAtMs: number | null;
 }
 
+/** Which process IDs are taken, and what runs next to the image's own processes. */
+export interface ProgramState {
+  /** The last process ID given out since the container started. The main process has 1. */
+  lastPid: number;
+  /** Programs of "docker exec -d", and those a shell of the main process waits for. */
+  started: StartedProgram[];
+}
+
+export interface StartedProgram {
+  /** 1 when a shell that is the main process became this program. */
+  pid: number;
+  /** The process that started it, 0 for "docker exec". */
+  parentPid: number;
+  user: string;
+  command: string;
+  /** "pts/0", or "?" without a terminal, as "ps" shows it. */
+  terminal: string;
+  startsAtMs: number;
+  /** Null when it runs until the container ends. */
+  endsAtMs: number | null;
+}
+
 /** A main process that ends by itself, such as "sleep 5", ends at atMs with exitCode. */
 export interface PlannedExit {
   atMs: number;
@@ -162,6 +184,7 @@ export interface Container {
   limits: ResourceLimits;
   restartPolicy: RestartPolicy;
   restarts: RestartState;
+  programs: ProgramState;
   isAutoRemoved: boolean;
   isDetached: boolean;
   /** "-i": the main process keeps its input open. */
@@ -273,6 +296,11 @@ export interface ContainerSession {
   currentDirectory: string;
   /** True when leaving this shell also stops the container. */
   isMainProcess: boolean;
+  /** The shell's process ID inside the container. */
+  pid: number;
+  /** The shell as it was typed, such as "sh" or "/bin/sh", which "ps" shows. */
+  command: string;
+  openedAtMs: number;
   /** What "$?" gives: the exit code of the last command. */
   lastExitCode: number;
   /** Who the shell runs as: "docker exec -u", or else the container's own user. */
@@ -354,6 +382,13 @@ export type StateEvent =
       exitCode: number;
       waitMs: number;
       nextStartAtMs: number;
+    }
+  /** Programs took process IDs up to lastPid. "programs" are the ones that keep running. */
+  | {
+      type: 'container.programs-started';
+      containerId: string;
+      lastPid: number;
+      programs: StartedProgram[];
     }
   | { type: 'container.renamed'; containerId: string; name: string }
   /** "docker update": new limits or a new restart policy. */
@@ -556,6 +591,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       container.startedAtMs = event.atMs;
       container.exitCode = null;
       container.plannedExit = event.plannedExit;
+      container.programs = { lastPid: LAST_PID_OF_START, started: [] };
       container.restarts.nextStartAtMs = null;
       if (event.startedBy === 'student') {
         container.restarts = { count: 0, waitMs: 0, nextStartAtMs: null };
@@ -584,6 +620,12 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
         nextStartAtMs: event.nextStartAtMs,
       };
       endMainProcess(container, event);
+      return;
+    }
+    case 'container.programs-started': {
+      const { programs } = requireContainer(draft, event.containerId);
+      programs.lastPid = event.lastPid;
+      programs.started.push(...event.programs);
       return;
     }
     case 'container.renamed':
@@ -1268,6 +1310,9 @@ The commands above are built, but these parts of them are not. Each one gives th
 | `exec` | `-i` without `-t` when nothing is piped in, `-t` without `-i` for a shell, `-d` together with `-i` or `-t` |
 | `inspect` | Health checks |
 | `top` | Options for `ps` |
+| `ps` inside a container | In Ubuntu and Debian: options other than `aux`, `ax`, `-ef`, `-e`, `-A` and `-o pid,comm`. In Alpine and BusyBox: `-o` with other columns |
+| `top` inside a container | `-n` with more than 1, options other than `-b` and `-n`. As the main process, or with `-b`, only with `-n 1` |
+| `ip` inside a container | Everything but showing addresses, links and routes |
 | `cp` | A tar archive on stdin or stdout, a copy between two containers |
 | `update` | Options other than `--memory --memory-swap --cpus --restart`, and swap limits without a memory limit |
 | `pull` | `-a`, and registries other than Docker Hub |
@@ -1289,6 +1334,10 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 ### Inside a container
 
 `ls cd pwd cat echo mkdir touch rm env export whoami hostname id ps top ping curl wget nslookup ip apt-get apk sleep exit`, plus `psql`, `redis-cli`, `node` and `python` with a few fixed answers in images that have them. A command missing from the image fails, because `curl: not found` in a slim image is a lesson in itself.
+
+**Process IDs.** Each container has its own counter, `Container.programs.lastPid`, which starts again when the container starts. The main process is always 1, and the first program after it gets 7, because Docker's own work takes the numbers between. `docker exec` takes the next number and 5 more behind it. A shell gives each program it starts, and each side of a pipe, the next number. A command built into the shell gets none. nginx and postgres keep the numbers their logs name, and the next program comes after them. Programs of `docker exec -d`, and those that a shell of the main process waits for, stay in `Container.programs.started` until they end, so `ps`, `docker top` and `docker stats` see them.
+
+**`ps`, `top` and `ip`** print the layout recorded in `docs/real-output/15-processes-and-addresses.md` for each image. Process IDs, users, start times and addresses come from the machine. Memory, load and the up time are fixed recorded examples. `top` prints one screen and ends.
 
 ### Text filters
 

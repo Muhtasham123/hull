@@ -11,6 +11,7 @@ import type {
   ResourceLimits,
   RestartPolicy,
   ShellSession,
+  StartedProgram,
   Volume,
 } from './machine';
 
@@ -49,6 +50,13 @@ export type StateEvent =
       exitCode: number;
       waitMs: number;
       nextStartAtMs: number;
+    }
+  /** Programs took process IDs up to lastPid. "programs" are the ones that keep running. */
+  | {
+      type: 'container.programs-started';
+      containerId: string;
+      lastPid: number;
+      programs: StartedProgram[];
     }
   | { type: 'container.renamed'; containerId: string; name: string }
   /** "docker update": new limits or a new restart policy. */

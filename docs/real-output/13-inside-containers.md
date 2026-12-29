@@ -5,9 +5,9 @@ Recorded from Docker client and engine 29.10.2 (build 57d3ebd), running in an is
 What to know when reading them:
 
 - **Which programs each image has.** The first blocks ask every image of the catalogue for the programs a lesson may use, with `command -v`, and print the missing ones. `hello-world` has no shell, so it is not asked.
-- **Process IDs.** Every `docker exec` in `box` took more process IDs than the one `ps` shows, and a different number each time: `ps` was 7, then 12, then 25. `ps` in `ubox` was 8, then 15. No rule gives these numbers, so the simulator does not run `ps` or `top` inside a container.
+- **Process IDs.** Every `docker exec` in `box` took more process IDs than the one `ps` shows, and a different number each time: `ps` was 7, then 12, then 25. `ps` in `ubox` was 8, then 15. File [15-processes-and-addresses.md](15-processes-and-addresses.md) looks closer and gives the rule the simulator follows.
 - **Network.** `appnet` is a user network, `webn` runs `nginx:alpine` on it and `client` runs `alpine` with IPv6 turned off, as on the simulated host. `ping` times change on every run. `nslookup` asks for an IPv4 and an IPv6 address at once and prints the answers in the order they come: `nslookup webn` printed the empty IPv6 answer first, and the same lookup piped into `od -c` printed it last.
-- **`ip addr`** names the host's side of the container's network cable, `if142`, whose number changes with every container, and a made-up MAC address. The simulator does not run `ip`.
+- **`ip addr`** names the host's side of the container's network cable, `if142`, whose number changes with every container, and a made-up MAC address.
 - **psql** was asked before postgres finished starting in the first batch, and after it in the second. `-c 'select 1'` printed an empty line after `(1 row)`, as `od -c` shows.
 - **The engine had IPv6 on**, so `curl localhost` inside `webn` connected from `::1`. The simulated host has no IPv6, so it connects from `127.0.0.1` there.
 

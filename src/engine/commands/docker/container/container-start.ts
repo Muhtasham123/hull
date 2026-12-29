@@ -1,5 +1,6 @@
 import { runsDefaultCommand, startServer } from '../../../behaviours/main-process';
 import type { ServerStart } from '../../../behaviours/main-process';
+import { mainTerminalOf } from '../../../behaviours/processes';
 import { serverStartEvents } from '../../../behaviours/server-files';
 import { createId } from '../../../format/id';
 import { PlanBuilder } from '../../../plan/plan-builder';
@@ -11,7 +12,13 @@ import type { Container, Image, LogLine, Machine, PlannedExit } from '../../../t
 import type { ForegroundContainer, OutputLine } from '../../../types/plan';
 import { isInteractiveShell, planProgram } from '../../in-container/programs';
 import type { ProgramPlan } from '../../in-container/programs';
-import { addExitStep, exitEvents, logToOutput, requireContainer } from './container-lifecycle';
+import {
+  addExitStep,
+  exitEvents,
+  logToOutput,
+  requireContainer,
+  requireImage,
+} from './container-lifecycle';
 
 /*
  * Starting the main process of a container, for "docker run" and "docker start". The order
@@ -56,10 +63,7 @@ export function addStartSteps(
   options: StartOptions,
 ): StartResult {
   const container = requireContainer(builder.machine, containerId);
-  const image = builder.machine.images[container.imageId];
-  if (image === undefined) {
-    throw new Error(`Container ${container.name} has no image.`);
-  }
+  const image = requireImage(builder.machine, container);
   const conflict = findPortConflict(builder, container);
   if (conflict !== null) {
     return conflict;
@@ -74,10 +78,7 @@ export function addStartSteps(
 export function restartEvents(machine: Machine, containerId: string, atMs: number): MachineEvent[] {
   const builder = new PlanBuilder(machine);
   const container = requireContainer(machine, containerId);
-  const image = machine.images[container.imageId];
-  if (image === undefined) {
-    throw new Error(`Container ${container.name} has no image.`);
-  }
+  const image = requireImage(machine, container);
   addIsolationSteps(builder, container, image);
   const result = startMainProcess(builder, container, image, {
     nowMs: atMs,
@@ -302,6 +303,13 @@ function startProgram(
     user: container.user,
     workingDir: container.workingDir,
     extraEnv: {},
+    process: {
+      pid: 1,
+      parentPid: 0,
+      terminal: mainTerminalOf(container),
+      isRemembered: true,
+      listBeside: () => [],
+    },
   });
   const plannedExit = readPlannedExit(result, options.nowMs);
   builder.addStep({

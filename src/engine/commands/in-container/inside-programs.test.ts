@@ -212,9 +212,6 @@ describe('ping, nslookup, wget and curl between containers', () => {
       'docker exec client ping -c 3 webn',
       'docker exec client wget http://webn',
       'docker exec client wget -qO- http://example.com',
-      'docker exec client ip addr',
-      'docker exec client ps',
-      'docker exec client top -b -n 1',
       'docker exec client apk add curl',
       'docker exec webn curl localhost',
     ]) {

@@ -227,13 +227,17 @@ function planStart(
   const image = builder.machine.images[container.imageId];
   const words = container.command.slice(image?.config.entrypoint.length ?? 0);
   if (request.hasTty && isInteractiveShell(words)) {
-    return openShell(builder, containerId);
+    return openShell(builder, containerId, words);
   }
   return builder.succeed(foregroundOf(containerId, null));
 }
 
 /** "docker run -it alpine sh": the student's terminal now talks to the shell inside. */
-function openShell(builder: PlanBuilder, containerId: string): CommandPlan {
+function openShell(
+  builder: PlanBuilder,
+  containerId: string,
+  words: readonly string[],
+): CommandPlan {
   const container = requireContainer(builder.machine, containerId);
   const program = container.command.at(-1)?.split('/').pop();
   builder.addStep({
@@ -248,6 +252,9 @@ function openShell(builder: PlanBuilder, containerId: string): CommandPlan {
           shell: program === 'bash' ? 'bash' : 'sh',
           currentDirectory: container.workingDir === '' ? '/' : container.workingDir,
           isMainProcess: true,
+          pid: 1,
+          command: words.join(' '),
+          openedAtMs: container.startedAtMs ?? 0,
           lastExitCode: 0,
           user: container.user,
           env: {},

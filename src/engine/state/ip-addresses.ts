@@ -83,7 +83,8 @@ export function listAddressesOnNetwork(machine: Machine, networkId: string): str
   return addresses;
 }
 
-function readSubnetRange(subnet: string): { first: number; last: number } | null {
+/** The first and last address of a subnet written as "172.17.0.0/16", as numbers. */
+export function readSubnetRange(subnet: string): { first: number; last: number } | null {
   const [addressText = '', prefixText = ''] = subnet.split('/');
   const base = parseIpAddress(addressText);
   const prefixLength = Number(prefixText);

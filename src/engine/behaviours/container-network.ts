@@ -1,3 +1,4 @@
+import { createId } from '../format/id';
 import type { Container, Machine } from '../types/machine';
 
 /*
@@ -82,4 +83,27 @@ function findByAddress(machine: Machine, from: Container, address: string): Peer
     }
   }
   return { kind: 'unsupported', what: `a connection to ${address}, which no shared network has` };
+}
+
+const MAC_BYTES = 6;
+const HEX = 16;
+const HEX_PER_BYTE = 2;
+/** Docker's own MAC addresses are "locally administered": that bit is set, the lowest clear. */
+const LOCAL_MAC_MASK = 0xfc;
+const LOCAL_MAC_BITS = 0x02;
+
+/** The MAC address of the container's end of a network, new on every start. */
+export function macAddressOf(container: Container, networkId: string): string {
+  const hex = createId(container.id, container.startedAtMs ?? 0, `mac:${networkId}`);
+  const bytes: number[] = [];
+  for (let index = 0; index < MAC_BYTES; index += 1) {
+    bytes.push(Number.parseInt(hex.slice(index * HEX_PER_BYTE, (index + 1) * HEX_PER_BYTE), HEX));
+  }
+  bytes[0] = ((bytes[0] ?? 0) & LOCAL_MAC_MASK) | LOCAL_MAC_BITS;
+  return bytes.map((byte) => byte.toString(HEX).padStart(HEX_PER_BYTE, '0')).join(':');
+}
+
+/** "172.17.0.0/16" gives 16. */
+export function prefixLengthOf(subnet: string | null): number {
+  return Number(subnet?.split('/')[1] ?? 0);
 }

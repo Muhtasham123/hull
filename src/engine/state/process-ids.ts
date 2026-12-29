@@ -7,6 +7,12 @@ import type { Container } from '../types/machine';
  * time it is asked, until the container starts again.
  */
 
+/**
+ * Docker's own work to start a container uses process IDs 2 to 6 inside it, so the first
+ * program after the main process is 7 (docs/real-output/15-processes-and-addresses.md).
+ */
+export const LAST_PID_OF_START = 6;
+
 const LOWEST_PID = 1000;
 const PID_COUNT = 30_000;
 const HEX_DIGITS = 8;

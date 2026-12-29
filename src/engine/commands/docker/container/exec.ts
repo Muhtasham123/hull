@@ -1,13 +1,15 @@
+import { execTerminalOf, nextProcessId } from '../../../behaviours/processes';
 import { PlanBuilder } from '../../../plan/plan-builder';
 import { lookUpContainer } from '../../../state/selectors';
 import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
 import type { Container, ContainerSession } from '../../../types/machine';
 import type { CommandPlan, OutputLine } from '../../../types/plan';
 import { hasBash } from '../../in-container/container-process';
-import { isInteractiveShell, planProgram } from '../../in-container/programs';
+import { isInteractiveShell, planAsNewProcess } from '../../in-container/programs';
 import type { ProgramPlan } from '../../in-container/programs';
 import { planUnsupported } from '../errors';
 import { readEnvironmentList } from './container-options';
+import { requireImage } from './container-lifecycle';
 import { isRestartingMessage, noSuchContainer } from './each-container';
 
 /*
@@ -38,6 +40,8 @@ export const execCommand: CommandDefinition = {
 /** A command longer than this would hold the prompt for longer than a lesson should. */
 const LONGEST_FOREGROUND_MS = 8000;
 const NOT_FOUND_EXIT_CODE = 127;
+/** Docker's own work for an exec uses about this many process IDs after the program's. */
+const IDS_USED_BY_EXEC = 5;
 
 interface ExecRequest {
   words: readonly string[];
@@ -81,7 +85,7 @@ function planExec(parsed: ParsedCommand, context: CommandContext): CommandPlan {
     durationMs: 200,
   });
   if (request.isInteractive && request.hasTty && isInteractiveShell(request.words)) {
-    return planOpenShell(builder, container, request);
+    return planOpenShell(builder, container, request, context.nowMs);
   }
   return planRun(builder, container, request, context);
 }
@@ -142,17 +146,23 @@ function planOpenShell(
   builder: PlanBuilder,
   container: Container,
   request: ExecRequest,
+  nowMs: number,
 ): CommandPlan {
   const program = request.words[0]?.split('/').pop();
   if (program === 'bash' && !hasBash(builder.machine, container)) {
     return failNotFound(builder, 'bash');
   }
+  const image = requireImage(builder.machine, container);
+  const pid = nextProcessId(builder.machine, container, image, nowMs);
   const session: ContainerSession = {
     kind: 'container',
     containerId: container.id,
     shell: program === 'bash' ? 'bash' : 'sh',
     currentDirectory: request.workingDir,
     isMainProcess: false,
+    pid,
+    command: request.words.join(' '),
+    openedAtMs: nowMs,
     lastExitCode: 0,
     user: request.user,
     env: request.extraEnv,
@@ -161,7 +171,15 @@ function planOpenShell(
     title: 'Attach the terminal',
     narration:
       'A second shell starts next to the main process. Leaving it leaves the container running.',
-    events: [{ type: 'session.opened', session }],
+    events: [
+      {
+        type: 'container.programs-started',
+        containerId: container.id,
+        lastPid: pid + IDS_USED_BY_EXEC,
+        programs: [],
+      },
+      { type: 'session.opened', session },
+    ],
     durationMs: 300,
   });
   return builder.succeed();
@@ -173,7 +191,7 @@ function planRun(
   request: ExecRequest,
   context: CommandContext,
 ): CommandPlan {
-  const result = planProgram(request.words, {
+  const programContext = {
     machine: builder.machine,
     container,
     nowMs: context.nowMs,
@@ -184,6 +202,13 @@ function planRun(
     extraEnv: request.extraEnv,
     // Without -i the program's input is closed, so it reads nothing.
     stdin: request.isInteractive ? context.stdin : '',
+  };
+  const result = planAsNewProcess(request.words, programContext, {
+    parentPid: 0,
+    terminal: execTerminalOf(container, request.hasTty),
+    idsUsedAfterwards: IDS_USED_BY_EXEC,
+    // The student waits for any other program, so nobody can see it later.
+    isRemembered: request.isDetached,
   });
   return finishRun(builder, result, request);
 }
