@@ -1261,6 +1261,16 @@ Copy real layer counts and sizes when adding an image, using `docker history` an
 8. **Hints are ours, not Docker's.** They start with `hint:` and use the hint color, so students can tell them apart.
 9. **Simulated host:** 4 CPUs, 8 GiB memory, user `student`, computer name `hull`, Linux x86_64, prompt `student@hull:~$`.
 
+### Values that change on every run
+
+Process IDs, times, interface numbers, MAC addresses, download speeds and similar values are different each time real Docker runs. For these, and only these:
+
+1. **Keep the recorded wording, columns and order exactly.** Only the value changes.
+2. **Take the value from** the simulated machine, its simulated time, or a fixed recorded example, in that order of preference.
+3. **The same machine and command always give the same output.** No clock and no randomness, as everywhere in the engine.
+
+Everything else must match a real recording. If it does not, the recording wins and the document is corrected.
+
 ## 12. Saved data
 
 All keys start with `hull:`. Every value is wrapped as `{ "version": 1, "data": ... }`.
