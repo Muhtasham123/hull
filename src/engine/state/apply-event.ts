@@ -68,6 +68,10 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       // Docker keeps the time of the last exit, which "docker inspect" still shows.
       container.exitCode = null;
       container.plannedExit = event.plannedExit;
+      container.restarts.nextStartAtMs = null;
+      if (event.startedBy === 'student') {
+        container.restarts = { count: 0, waitMs: 0, nextStartAtMs: null };
+      }
       return;
     }
     case 'container.paused':
@@ -79,16 +83,19 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     case 'container.exited': {
       const container = requireContainer(draft, event.containerId);
       container.status = 'exited';
-      container.health = 'none';
-      container.exitCode = event.exitCode;
-      container.finishedAtMs = event.atMs;
-      container.plannedExit = null;
-      // Lines a server would have written later are never written.
-      container.logs = container.logs.filter((line) => line.atMs <= event.atMs);
-      // A stopped container keeps its networks but gives its addresses back.
-      for (const endpoint of container.endpoints) {
-        endpoint.ipAddress = '';
-      }
+      container.restarts.nextStartAtMs = null;
+      endMainProcess(container, event);
+      return;
+    }
+    case 'container.restarting': {
+      const container = requireContainer(draft, event.containerId);
+      container.status = 'restarting';
+      container.restarts = {
+        count: container.restarts.count + 1,
+        waitMs: event.waitMs,
+        nextStartAtMs: event.nextStartAtMs,
+      };
+      endMainProcess(container, event);
       return;
     }
     case 'container.renamed':
@@ -208,6 +215,22 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     case 'trace.dns-lookup':
     case 'trace.packet':
       return;
+  }
+}
+
+function endMainProcess(container: Container, end: { atMs: number; exitCode: number }): void {
+  container.health = 'none';
+  container.exitCode = end.exitCode;
+  container.finishedAtMs = end.atMs;
+  container.plannedExit = null;
+  // Lines a server would have written later are never written. They are the last ones, and
+  // looking only at those keeps a long log quick.
+  while ((container.logs.at(-1)?.atMs ?? 0) > end.atMs) {
+    container.logs.pop();
+  }
+  // A stopped container keeps its networks but gives its addresses back.
+  for (const endpoint of container.endpoints) {
+    endpoint.ipAddress = '';
   }
 }
 

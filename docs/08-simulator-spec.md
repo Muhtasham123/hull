@@ -119,6 +119,16 @@ export type BehaviourId =
 export type ContainerStatus = 'created' | 'running' | 'paused' | 'restarting' | 'exited' | 'dead';
 export type HealthStatus = 'none' | 'starting' | 'healthy' | 'unhealthy';
 
+/** What Docker remembers to carry out the restart policy. */
+export interface RestartState {
+  /** How often the policy started the container again. A start by hand sets it back to 0. */
+  count: number;
+  /** The wait before the last of these starts. It doubles each time. */
+  waitMs: number;
+  /** When the next start comes. Null unless the status is "restarting". */
+  nextStartAtMs: number | null;
+}
+
 /** A main process that ends by itself, such as "sleep 5", ends at atMs with exitCode. */
 export interface PlannedExit {
   atMs: number;
@@ -151,6 +161,7 @@ export interface Container {
   endpoints: NetworkEndpoint[];
   limits: ResourceLimits;
   restartPolicy: RestartPolicy;
+  restarts: RestartState;
   isAutoRemoved: boolean;
   isDetached: boolean;
   /** "-i": the main process keeps its input open. */
@@ -329,10 +340,21 @@ export type StateEvent =
       containerId: string;
       atMs: number;
       plannedExit: PlannedExit | null;
+      /** A start by hand sets the restart count back to 0. */
+      startedBy: 'student' | 'restart-policy';
     }
   | { type: 'container.paused'; containerId: string }
   | { type: 'container.unpaused'; containerId: string }
   | { type: 'container.exited'; containerId: string; atMs: number; exitCode: number }
+  /** The main process ended, and the restart policy starts it again after a wait. */
+  | {
+      type: 'container.restarting';
+      containerId: string;
+      atMs: number;
+      exitCode: number;
+      waitMs: number;
+      nextStartAtMs: number;
+    }
   | { type: 'container.renamed'; containerId: string; name: string }
   /** "docker update": new limits or a new restart policy. */
   | {
@@ -534,6 +556,10 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       container.startedAtMs = event.atMs;
       container.exitCode = null;
       container.plannedExit = event.plannedExit;
+      container.restarts.nextStartAtMs = null;
+      if (event.startedBy === 'student') {
+        container.restarts = { count: 0, waitMs: 0, nextStartAtMs: null };
+      }
       return;
     }
     case 'container.paused':
@@ -545,14 +571,19 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     case 'container.exited': {
       const container = requireContainer(draft, event.containerId);
       container.status = 'exited';
-      container.health = 'none';
-      container.exitCode = event.exitCode;
-      container.finishedAtMs = event.atMs;
-      container.plannedExit = null;
-      // A stopped container keeps its networks but gives its addresses back.
-      for (const endpoint of container.endpoints) {
-        endpoint.ipAddress = '';
-      }
+      container.restarts.nextStartAtMs = null;
+      endMainProcess(container, event);
+      return;
+    }
+    case 'container.restarting': {
+      const container = requireContainer(draft, event.containerId);
+      container.status = 'restarting';
+      container.restarts = {
+        count: container.restarts.count + 1,
+        waitMs: event.waitMs,
+        nextStartAtMs: event.nextStartAtMs,
+      };
+      endMainProcess(container, event);
       return;
     }
     case 'container.renamed':

@@ -8,7 +8,7 @@ import { isInteractiveShell, planProgram } from '../../in-container/programs';
 import type { ProgramPlan } from '../../in-container/programs';
 import { planUnsupported } from '../errors';
 import { readEnvironmentList } from './container-options';
-import { noSuchContainer } from './each-container';
+import { isRestartingMessage, noSuchContainer } from './each-container';
 
 /*
  * "docker exec": run one more program in a container that is already running. Texts
@@ -65,9 +65,7 @@ function planExec(parsed: ParsedCommand, context: CommandContext): CommandPlan {
   const container = found.value;
   const stateProblem = describeStateProblem(container, typed);
   if (stateProblem !== null) {
-    return stateProblem.kind === 'message'
-      ? builder.fail(stateProblem.text, 1)
-      : planUnsupported(context.machine, stateProblem.text);
+    return builder.fail(stateProblem, 1);
   }
   const request = readRequest(parsed, words, container, context);
   const unsupported = findUnsupportedCombination(request, context);
@@ -88,28 +86,19 @@ function planExec(parsed: ParsedCommand, context: CommandContext): CommandPlan {
   return planRun(builder, container, request, context);
 }
 
-type StateProblem = { kind: 'message'; text: string } | { kind: 'unsupported'; text: string };
-
 /** exec needs a running process to join. These messages are Docker's. */
-function describeStateProblem(container: Container, typed: string): StateProblem | null {
+function describeStateProblem(container: Container, typed: string): string | null {
   switch (container.status) {
     case 'running':
       return null;
     case 'paused':
-      return {
-        kind: 'message',
-        text: `Error response from daemon: Container ${typed} is paused, unpause the container before exec`,
-      };
+      return `Error response from daemon: Container ${typed} is paused, unpause the container before exec`;
     case 'created':
     case 'exited':
     case 'dead':
-      return {
-        kind: 'message',
-        text: `Error response from daemon: container ${container.id} is not running`,
-      };
+      return `Error response from daemon: container ${container.id} is not running`;
     case 'restarting':
-      // Docker's message for a restarting container was not recorded.
-      return { kind: 'unsupported', text: 'docker exec in a container that is restarting' };
+      return isRestartingMessage(container);
   }
 }
 

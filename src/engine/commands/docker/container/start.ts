@@ -1,7 +1,7 @@
-import type { PlanBuilder } from '../../../plan/plan-builder';
+import { PlanBuilder } from '../../../plan/plan-builder';
 import type { CommandContext, CommandDefinition } from '../../../types/command';
 import type { Container } from '../../../types/machine';
-import { isContainerUp } from '../../../state/selectors';
+import { isContainerUp, lookUpContainer } from '../../../state/selectors';
 import { addStartSteps } from './container-start';
 import type { ContainerOutcome } from './each-container';
 import { noSuchContainer, planEachContainer } from './each-container';
@@ -17,6 +17,13 @@ export const startCommand: CommandDefinition = {
   maxArguments: null,
   plan: (parsed, context) => {
     const isAttached = parsed.options['attach'] === true;
+    const restarting = isAttached ? findRestarting(parsed.arguments, context) : null;
+    if (restarting !== null) {
+      return new PlanBuilder(context.machine).fail(
+        `unable to upgrade to tcp, received 409: Error response from daemon: container ${restarting.id} is restarting, wait until the container is running`,
+        1,
+      );
+    }
     let exitCode = 0;
     const plan = planEachContainer(
       parsed.arguments,
@@ -34,6 +41,17 @@ export const startCommand: CommandDefinition = {
     return isAttached && plan.exitCode === 0 ? { ...plan, exitCode } : plan;
   },
 };
+
+/** "docker start -a" cannot show a container that is between two runs. */
+function findRestarting(typedNames: readonly string[], context: CommandContext): Container | null {
+  for (const typed of typedNames) {
+    const found = lookUpContainer(context.machine, typed);
+    if (found.kind === 'found' && found.value.status === 'restarting') {
+      return found.value;
+    }
+  }
+  return null;
+}
 
 /** Starting a running container changes nothing, and still prints its name. */
 export function startOne(

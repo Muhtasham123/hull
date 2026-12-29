@@ -1,6 +1,7 @@
 import { endsWhenAsked, stopServerLogs, stopSignalOf } from '../../../behaviours/main-process';
 import type { SignalTarget, StopSignal } from '../../../behaviours/main-process';
 import { serverShutdownEvents } from '../../../behaviours/server-files';
+import { planNextStart } from '../../../behaviours/restart-policy';
 import { createContainerName } from '../../../format/container-name';
 import { createId } from '../../../format/id';
 import type { PlanBuilder } from '../../../plan/plan-builder';
@@ -76,6 +77,7 @@ export function buildContainer(
       pids: request.pidsLimit,
     },
     restartPolicy: request.restartPolicy,
+    restarts: { count: 0, waitMs: 0, nextStartAtMs: null },
     isAutoRemoved: request.isAutoRemoved,
     isDetached: request.isDetached,
     isInteractive: request.isInteractive,
@@ -120,14 +122,30 @@ export function addExitStep(
   exitCode: number,
 ) {
   const container = requireContainer(builder.machine, containerId);
+  const events = ownEndEvents(container, atMs, exitCode);
   builder.addStep({
     title: 'The process ends',
-    narration: container.isAutoRemoved
-      ? 'The main process ended, so the container stopped, and --rm removed it.'
-      : 'The main process ended, so the container stopped. It stays until it is removed.',
-    events: exitEvents(container, atMs, exitCode),
+    narration: describeEnd(container, events),
+    events,
     durationMs: 200,
   });
+}
+
+export function describeEnd(container: Container, events: readonly MachineEvent[]): string {
+  if (events.some((event) => event.type === 'container.restarting')) {
+    return 'The main process ended. The restart policy makes Docker start it again after a wait.';
+  }
+  return container.isAutoRemoved
+    ? 'The main process ended, so the container stopped, and --rm removed it.'
+    : 'The main process ended, so the container stopped. It stays until it is removed.';
+}
+
+/** The main process ended by itself, so the restart policy decides what comes next. */
+export function ownEndEvents(container: Container, atMs: number, exitCode: number): MachineEvent[] {
+  const next = planNextStart(container, atMs, exitCode);
+  return next === null
+    ? exitEvents(container, atMs, exitCode)
+    : [{ type: 'container.restarting', containerId: container.id, atMs, exitCode, ...next }];
 }
 
 /**
@@ -147,6 +165,10 @@ export function addStopSteps(
   if (image === undefined || !isContainerUp(container)) {
     return;
   }
+  if (container.status === 'restarting') {
+    addEndOfRestartsStep(builder, container);
+    return;
+  }
   const endsOnSignal = how === 'stop' && endsWhenAsked(container, image, nowMs);
   const signal = how === 'kill' ? 'SIGKILL' : stopSignalOf(image);
   const signalledForMs = addSignalSteps(builder, containerId, signal, endsOnSignal);
@@ -161,6 +183,16 @@ export function addStopSteps(
       ...shutdown.events,
       ...exitEvents(container, shutdown.endedAtMs, endsOnSignal ? 0 : KILLED_EXIT_CODE),
     ],
+    durationMs: 300,
+  });
+}
+
+/** No process runs during the wait, so there is nothing to signal: Docker only stops trying. */
+function addEndOfRestartsStep(builder: PlanBuilder, container: Container): void {
+  builder.addStep({
+    title: 'Stop restarting',
+    narration: 'The container was waiting for its next start. Now it stays stopped.',
+    events: exitEvents(container, container.finishedAtMs ?? 0, container.exitCode ?? 0),
     durationMs: 300,
   });
 }
@@ -183,7 +215,7 @@ export function shutDownServer(
   };
 }
 
-/** The main process ended. A container started with --rm is removed with it. */
+/** The container stops and stays stopped. One started with --rm is removed with it. */
 export function exitEvents(container: Container, atMs: number, exitCode: number): MachineEvent[] {
   const events: MachineEvent[] = [
     { type: 'container.exited', containerId: container.id, atMs, exitCode },

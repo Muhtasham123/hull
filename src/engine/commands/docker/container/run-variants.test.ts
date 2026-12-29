@@ -20,8 +20,8 @@ const SKIPPED: readonly { pattern: RegExp; reason: string }[] = [
     reason: "the container's random host name, or a file the recording host had",
   },
   {
-    pattern: /os-release|uname|alpine ps$|tail \/dev\/zero|--restart|(lim|crash)$|psql|redis-cli/,
-    reason: 'programs and restart policies the simulator says it does not support',
+    pattern: /os-release|uname|alpine ps$|tail \/dev\/zero|lim$|psql|redis-cli/,
+    reason: 'programs the simulator says it does not support',
   },
   {
     pattern:

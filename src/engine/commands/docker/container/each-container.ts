@@ -81,6 +81,11 @@ function addErrorLines(builder: PlanBuilder, message: string): void {
   });
 }
 
+/** What commands that need the running process say during the wait before a restart. */
+export function isRestartingMessage(container: Container): string {
+  return `Error response from daemon: Container ${container.id} is restarting, wait until the container is running`;
+}
+
 /** The message most commands print for a name that no container has. */
 export function noSuchContainer(typed: string): string {
   return `Error response from daemon: No such container: ${typed}`;

@@ -110,6 +110,16 @@ export type BehaviourId =
 export type ContainerStatus = 'created' | 'running' | 'paused' | 'restarting' | 'exited' | 'dead';
 export type HealthStatus = 'none' | 'starting' | 'healthy' | 'unhealthy';
 
+/** What Docker remembers to carry out the restart policy. */
+export interface RestartState {
+  /** How often the policy started the container again. A start by hand sets it back to 0. */
+  count: number;
+  /** The wait before the last of these starts. It doubles each time. */
+  waitMs: number;
+  /** When the next start comes. Null unless the status is "restarting". */
+  nextStartAtMs: number | null;
+}
+
 /** A main process that ends by itself, such as "sleep 5", ends at atMs with exitCode. */
 export interface PlannedExit {
   atMs: number;
@@ -142,6 +152,7 @@ export interface Container {
   endpoints: NetworkEndpoint[];
   limits: ResourceLimits;
   restartPolicy: RestartPolicy;
+  restarts: RestartState;
   isAutoRemoved: boolean;
   isDetached: boolean;
   /** "-i": the main process keeps its input open. */

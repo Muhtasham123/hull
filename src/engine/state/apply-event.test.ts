@@ -133,6 +133,7 @@ describe('container events', () => {
       containerId: container.id,
       atMs: 10,
       plannedExit: { atMs: 50, exitCode: 0 },
+      startedBy: 'student',
     });
     const paused = applyEvent(started, { type: 'container.paused', containerId: container.id });
     const unpaused = applyEvent(paused, { type: 'container.unpaused', containerId: container.id });
@@ -161,9 +162,21 @@ describe('container events', () => {
 
   it('clears the old exit code but keeps the exit time when a container starts again', () => {
     const exited = applyEvents(machineWithContainer(), [
-      { type: 'container.started', containerId: container.id, atMs: 10, plannedExit: null },
+      {
+        type: 'container.started',
+        containerId: container.id,
+        atMs: 10,
+        plannedExit: null,
+        startedBy: 'student',
+      },
       { type: 'container.exited', containerId: container.id, atMs: 20, exitCode: 0 },
-      { type: 'container.started', containerId: container.id, atMs: 30, plannedExit: null },
+      {
+        type: 'container.started',
+        containerId: container.id,
+        atMs: 30,
+        plannedExit: null,
+        startedBy: 'student',
+      },
     ]);
 
     // docker inspect still shows the last exit in State.FinishedAt; see 10-inspect.md.

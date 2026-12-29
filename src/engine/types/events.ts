@@ -35,10 +35,21 @@ export type StateEvent =
       containerId: string;
       atMs: number;
       plannedExit: PlannedExit | null;
+      /** A start by hand sets the restart count back to 0. */
+      startedBy: 'student' | 'restart-policy';
     }
   | { type: 'container.paused'; containerId: string }
   | { type: 'container.unpaused'; containerId: string }
   | { type: 'container.exited'; containerId: string; atMs: number; exitCode: number }
+  /** The main process ended, and the restart policy starts it again after a wait. */
+  | {
+      type: 'container.restarting';
+      containerId: string;
+      atMs: number;
+      exitCode: number;
+      waitMs: number;
+      nextStartAtMs: number;
+    }
   | { type: 'container.renamed'; containerId: string; name: string }
   /** "docker update": new limits or a new restart policy. */
   | {

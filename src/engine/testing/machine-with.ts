@@ -81,6 +81,7 @@ export function createTestContainer(image: Image, overrides: Partial<Container> 
     endpoints: [],
     limits: { memoryBytes: null, memorySwapBytes: null, cpus: null, pids: null },
     restartPolicy: { kind: 'no' },
+    restarts: { count: 0, waitMs: 0, nextStartAtMs: null },
     isAutoRemoved: false,
     isDetached: true,
     isInteractive: false,

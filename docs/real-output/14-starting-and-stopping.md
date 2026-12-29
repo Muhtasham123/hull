@@ -3275,6 +3275,8 @@ running 1
 [exit 0]
 ```
 
+The next command met the container in the moment its process ended, which is why the daemon could not change the limits of a process that was gone. The new policy counted all the same: the container stayed stopped. The simulator has no such moment, so there the command works.
+
 ## `docker update --restart no crash`
 
 ```text

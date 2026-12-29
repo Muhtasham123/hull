@@ -112,7 +112,9 @@ Rules:
 
 ### Time
 
-The machine stores real timestamps, so `docker ps` can say "Up 3 minutes". Some things happen later on their own: a container running `sleep 5` exits, a health check passes. The engine offers `planElapsedTime(machine, nowMs)`, which returns the events that are due. The store calls it before each command and once per second while the page is visible. No timers live inside the engine.
+The machine stores real timestamps, so `docker ps` can say "Up 3 minutes". Some things happen later on their own: a container running `sleep 5` exits, a health check passes. The engine offers `planElapsedTime(machine, nowMs)`, which returns the events that are due. The store calls it before each command and once per second while the page is visible, but not while a plan plays: the plan has those changes in its own steps. No timers live inside the engine.
+
+A restart policy works the same way. When the main process ends by itself, `container.restarting` notes when the next start is due, and `planElapsedTime` returns that start, and the end after it, when their time has come. A terminal that is attached to a container goes back to the prompt when one of these events ends the container's process: `docker logs -f` with exit code 0, `docker run` with the exit code of the event.
 
 ## 7. State
 

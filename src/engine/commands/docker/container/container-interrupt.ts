@@ -1,9 +1,16 @@
-import { endsWhenAsked, runsDefaultCommand } from '../../../behaviours/main-process';
+import { endsWhenAsked, runsDefaultCommand, stopSignalOf } from '../../../behaviours/main-process';
 import { findSetupStage, postgresInterruptedSetupLogs } from '../../../behaviours/postgres';
 import type { PlanBuilder } from '../../../plan/plan-builder';
 import type { Container, Image } from '../../../types/machine';
 import type { ForegroundContainer, OutputLine } from '../../../types/plan';
-import { exitEvents, logToOutput, requireContainer, shutDownServer } from './container-lifecycle';
+import {
+  describeEnd,
+  exitEvents,
+  logToOutput,
+  ownEndEvents,
+  requireContainer,
+  shutDownServer,
+} from './container-lifecycle';
 
 /*
  * Ctrl+C on a container in the foreground, from docs/real-output/14-starting-and-stopping.md.
@@ -43,6 +50,10 @@ export function addInterruptSteps(
   if (answer.kind === 'unsupported') {
     return answer;
   }
+  if (answer.kind === 'ignores' && isStoppedByHand(container, image) && hasPolicy(container)) {
+    // Docker would no longer restart it when it ends later, which was not recorded.
+    return { kind: 'unsupported', what: 'Ctrl+C on a program that ignores it, with --restart' };
+  }
   builder.addStep({
     title: 'Send SIGINT',
     narration: container.hasTty
@@ -56,7 +67,7 @@ export function addInterruptSteps(
     case 'ignores':
       return { kind: 'ignored' };
     case 'ends':
-      addStoppedStep(builder, container, { atMs, exitCode: answer.exitCode });
+      addStoppedStep(builder, container, image, { atMs, exitCode: answer.exitCode });
       return { kind: 'stopped', exitCode: answer.exitCode };
     case 'gives-up-setup': {
       const lines = postgresInterruptedSetupLogs(image, atMs);
@@ -66,7 +77,7 @@ export function addInterruptSteps(
         events: [{ type: 'container.logged', containerId, lines }],
         output: lines.map(logToOutput),
       });
-      addStoppedStep(builder, container, { atMs, exitCode: 1 });
+      addStoppedStep(builder, container, image, { atMs, exitCode: 1 });
       return { kind: 'stopped', exitCode: 1 };
     }
     case 'shuts-down':
@@ -116,20 +127,35 @@ function addShutdownSteps(
     output: shutdown.logs.map(logToOutput),
     durationMs: shutdown.endedAtMs - atMs,
   });
-  addStoppedStep(builder, container, { atMs: shutdown.endedAtMs, exitCode: 0 });
+  addStoppedStep(builder, container, image, { atMs: shutdown.endedAtMs, exitCode: 0 });
+}
+
+/**
+ * Without a terminal the signal goes through the daemon, which takes the container as
+ * stopped by hand, unless the image asks to be stopped with another signal, as nginx does.
+ * With a terminal the daemon never sees the signal, so the restart policy applies.
+ */
+function isStoppedByHand(container: Container, image: Image): boolean {
+  return !container.hasTty && stopSignalOf(image) !== 'SIGQUIT';
+}
+
+function hasPolicy(container: Container): boolean {
+  return container.restartPolicy.kind !== 'no';
 }
 
 function addStoppedStep(
   builder: PlanBuilder,
   container: Container,
+  image: Image,
   exit: { atMs: number; exitCode: number },
 ): void {
+  const events = isStoppedByHand(container, image)
+    ? exitEvents(container, exit.atMs, exit.exitCode)
+    : ownEndEvents(container, exit.atMs, exit.exitCode);
   builder.addStep({
     title: 'The container stops',
-    narration: container.isAutoRemoved
-      ? 'The main process ended, so the container stopped, and --rm removed it.'
-      : 'The main process ended, so the container stopped. It stays until it is removed.',
-    events: exitEvents(container, exit.atMs, exit.exitCode),
+    narration: describeEnd(container, events),
+    events,
     durationMs: 300,
   });
 }

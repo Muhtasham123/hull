@@ -4,6 +4,7 @@ import { applyEvents } from '../state/apply-event';
 import { createMachine } from '../state/create-machine';
 import type { Machine } from '../types/machine';
 import type { CommandPlan, ExecutionStep, InterruptTarget } from '../types/plan';
+import { planElapsedTime } from '../plan/plan-elapsed-time';
 import { planInterrupt } from '../plan/plan-interrupt';
 import { assertMachineIsValid } from './assert-machine-is-valid';
 import { showOnScreen } from './docker-session';
@@ -126,8 +127,9 @@ export class LineSession {
     assertMachineIsValid(this.machine);
   }
 
-  /** Moves the clock on, as the time between two typed lines. */
+  /** Moves the clock on, as the time between two typed lines, with what happens meanwhile. */
   wait(durationMs: number): void {
     this.nowMs += durationMs;
+    this.play(planElapsedTime(this.machine, this.nowMs));
   }
 }

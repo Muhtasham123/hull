@@ -2,16 +2,16 @@ import { runsDefaultCommand, startServer } from '../../../behaviours/main-proces
 import type { ServerStart } from '../../../behaviours/main-process';
 import { serverStartEvents } from '../../../behaviours/server-files';
 import { createId } from '../../../format/id';
-import type { PlanBuilder } from '../../../plan/plan-builder';
+import { PlanBuilder } from '../../../plan/plan-builder';
 import { applyEvents } from '../../../state/apply-event';
 import { findFreeIpAddress } from '../../../state/ip-addresses';
 import { findPortHolder } from '../../../state/selectors';
 import type { MachineEvent } from '../../../types/events';
-import type { Container, Image, LogLine, PlannedExit } from '../../../types/machine';
+import type { Container, Image, LogLine, Machine, PlannedExit } from '../../../types/machine';
 import type { ForegroundContainer, OutputLine } from '../../../types/plan';
 import { isInteractiveShell, planProgram } from '../../in-container/programs';
 import type { ProgramPlan } from '../../in-container/programs';
-import { addExitStep, logToOutput, requireContainer } from './container-lifecycle';
+import { addExitStep, exitEvents, logToOutput, requireContainer } from './container-lifecycle';
 
 /*
  * Starting the main process of a container, for "docker run" and "docker start". The order
@@ -22,10 +22,17 @@ import { addExitStep, logToOutput, requireContainer } from './container-lifecycl
 /** How long the start of a main process takes at least. */
 const START_MS = 300;
 
-interface ProcessOptions {
+/** How wide the terminal is for a program nobody watches. */
+const DEFAULT_TERMINAL_COLUMNS = 80;
+
+interface StartOptions {
   nowMs: number;
   isAttached: boolean;
   terminalColumns: number;
+}
+
+interface ProcessOptions extends StartOptions {
+  startedBy: 'student' | 'restart-policy';
 }
 
 /** How the container's main process was started, as a run or a start reports it. */
@@ -42,18 +49,11 @@ export type StartResult =
   | { kind: 'failed'; daemonMessage: string; exitCode: number }
   | { kind: 'unsupported'; what: string };
 
-/** Docker would start such a container again each time it ends, which is not simulated. */
-const RESTART_LOOP = 'a restart policy on a process that ends by itself';
-
-function restartsByItself(container: Container): boolean {
-  return container.restartPolicy.kind !== 'no';
-}
-
 /** Starts the container's main process. The container must exist in the builder's machine. */
 export function addStartSteps(
   builder: PlanBuilder,
   containerId: string,
-  options: ProcessOptions,
+  options: StartOptions,
 ): StartResult {
   const container = requireContainer(builder.machine, containerId);
   const image = builder.machine.images[container.imageId];
@@ -66,11 +66,43 @@ export function addStartSteps(
   }
   addIsolationSteps(builder, container, image);
   // The process starts after the steps before it, as on a real computer.
-  const startMs = options.nowMs + builder.elapsedMs;
-  if (runsDefaultCommand(container, image) && image.behaviourId !== 'interactive-shell') {
-    return startDefaultProcess(builder, container, image, { ...options, nowMs: startMs });
+  const nowMs = options.nowMs + builder.elapsedMs;
+  return startMainProcess(builder, container, image, { ...options, nowMs, startedBy: 'student' });
+}
+
+/** The restart policy starts the container again at atMs. Nobody asked, so only events come. */
+export function restartEvents(machine: Machine, containerId: string, atMs: number): MachineEvent[] {
+  const builder = new PlanBuilder(machine);
+  const container = requireContainer(machine, containerId);
+  const image = machine.images[container.imageId];
+  if (image === undefined) {
+    throw new Error(`Container ${container.name} has no image.`);
   }
-  return startProgram(builder, container, image, { ...options, nowMs: startMs });
+  addIsolationSteps(builder, container, image);
+  const result = startMainProcess(builder, container, image, {
+    nowMs: atMs,
+    isAttached: false,
+    terminalColumns: DEFAULT_TERMINAL_COLUMNS,
+    startedBy: 'restart-policy',
+  });
+  if (result.kind !== 'started') {
+    // What worked the first time can meet something the simulator does not know, for example
+    // on another container. Then the container stays as its last run left it.
+    return exitEvents(container, container.finishedAtMs ?? atMs, container.exitCode ?? 0);
+  }
+  return builder.succeed().steps.flatMap((step) => step.events);
+}
+
+function startMainProcess(
+  builder: PlanBuilder,
+  container: Container,
+  image: Image,
+  options: ProcessOptions,
+): StartResult {
+  if (runsDefaultCommand(container, image) && image.behaviourId !== 'interactive-shell') {
+    return startDefaultProcess(builder, container, image, options);
+  }
+  return startProgram(builder, container, image, options);
 }
 
 function findPortConflict(builder: PlanBuilder, container: Container): StartResult | null {
@@ -155,9 +187,6 @@ function startDefaultProcess(
   if (server === null) {
     return { kind: 'unsupported', what: describeUnsupportedStart(container) };
   }
-  if (server.exitsAfterMs !== null && restartsByItself(container)) {
-    return { kind: 'unsupported', what: RESTART_LOOP };
-  }
   const plannedExit = readServerExit(server, nowMs);
   const hasEnded = server.exitsAfterMs === 0;
   // An attached terminal shows the lines of a server that goes on running as they come.
@@ -166,7 +195,13 @@ function startDefaultProcess(
     title: 'Start the process',
     narration: 'The main process starts. The container lives as long as this process does.',
     events: [
-      { type: 'container.started', containerId: container.id, atMs: nowMs, plannedExit },
+      {
+        type: 'container.started',
+        containerId: container.id,
+        atMs: nowMs,
+        plannedExit,
+        startedBy: options.startedBy,
+      },
       { type: 'container.logged', containerId: container.id, lines: server.logs },
       // A server that keeps running writes its files; one that gives up straight away does not.
       ...(plannedExit === null ? serverStartEvents(container, image, server.logs) : []),
@@ -254,6 +289,7 @@ function startProgram(
     containerId: container.id,
     atMs: options.nowMs,
     plannedExit: null,
+    startedBy: options.startedBy,
   };
   // The program is planned on the machine as it finds it: with its container running.
   const machine = applyEvents(builder.machine, [started]);
@@ -268,9 +304,6 @@ function startProgram(
     extraEnv: {},
   });
   const plannedExit = readPlannedExit(result, options.nowMs);
-  if (plannedExit !== null && restartsByItself(container)) {
-    return { kind: 'unsupported', what: RESTART_LOOP };
-  }
   builder.addStep({
     title: 'Start the process',
     narration: `The container runs ${words.join(' ')} as its main process.`,
@@ -303,6 +336,7 @@ function startWaitingShell(
         containerId: container.id,
         atMs: options.nowMs,
         plannedExit: null,
+        startedBy: options.startedBy,
       },
     ],
     durationMs: START_MS,

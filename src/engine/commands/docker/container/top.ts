@@ -12,7 +12,7 @@ import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../
 import type { Container, Machine } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
 import { planUnsupported } from '../errors';
-import { noSuchContainer } from './each-container';
+import { isRestartingMessage, noSuchContainer } from './each-container';
 
 /*
  * "docker top": the container's processes as the host's own "ps -ef" sees them, with
@@ -58,6 +58,9 @@ function planTop(parsed: ParsedCommand, context: CommandContext): CommandPlan {
   const container = found.value;
   if (container.status === 'created' || container.status === 'exited') {
     return builder.fail(`Error response from daemon: container ${container.id} is not running`, 1);
+  }
+  if (container.status === 'restarting') {
+    return builder.fail(isRestartingMessage(container), 1);
   }
   const image = context.machine.images[container.imageId];
   if (container.status !== 'running' || image === undefined) {

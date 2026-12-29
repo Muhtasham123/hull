@@ -56,7 +56,9 @@ function planLogs(parsed: ParsedCommand, context: CommandContext) {
     ],
     output: selected.map((line) => toOutput(line, hasTimestamps)),
   });
-  if (parsed.options['follow'] === true && isContainerUp(container)) {
+  // Between two runs of a restart policy no process writes, so there is nothing to follow.
+  const hasProcess = isContainerUp(container) && container.status !== 'restarting';
+  if (parsed.options['follow'] === true && hasProcess) {
     return builder.succeed({ kind: 'following-logs', containerIds: [container.id] });
   }
   return builder.succeed();

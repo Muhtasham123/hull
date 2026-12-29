@@ -1,6 +1,7 @@
 import { findRecordedBlock, readRecordedBlocks } from '../../../../../tests/real-output';
 import type { RecordedBlock } from '../../../../../tests/real-output';
 import { DockerSession } from '../../../testing/docker-session';
+import { LineSession } from '../../../testing/line-session';
 import { RecordedIds } from '../../../testing/recorded-ids';
 
 const TOOLS = '11-container-tools.md';
@@ -104,12 +105,13 @@ describe('docker update', () => {
     expect(Object.values(recording.session.machine.containers)[0]?.limits.cpus).toBe(1.5);
   });
 
-  it('says so for a restart policy on a process that ends by itself', () => {
-    const recording = new Recording(TOOLS);
-    recording.session.run('docker run -d --name short alpine sleep 5');
-    const result = recording.session.run('docker update --restart always short');
+  it('gives a policy to a process that ends by itself, which then starts again', () => {
+    const session = new LineSession();
+    session.run('docker pull alpine');
+    session.run('docker run -d --name nap alpine sleep 2');
+    expect(session.run('docker update --restart always nap').lines).toEqual(['nap']);
+    session.wait(4000);
 
-    expect(result.exitCode).toBe(1);
-    expect(result.lines[0]).toContain('does not support');
+    expect(session.run("docker inspect --format '{{.RestartCount}}' nap").lines).toEqual(['1']);
   });
 });

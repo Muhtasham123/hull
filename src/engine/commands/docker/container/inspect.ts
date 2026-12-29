@@ -13,7 +13,7 @@ import {
 import type { TemplateValue } from '../../../format/go-template';
 import { createId, shortenId } from '../../../format/id';
 import { mainProcessPid } from '../../../state/process-ids';
-import { lookUpContainer } from '../../../state/selectors';
+import { isContainerUp, lookUpContainer } from '../../../state/selectors';
 import type { CommandDefinition } from '../../../types/command';
 import type {
   Container,
@@ -100,8 +100,8 @@ export function findContainerObject(
 
 /** What this container has that was never recorded in "docker inspect", or null. */
 function unsupportedPart(container: Container, machine: Machine): string | null {
-  if (container.status === 'restarting' || container.status === 'dead') {
-    return `a container that is ${container.status}`;
+  if (container.status === 'dead') {
+    return 'a container that is dead';
   }
   if (container.health !== 'none') {
     return 'a container with a health check';
@@ -131,7 +131,7 @@ export function containerInspectData(container: Container, machine: Machine): Te
     HostsPath: hasStarted ? containerFilePath(container, 'hosts') : '',
     LogPath: hasStarted ? containerFilePath(container, `${container.id}-json.log`) : '',
     Name: `/${container.name}`,
-    RestartCount: 0,
+    RestartCount: container.restarts.count,
     Driver: 'overlayfs',
     Platform: 'linux',
     MountLabel: '',
@@ -147,12 +147,11 @@ export function containerInspectData(container: Container, machine: Machine): Te
 }
 
 function stateData(container: Container): TemplateValue {
-  const isUp = container.status === 'running' || container.status === 'paused';
   return goStruct({
     Status: container.status,
-    Running: isUp,
+    Running: isContainerUp(container),
     Paused: container.status === 'paused',
-    Restarting: false,
+    Restarting: container.status === 'restarting',
     OOMKilled: false,
     Dead: false,
     Pid: mainProcessPid(container),

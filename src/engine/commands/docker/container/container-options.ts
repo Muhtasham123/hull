@@ -104,6 +104,13 @@ export function readContainerRequest(parsed: ParsedCommand, machine: Machine): R
 function buildRequest(parsed: ParsedCommand, machine: Machine): ContainerRequest {
   const { options } = parsed;
   const [imageText = '', ...commandWords] = parsed.arguments;
+  const restartPolicy = readRestartPolicy(textOption(options['restart']));
+  if (restartPolicy.kind !== 'no' && options['rm'] === true) {
+    throw new ReadingStop({
+      kind: 'client-error',
+      message: 'conflicting options: cannot specify both --restart and --rm',
+    });
+  }
   return {
     imageText,
     commandWords,
@@ -122,7 +129,7 @@ function buildRequest(parsed: ParsedCommand, machine: Machine): ContainerRequest
     memoryBytes: readMemory(options['memory']),
     cpus: readCpus(options['cpus']),
     pidsLimit: typeof options['pids-limit'] === 'number' ? options['pids-limit'] : null,
-    restartPolicy: readRestartPolicy(textOption(options['restart'])),
+    restartPolicy,
     pull: readPullPolicy(textOption(options['pull'])),
   };
 }
