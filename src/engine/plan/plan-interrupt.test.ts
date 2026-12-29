@@ -96,22 +96,6 @@ describe('planInterrupt', () => {
     expect(session.run('echo $?').lines).toEqual(['130']);
   });
 
-  it('says Ctrl+C is not simulated for other servers, and stays attached', () => {
-    const session = new LineSession();
-    session.run('docker pull redis:alpine');
-    const run = session.run('docker run --name cache redis:alpine');
-    const attachment = attachmentOf(run.plan);
-    const before = session.machine;
-
-    const plan = interrupt(session, attachment);
-
-    expect(plan.steps.flatMap((step) => step.output.map((line) => line.text)).join('\n')).toContain(
-      'does not support',
-    );
-    expect(plan.attachment).toEqual(attachment);
-    expect(session.machine).toEqual(before);
-  });
-
   it('has nothing to stop when the container already ended', () => {
     const session = new LineSession();
     session.run('docker pull nginx:alpine');

@@ -153,6 +153,8 @@ describe('planLine', () => {
     expect(result.plan.attachment).toEqual({
       kind: 'foreground-container',
       containerIds: [Object.keys(session.machine.containers)[0]],
+      ignoredInterrupts: 0,
+      waitingShell: null,
     });
   });
 

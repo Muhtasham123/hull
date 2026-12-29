@@ -127,7 +127,7 @@ describe('docker diff', () => {
     const session = startSession();
     session.run('docker run -d --name ng nginx');
     session.run('docker run -d --name pgl -e POSTGRES_PASSWORD=secret postgres');
-    session.wait(5000);
+    session.wait(15_000);
     session.run('docker stop ng pgl');
 
     const [afterStopNg, afterStartNg, afterKillNg] = recordedBlocks('docker diff ng').slice(1);

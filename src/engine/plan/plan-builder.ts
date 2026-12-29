@@ -9,6 +9,7 @@ export interface StepInput {
   events?: MachineEvent[];
   output?: OutputLine[];
   durationMs?: number;
+  attachment?: Attachment | null;
 }
 
 /**
@@ -44,6 +45,7 @@ export class PlanBuilder {
       events,
       output: input.output ?? [],
       durationMs: input.durationMs ?? 0,
+      attachment: input.attachment ?? null,
     });
     this.elapsed += input.durationMs ?? 0;
   }

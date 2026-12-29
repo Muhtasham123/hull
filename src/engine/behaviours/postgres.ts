@@ -31,6 +31,7 @@ interface PostgresImage {
   stop: RecordedLog;
   /** The helpers' names in the order they start, with the ID each start gives them. */
   helpers: readonly PostgresHelper[];
+  dataFolder: string;
 }
 
 export interface PostgresHelper {
@@ -42,6 +43,9 @@ export interface PostgresHelper {
 const SERVER_READY = '[1] LOG:  database system is ready to accept connections';
 const ANY_SERVER_READY = 'LOG:  database system is ready to accept connections';
 const SERVER_STOPPED = '[1] LOG:  database system is shut down';
+/** The last thing initdb says before the entrypoint creates the first database. */
+const FILES_READY = 'syncing data to disk ... ok';
+const SETUP_GIVEN_UP = 'initdb: removing contents of data directory';
 
 function helper(name: string, setup: number, restart: number, recovery: number): PostgresHelper {
   return { name, pids: { setup, restart, recovery } };
@@ -58,6 +62,7 @@ const POSTGRES_17: PostgresImage = {
   restart: POSTGRES_ALPINE_RESTART,
   recovery: POSTGRES_ALPINE_RECOVERY,
   stop: POSTGRES_ALPINE_STOP,
+  dataFolder: '/var/lib/postgresql/data',
   helpers: [
     helper('checkpointer', 53, 27, 25),
     helper('background writer', 54, 28, 26),
@@ -73,6 +78,7 @@ const POSTGRES_LATEST: PostgresImage = {
   restart: POSTGRES_DEBIAN_RESTART,
   recovery: POSTGRES_DEBIAN_RECOVERY,
   stop: POSTGRES_DEBIAN_STOP,
+  dataFolder: '/var/lib/postgresql/19/docker',
   helpers: [
     helper('io worker 0', 66, 25, 26),
     helper('io worker 1', 67, 26, 27),
@@ -99,7 +105,9 @@ export function postgresStartLogs(
   atMs: number,
 ): LogLine[] | null {
   const recorded = describeImage(image);
-  if (container.startedAtMs === null) {
+  // After Ctrl+C during initdb the data folder is empty, so the setup starts from nothing.
+  const hasNoFiles = container.logs.at(-1)?.text.startsWith(SETUP_GIVEN_UP) === true;
+  if (container.startedAtMs === null || hasNoFiles) {
     return logLinesAt(container.hasTty ? recorded.terminalStart : recorded.start, atMs);
   }
   const lastReady = container.logs.findLast((line) => line.text.includes(SERVER_READY));
@@ -156,6 +164,21 @@ function findStartKind(container: Container): StartKind {
   return hasLoggedSinceStart(container, 'Skipping initialization', Number.POSITIVE_INFINITY)
     ? 'restart'
     : 'setup';
+}
+
+/** How far a setup that is not done has come: initdb first makes the files of the database. */
+export function findSetupStage(
+  container: Container,
+  nowMs: number,
+): 'making-files' | 'creating-database' {
+  return hasLoggedSinceStart(container, FILES_READY, nowMs) ? 'creating-database' : 'making-files';
+}
+
+/** What initdb says when Ctrl+C in a terminal ends it. */
+export function postgresInterruptedSetupLogs(image: Image, atMs: number): LogLine[] {
+  return ['caught signal', `${SETUP_GIVEN_UP} "${describeImage(image).dataFolder}"`].map(
+    (text) => ({ atMs, stream: 'stdout', text }),
+  );
 }
 
 /** Once it is ready, postgres shuts down when it is asked to. During the setup it does not. */

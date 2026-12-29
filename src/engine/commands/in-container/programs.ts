@@ -34,9 +34,15 @@ import { planPsql, planRedisCli } from './service-clients';
 
 export type ProgramPlan =
   /** The plan's exit code is the program's. runsForMs is null when it never ends by itself. */
-  | { kind: 'ran'; plan: CommandPlan; runsForMs: number | null }
+  | { kind: 'ran'; plan: CommandPlan; runsForMs: number | null; waitingShell?: WaitingShell }
   | { kind: 'not-found'; program: string }
   | { kind: 'unsupported'; what: string };
+
+/** "sh -c '...'": the shell waits for the commands of the steps before "untilStep". */
+export interface WaitingShell {
+  shell: 'sh' | 'bash';
+  untilStep: number;
+}
 
 export interface ProgramContext {
   machine: Machine;
@@ -197,7 +203,7 @@ const IMAGE_PROGRAMS: Readonly<
 
 // bash is missing from BusyBox images, even when it is only asked to run one command.
 function planShellIfPresent(
-  name: string,
+  name: 'sh' | 'bash',
   argumentsAfter: readonly string[],
   context: ProgramContext,
 ): ProgramPlan {
@@ -291,19 +297,21 @@ function planSleep(words: readonly string[], context: ShellCommandContext): Prog
   if (words.length !== 1 || duration === undefined || !/^\d+$/.test(duration)) {
     return { kind: 'unsupported', what: ['sleep', ...words].join(' ') };
   }
-  const plan = planShellResult(context.machine, {
-    output: new ShellOutput(),
-    exitCode: 0,
-    title: 'Sleep',
-  });
-  return { kind: 'ran', plan, runsForMs: Number(duration) * 1000 };
+  const runsForMs = Number(duration) * 1000;
+  const builder = new PlanBuilder(context.machine);
+  builder.addStep({ title: 'Sleep', durationMs: runsForMs });
+  return { kind: 'ran', plan: builder.succeed(), runsForMs };
 }
 
 /**
  * "sh -c '...'" runs a short line of commands joined by &&, || and ;. Pipes and
  * redirection inside it come with the full shell in planLine.
  */
-function planShell(name: string, words: readonly string[], context: ProgramContext): ProgramPlan {
+function planShell(
+  name: 'sh' | 'bash',
+  words: readonly string[],
+  context: ProgramContext,
+): ProgramPlan {
   const [flag, line, ...rest] = words;
   if (words.length === 0) {
     // With no terminal attached, the shell reads an empty input and ends at once.
@@ -319,14 +327,23 @@ interface ShellRun {
   builder: PlanBuilder;
   exitCode: number;
   runsForMs: number | null;
+  stepCount: number;
+  /** The step where the last command of the line starts. */
+  lastCommandStep: number;
 }
 
-function runShellLine(name: string, line: string, context: ProgramContext): ProgramPlan {
+function runShellLine(name: 'sh' | 'bash', line: string, context: ProgramContext): ProgramPlan {
   const parsed = parseLine(line);
   if (parsed.kind !== 'parsed') {
     return { kind: 'unsupported', what: `${name} -c '${line}'` };
   }
-  const run: ShellRun = { builder: new PlanBuilder(context.machine), exitCode: 0, runsForMs: 0 };
+  const run: ShellRun = {
+    builder: new PlanBuilder(context.machine),
+    exitCode: 0,
+    runsForMs: 0,
+    stepCount: 0,
+    lastCommandStep: Number.POSITIVE_INFINITY,
+  };
   for (const item of parsed.items) {
     if (!shouldRun(item.runsWhen, run.exitCode)) {
       continue;
@@ -337,14 +354,17 @@ function runShellLine(name: string, line: string, context: ProgramContext): Prog
     }
     const words = expandWords(command.words, shellExpansion(context, run));
     if (words[0] === 'exit') {
-      return finishShell(run.builder, Number(words[1] ?? run.exitCode), run.runsForMs);
+      return finishShell(name, run, Number(words[1] ?? run.exitCode), context);
+    }
+    if (item === parsed.items.at(-1)) {
+      run.lastCommandStep = run.stepCount;
     }
     const problem = runOneCommand(name, words, context, run);
     if (problem !== null) {
       return { kind: 'unsupported', what: `${name} -c '${line}'` };
     }
   }
-  return finishShell(run.builder, run.exitCode, run.runsForMs);
+  return finishShell(name, run, run.exitCode, context);
 }
 
 function shouldRun(
@@ -385,10 +405,12 @@ function runOneCommand(
     }
     run.exitCode = 127;
     run.builder.addStep({ title: 'Not found', output: [notFound] });
+    run.stepCount += 1;
     return null;
   }
   for (const step of result.plan.steps) {
     run.builder.addStep(step);
+    run.stepCount += 1;
   }
   run.exitCode = result.plan.exitCode;
   run.runsForMs =
@@ -396,9 +418,26 @@ function runOneCommand(
   return null;
 }
 
-function finishShell(builder: PlanBuilder, exitCode: number, runsForMs: number | null) {
-  const plan = builder.succeed();
-  return { kind: 'ran' as const, plan: { ...plan, exitCode }, runsForMs };
+/**
+ * bash and BusyBox sh become the last command of the line instead of waiting for it.
+ * dash, the sh of Debian and Ubuntu, waits for that one too.
+ */
+function finishShell(
+  shell: 'sh' | 'bash',
+  run: ShellRun,
+  exitCode: number,
+  context: ProgramContext,
+): ProgramPlan {
+  const isDash = shell === 'sh' && toolsOf(context.machine, context.container) === 'gnu';
+  return {
+    kind: 'ran',
+    plan: { ...run.builder.succeed(), exitCode },
+    runsForMs: run.runsForMs,
+    waitingShell: {
+      shell,
+      untilStep: isDash ? Number.POSITIVE_INFINITY : run.lastCommandStep,
+    },
+  };
 }
 
 /**

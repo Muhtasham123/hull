@@ -8,11 +8,11 @@ import { readImageReference, shortName } from '../image-reference';
 import { addPullSteps } from '../image/pull-steps';
 import {
   addCreateStep,
-  addStartSteps,
   buildContainer,
   nameConflictMessage,
   requireContainer,
 } from './container-lifecycle';
+import { addStartSteps, foregroundOf } from './container-start';
 import type { ContainerRequest } from './container-options';
 import { isInteractiveShell } from '../../in-container/programs';
 import { CONTAINER_OPTIONS, readContainerRequest, RUN_OPTIONS } from './container-options';
@@ -229,7 +229,7 @@ function planStart(
   if (request.hasTty && isInteractiveShell(words)) {
     return openShell(builder, containerId);
   }
-  return builder.succeed({ kind: 'foreground-container', containerIds: [containerId] });
+  return builder.succeed(foregroundOf(containerId, null));
 }
 
 /** "docker run -it alpine sh": the student's terminal now talks to the shell inside. */

@@ -431,11 +431,26 @@ export interface ExecutionStep {
   output: OutputLine[];
   /** Duration at 1x speed. */
   durationMs: number;
+  /** What Ctrl+C reaches while this step plays. Null: it only drops the steps that are left. */
+  attachment: Attachment | null;
 }
 
-export type Attachment =
-  | { kind: 'foreground-container'; containerIds: string[] }
-  | { kind: 'following-logs'; containerIds: string[] };
+export type Attachment = ForegroundContainer | { kind: 'following-logs'; containerIds: string[] };
+
+export interface ForegroundContainer {
+  kind: 'foreground-container';
+  containerIds: string[];
+  /** How often Ctrl+C was already pressed and ignored. */
+  ignoredInterrupts: number;
+  /**
+   * The shell of "sh -c '...'" while it waits for one of its commands. Null when what runs
+   * now is the main process itself.
+   */
+  waitingShell: 'sh' | 'bash' | null;
+}
+
+/** What Ctrl+C can reach: something attached, a command that is playing, or the prompt. */
+export type InterruptTarget = Attachment | { kind: 'command' } | { kind: 'prompt' };
 
 export interface CommandPlan {
   steps: ExecutionStep[];
@@ -1318,7 +1333,7 @@ If the version is older, run a migration. If data does not match its schema, ign
 |---|---|
 | `createMachine(seed, nowMs)` | A fresh computer |
 | `planLine(line, machine, nowMs, options?)` | Plan for a shell line. `options.terminalColumns` is the width of the terminal, 80 when left out. `options.history` is the lines typed into the host's bash before this one, oldest first, for `history` |
-| `planInterrupt(attachment, machine, nowMs)` | Plan for Ctrl+C on a running attachment |
+| `planInterrupt(target, machine, nowMs)` | Plan for Ctrl+C. The target is the attachment of the running step or plan, `{ kind: 'command' }` or `{ kind: 'prompt' }` |
 | `planElapsedTime(machine, nowMs)` | Events that are due by now |
 | `applyEvent(machine, event)`, `applyEvents(machine, events)` | Next machine |
 | `suggestCompletions(textBeforeCursor, machine)` | Tab completion |

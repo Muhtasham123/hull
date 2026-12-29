@@ -852,6 +852,85 @@ running 0
 [exit 0]
 ```
 
+## `docker run -it --name c6 -e POSTGRES_PASSWORD=secret postgres`
+
+```text
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /var/lib/postgresql/19/docker ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Etc/UTC
+creating configuration files ... ok
+running bootstrap script ... ^Ccaught signal
+initdb: removing contents of data directory "/var/lib/postgresql/19/docker"
+[exit 1]
+```
+
+## `docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' c6`
+
+```text
+exited 1
+[exit 0]
+```
+
+## `docker start c6`
+
+```text
+c6
+[exit 0]
+```
+
+## `docker logs c6`
+
+```text
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /var/lib/postgresql/19/docker ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Etc/UTC
+creating configuration files ... ok
+running bootstrap script ... ^Ccaught signal
+initdb: removing contents of data directory "/var/lib/postgresql/19/docker"
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /var/lib/postgresql/19/docker ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Etc/UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+[exit 0]
+```
+
 ## `docker run -it --name c4 -e POSTGRES_PASSWORD=secret postgres:17-alpine`
 
 ```text
@@ -880,6 +959,56 @@ initdb: removing contents of data directory "/var/lib/postgresql/data"
 
 ```text
 exited 1
+[exit 0]
+```
+
+## `docker start c4`
+
+```text
+c4
+[exit 0]
+```
+
+## `docker logs c4`
+
+```text
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+fixing permissions on existing directory /var/lib/postgresql/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... UTC
+creating configuration files ... ok
+running bootstrap script ... ^Ccaught signal
+initdb: removing contents of data directory "/var/lib/postgresql/data"
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+fixing permissions on existing directory /var/lib/postgresql/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... sh: line 0: locale: not found
+2026-12-29 18:30:08.305 UTC [34] WARNING:  no usable system locales were found
 [exit 0]
 ```
 
@@ -2603,6 +2732,265 @@ restarting 1 5
 
 ```text
 restarting 1 1
+[exit 0]
+```
+
+# Ctrl+C on a shell that runs a line
+
+`sh -c` and `bash -c` answer in different ways. When the last command of the line runs, `bash` and BusyBox `sh` have become that command, and as process 1 it ignores Ctrl+C. Before that the shell waits for its command: `sh` ends with 130, and `bash` ends only when Ctrl+C comes from a terminal, because then the command it waits for gets the signal too. Ubuntu's `sh` always waits.
+
+## `docker run --name xash1 alpine sh -c 'echo begin; sleep 4; echo end'`
+
+```text
+begin
+[exit 130]
+```
+
+## `docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' xash1`
+
+```text
+exited 130
+[exit 0]
+```
+
+## `docker run -it --name xash1t alpine sh -c 'echo begin; sleep 4; echo end'`
+
+```text
+begin
+^C
+[exit 130]
+```
+
+## `docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' xash1t`
+
+```text
+exited 130
+[exit 0]
+```
+
+## `docker run --name xush1 ubuntu sh -c 'echo begin; sleep 4; echo end'`
+
+```text
+begin
+[exit 130]
+```
+
+## `docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' xush1`
+
+```text
+exited 130
+[exit 0]
+```
+
+## `docker run -it --name xush1t ubuntu sh -c 'echo begin; sleep 4; echo end'`
+
+```text
+begin
+^C
+[exit 130]
+```
+
+## `docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' xush1t`
+
+```text
+exited 130
+[exit 0]
+```
+
+## `docker run --name xubash1 ubuntu bash -c 'echo begin; sleep 4; echo end'`
+
+```text
+begin
+end
+[exit 0]
+```
+
+## `docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' xubash1`
+
+```text
+exited 0
+[exit 0]
+```
+
+## `docker run -it --name xubash1t ubuntu bash -c 'echo begin; sleep 4; echo end'`
+
+```text
+begin
+^C
+[exit 130]
+```
+
+## `docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' xubash1t`
+
+```text
+exited 130
+[exit 0]
+```
+
+## `docker run --name xbb1 busybox sh -c 'echo begin; sleep 4; echo end'`
+
+```text
+begin
+[exit 130]
+```
+
+## `docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' xbb1`
+
+```text
+exited 130
+[exit 0]
+```
+
+## `docker run -it --name xbb1t busybox sh -c 'echo begin; sleep 4; echo end'`
+
+```text
+begin
+^C
+[exit 130]
+```
+
+## `docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' xbb1t`
+
+```text
+exited 130
+[exit 0]
+```
+
+## `docker run -it --name xdash ubuntu sh`
+
+```text
+# ^C
+# echo $?
+130
+# ^C
+# echo $?
+130
+# sleep 20
+^C
+# echo $?
+130
+# nosuch
+sh: 5: nosuch: not found
+# exit
+[exit 127]
+```
+
+## `docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' xdash`
+
+```text
+exited 127
+[exit 0]
+```
+
+## `docker run --name yash alpine sh -c 'sleep 6'`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' yash`
+
+```text
+exited 0
+[exit 0]
+```
+
+## `docker run -it --name yasht alpine sh -c 'sleep 6'`
+
+```text
+^C
+[exit 0]
+```
+
+## `docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' yasht`
+
+```text
+exited 0
+[exit 0]
+```
+
+## `docker run --name ybsh busybox sh -c 'sleep 6'`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' ybsh`
+
+```text
+exited 0
+[exit 0]
+```
+
+## `docker run -it --name ybsht busybox sh -c 'sleep 6'`
+
+```text
+^C
+[exit 0]
+```
+
+## `docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' ybsht`
+
+```text
+exited 0
+[exit 0]
+```
+
+## `docker run --name yush ubuntu sh -c 'sleep 6'`
+
+```text
+(no output)
+[exit 130]
+```
+
+## `docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' yush`
+
+```text
+exited 130
+[exit 0]
+```
+
+## `docker run -it --name yusht ubuntu sh -c 'sleep 6'`
+
+```text
+^C
+[exit 130]
+```
+
+## `docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' yusht`
+
+```text
+exited 130
+[exit 0]
+```
+
+## `docker run --name yubash ubuntu bash -c 'sleep 6'`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' yubash`
+
+```text
+exited 0
+[exit 0]
+```
+
+## `docker run -it --name yubasht ubuntu bash -c 'sleep 6'`
+
+```text
+^C
+[exit 0]
+```
+
+## `docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' yubasht`
+
+```text
+exited 0
 [exit 0]
 ```
 

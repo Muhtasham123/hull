@@ -2,7 +2,7 @@ import type { PlanBuilder } from '../../../plan/plan-builder';
 import type { CommandContext, CommandDefinition } from '../../../types/command';
 import type { Container } from '../../../types/machine';
 import { isContainerUp } from '../../../state/selectors';
-import { addStartSteps } from './container-lifecycle';
+import { addStartSteps } from './container-start';
 import type { ContainerOutcome } from './each-container';
 import { noSuchContainer, planEachContainer } from './each-container';
 

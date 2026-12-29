@@ -75,9 +75,18 @@ export const POSTGRES_ALPINE_START: RecordedLog = {
   ],
 };
 
-/** The same with a terminal, from "docker run -it --name itpg". */
+/**
+ * The same with a terminal, from "docker run -it --name itpg". That run was not timed line by
+ * line, so lines without a time of their own come when they did in the run above.
+ */
 export const POSTGRES_ALPINE_TERMINAL_START: RecordedLog = {
-  recordedAtMs: 1798566835278,
+  recordedAtMs: 1798566834485,
+  lineTimesMs: [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 9, 34, 60, 106, 106, 409, 792, 793, 6304, 7471, 7471, 7471,
+    7471, 7471, 7471, 7471, 7471, 7471, 7663, 7673, 7712, 7757, 7757, 7757, 7757, 7757, 7757, 7908,
+    7915, 7928, 7937, 7946, 7982, 7998, 7998, 7998, 7998, 7998, 7998, 8080, 8085, 8085, 8105, 8127,
+    8149,
+  ],
   timeFormat: 'postgres',
   lines: [
     'The files belonging to this database system will be owned by user "postgres".',
@@ -195,7 +204,12 @@ export const POSTGRES_ALPINE_STOP: RecordedLog = {
 
 /** postgres:latest sets itself up, from "docker logs pglatest" in 08-containers.md. */
 export const POSTGRES_DEBIAN_START: RecordedLog = {
-  recordedAtMs: 1798404130970,
+  recordedAtMs: 1798404122531,
+  lineTimesMs: [
+    0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 18, 18, 116, 371, 497, 501, 2093, 4792, 8036, 8036, 8036, 8036,
+    8036, 8036, 8036, 8036, 8036, 8439, 8445, 8469, 8482, 8482, 8482, 8482, 8482, 8482, 8734, 8739,
+    8748, 8750, 8755, 8786, 8812, 8812, 8812, 8812, 8812, 8812, 8902, 8904, 8904, 8913, 8936, 8949,
+  ],
   timeFormat: 'postgres',
   lines: [
     'The files belonging to this database system will be owned by user "postgres".',
@@ -257,7 +271,12 @@ export const POSTGRES_DEBIAN_START: RecordedLog = {
 
 /** The same with a terminal, from "docker run -it --name itpglatest". */
 export const POSTGRES_DEBIAN_TERMINAL_START: RecordedLog = {
-  recordedAtMs: 1798566859732,
+  recordedAtMs: 1798566851293,
+  lineTimesMs: [
+    0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 18, 18, 116, 371, 497, 501, 2093, 4792, 8036, 8036, 8036, 8036,
+    8036, 8036, 8036, 8036, 8036, 8439, 8451, 8496, 8512, 8512, 8512, 8512, 8512, 8512, 8658, 8668,
+    8680, 8684, 8693, 8731, 8767, 8767, 8767, 8767, 8767, 8767, 8949, 8951, 8951, 8966, 8993, 9008,
+  ],
   timeFormat: 'postgres',
   lines: [
     'The files belonging to this database system will be owned by user "postgres".',

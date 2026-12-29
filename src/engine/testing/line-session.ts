@@ -3,7 +3,8 @@ import { planLine } from '../plan/plan-line';
 import { applyEvents } from '../state/apply-event';
 import { createMachine } from '../state/create-machine';
 import type { Machine } from '../types/machine';
-import type { CommandPlan } from '../types/plan';
+import type { CommandPlan, ExecutionStep, InterruptTarget } from '../types/plan';
+import { planInterrupt } from '../plan/plan-interrupt';
 import { assertMachineIsValid } from './assert-machine-is-valid';
 import { showOnScreen } from './docker-session';
 import { TEST_NOW_MS, TEST_SEED } from './machine-with';
@@ -17,6 +18,13 @@ export interface LineRun {
   exitCode: number;
 }
 
+/** A line that is still playing, as after "runUntil". */
+interface RunningLine {
+  plan: CommandPlan;
+  stepsLeft: ExecutionStep[];
+  target: InterruptTarget;
+}
+
 /** Types whole lines into the simulated terminal, as the student does. */
 export class LineSession {
   machine: Machine;
@@ -24,6 +32,7 @@ export class LineSession {
   terminalColumns: number;
   /** Every line typed so far, oldest first, which bash's "history" lists. */
   readonly typedLines: string[] = [];
+  private runningLine: RunningLine | null = null;
 
   constructor(
     options: { seed?: string; nowMs?: number; machine?: Machine; terminalColumns?: number } = {},
@@ -50,6 +59,71 @@ export class LineSession {
     }
     const output = plan.steps.flatMap((step) => step.output);
     return { plan, text: joinLines(output), lines: showOnScreen(output), exitCode: plan.exitCode };
+  }
+
+  /**
+   * Plays the line up to the middle of the step that keeps the terminal busy after "text"
+   * was printed. Of a "docker run", only the steps that show the container count. Returns
+   * what was printed so far.
+   */
+  runUntil(line: string, text: string): string[] {
+    const plan = planLine(line, this.machine, this.nowMs, {
+      terminalColumns: this.terminalColumns,
+      history: this.typedLines,
+    });
+    this.typedLines.push(line);
+    const printed: string[] = [];
+    for (const [index, step] of plan.steps.entries()) {
+      this.play(step.events);
+      printed.push(...step.output.map((outputLine) => outputLine.text));
+      const isBusy = step.durationMs > 0 && printed.join('\n').includes(text);
+      if (isBusy && (step.attachment !== null || !line.startsWith('docker run'))) {
+        this.nowMs += Math.floor(step.durationMs / 2);
+        const target = step.attachment ?? { kind: 'command' };
+        this.runningLine = { plan, stepsLeft: plan.steps.slice(index + 1), target };
+        return printed;
+      }
+      this.nowMs += step.durationMs;
+    }
+    this.runningLine = { plan, stepsLeft: [], target: plan.attachment ?? { kind: 'prompt' } };
+    return printed;
+  }
+
+  /** Ctrl+C. Without a running line it is pressed at the prompt. */
+  pressControlC(): { printed: string[]; exitCode: number; goesOn: boolean } {
+    const target = this.runningLine?.target ?? { kind: 'prompt' };
+    const plan = planInterrupt(target, this.machine, this.nowMs);
+    for (const step of plan.steps) {
+      this.play(step.events);
+      this.nowMs += step.durationMs;
+    }
+    if (plan.attachment !== null && this.runningLine !== null) {
+      this.runningLine.target = plan.attachment;
+    } else {
+      this.runningLine = null;
+    }
+    const printed = plan.steps.flatMap((step) => step.output.map((outputLine) => outputLine.text));
+    return { printed, exitCode: plan.exitCode, goesOn: plan.attachment !== null };
+  }
+
+  /** Lets the rest of a line play that Ctrl+C did not end. */
+  finishLine(): { printed: string[]; exitCode: number } {
+    const { runningLine } = this;
+    if (runningLine === null) {
+      throw new Error('No line is running.');
+    }
+    this.runningLine = null;
+    for (const step of runningLine.stepsLeft) {
+      this.play(step.events);
+      this.nowMs += step.durationMs;
+    }
+    const printed = runningLine.stepsLeft.flatMap((step) => step.output.map(({ text }) => text));
+    return { printed, exitCode: runningLine.plan.exitCode };
+  }
+
+  private play(events: ExecutionStep['events']): void {
+    this.machine = applyEvents(this.machine, events);
+    assertMachineIsValid(this.machine);
   }
 
   /** Moves the clock on, as the time between two typed lines. */

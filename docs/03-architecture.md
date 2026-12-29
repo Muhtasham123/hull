@@ -103,8 +103,10 @@ Playback lives in `src/features/playback` and is driven by the workspace store.
 Rules:
 
 - A step is applied completely or not at all. **After every step the machine must make sense**, because the student may stop there.
-- Ctrl+C while playing drops the remaining steps, prints `^C` and returns the prompt with exit code 130.
-- Ctrl+C while attached asks the engine for an interrupt plan. For `docker run` in the foreground that stops the container. For `docker logs -f` it only stops following.
+- Ctrl+C prints `^C` and asks the engine for an interrupt plan. What it reaches is the `attachment` of the step that is playing or of the plan that is attached, else `{ kind: 'command' }`, or `{ kind: 'prompt' }` when nothing runs.
+- When the interrupt plan has no attachment, the steps that are left are dropped, the interrupt plan plays, and the prompt comes back with its exit code. That is 130 for an ordinary command.
+- When it still has an attachment, the container ignored Ctrl+C: the steps that are left go on, and the new attachment replaces the old one, because it counts the ignored presses.
+- For `docker run` in the foreground Ctrl+C usually stops the container. For `docker logs -f` it only stops following.
 - **Looking back** shows saved snapshots of the last plan. It changes what is displayed, never the machine. Typing a new command returns to the present.
 - At instant speed, all steps are applied together and the view jumps to the end state.
 
