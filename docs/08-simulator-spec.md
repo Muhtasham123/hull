@@ -1480,6 +1480,7 @@ Copy real layer counts and sizes when adding an image, using `docker history` an
 7. **Exit codes:** 0 success, 1 general error, 2 shell syntax error, 125 Docker could not start the container, 126 command not executable, 127 command not found, 130 Ctrl+C (but 0 for `logs -f`, `stats`, `top` and the question of `prune`), 137 killed or out of memory, 143 stopped by SIGTERM. Otherwise the container's own code.
 8. **Hints are ours, not Docker's.** They start with `hint:` and use the hint color, so students can tell them apart.
 9. **Simulated host:** 4 CPUs, 8 GiB memory, user `student`, computer name `hull`, Linux x86_64, prompt `student@hull:~$`.
+10. **A container that ends under an open shell** (`exec -it`) puts the host prompt on a new row. A real terminal continues on the row of the old prompt, which is hard to read. This is the one place where we differ on purpose.
 
 ### Values that change on every run
 
