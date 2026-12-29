@@ -51,9 +51,9 @@ Every phase starts on a new branch from an up-to-date `main` and ends with a mer
 - [x] Formatters: tables, sizes, ages
 - [x] Simulated files and the host commands
 - [x] Catalogue: `hello-world`, `alpine`, `ubuntu`, `busybox`, `nginx`, `redis`, `postgres`
-- [ ] Every command marked phase 1
+- [x] Every command marked phase 1
 - [x] `planLine`, `planInterrupt`, `planElapsedTime`, `suggestCompletions`
-- [ ] Commands inside a container
+- [x] Commands inside a container
 
 **Finished when** a test runs this whole story and every line matches the captures: pull nginx, run it with a port, list it, fail on the same name, fail on the same port, read logs, stop, remove, remove the image. Engine line coverage is at least 90%.
 

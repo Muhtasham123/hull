@@ -1352,7 +1352,7 @@ The commands above are built, but these parts of them are not. Each one gives th
 | Ctrl+C | While postgres still sets up its first database with a terminal, and on a program that ignores it when a restart policy is set and there is no terminal |
 | `cp` | A tar archive on stdin or stdout, a copy between two containers, a container that is waiting to restart |
 | `update` | Options other than `--memory --memory-swap --cpus --restart`, and swap limits without a memory limit |
-| `pull` | `-a`, and registries other than Docker Hub |
+| `pull` | `-a`, `-q`, `--platform`, and registries other than Docker Hub |
 | `images` | Filters other than `reference` and `dangling` |
 | `rmi` | `-f` on an image that a container uses |
 | `system df` | Paused containers |
