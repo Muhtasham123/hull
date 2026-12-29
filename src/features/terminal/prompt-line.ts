@@ -182,6 +182,10 @@ export class PromptLine {
 
   private clearScreen(): void {
     this.screen.write('\u001b[H\u001b[2J');
+    // Only a question needs the text in front of the typed line again.
+    if (!isQuestionOpen()) {
+      this.writer.startCommand();
+    }
     this.input.startOnNewRow();
     this.draw();
   }

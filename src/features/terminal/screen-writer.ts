@@ -69,7 +69,9 @@ export class ScreenWriter {
       this.startCommand();
       return line.hasNewline ? `${line.text}${NEW_LINE}` : line.text;
     }
-    const text = withoutControlCodes(line.text);
+    const wholeText = withoutControlCodes(line.text);
+    // A line that others replace must stay on one row, or it would cover the row below it.
+    const text = line.replaceKey === null ? wholeText : wholeText.slice(0, size.columns);
     const colored = colorOutput(text, line.tone);
     const row = line.replaceKey === null ? undefined : this.rowsByKey.get(line.replaceKey);
     if (row !== undefined) {

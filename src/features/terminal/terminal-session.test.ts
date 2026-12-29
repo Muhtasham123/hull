@@ -230,6 +230,35 @@ describe('lines that replace each other', () => {
   });
 });
 
+describe('a window narrower than a line of a pull', () => {
+  it('cuts the line, so that each layer keeps its own row', async () => {
+    stop();
+    open(20);
+    enter('docker pull nginx:alpine');
+    const { rows } = await readScreen();
+    const layers = rows.filter((row) => /^[0-9a-f]{12}: /.test(row));
+    expect(layers).toHaveLength(10);
+    for (const layer of layers) {
+      expect(layer).toMatch(/^[0-9a-f]{12}: (Pull c|Downlo)$/);
+    }
+  });
+});
+
+describe('Ctrl+L', () => {
+  it('leaves only the prompt and the typed line', async () => {
+    enter('echo -n hello');
+    type('ls\u000c');
+    expect(await readScreen()).toMatchObject({ rows: [`${PROMPT} ls`], cursor: [0, 18] });
+  });
+
+  it('keeps the question that waits for an answer', async () => {
+    enter('docker create --name old alpine');
+    enter('docker container prune');
+    type('n\u000c');
+    expect((await readScreen()).rows).toEqual(['Are you sure you want to continue? [y/N] n']);
+  });
+});
+
 describe('a screen that keeps changing', () => {
   it('shows ^C in docker stats, and the prompt after it on the same row', async () => {
     enter('docker run -dit --name box alpine');
