@@ -12,19 +12,20 @@ import { createLine, PlanBuilder } from '../../../plan/plan-builder';
 import { listContainers, lookUpContainer } from '../../../state/selectors';
 import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
 import type { Container, Machine } from '../../../types/machine';
-import type { CommandPlan } from '../../../types/plan';
+import type { CommandPlan, OutputLine, StatsView } from '../../../types/plan';
+import { createFrame } from '../../live-frame';
 import { planUnsupported } from '../errors';
 import { HOST_MEMORY_BYTES } from './container-options';
 import { noSuchContainer } from './each-container';
 
 /*
- * "docker stats --no-stream": one measurement of each container's CPU, memory,
+ * "docker stats": measurements of each container's CPU, memory,
  * network, disk and processes. Layout, zeros and errors from
  * docs/real-output/11-container-tools.md and 01-images-containers-volumes-networks.md;
  * the numbers from behaviours/resource-usage.ts. The memory limit of a container
  * without one is the simulated host's 8 GiB, from 08-simulator-spec.md, section 11.
- * Without --no-stream, Docker redraws the table every second until Ctrl+C, which is
- * not simulated.
+ * Without --no-stream the table is drawn again and again until Ctrl+C, as recorded in
+ * 19-live-screens.md. The measured values are fixed, so only the containers can change.
  */
 
 export const statsCommand: CommandDefinition = {
@@ -67,51 +68,109 @@ const HEADINGS: Readonly<Record<string, string>> = {
 };
 const DEFAULT_FIELDS = ['ID', 'Name', 'CPUPerc', 'MemUsage', 'MemPerc', 'NetIO', 'BlockIO', 'PIDs'];
 
+/** Docker draws every half second; the page looks at the clock once a second. */
+const FRAME_INTERVAL_MS = 1000;
+/** The daemon needs two measurements before it can tell how busy a CPU is. */
+const FIRST_FRAME_MS = 1000;
+
 type StatsRow = Record<string, string>;
 
+type StatsRequest = Pick<StatsView, 'typedNames' | 'isAll' | 'format'>;
+
+type Measurement =
+  | { kind: 'measured'; containers: readonly Container[]; lines: string[] }
+  | { kind: 'missing'; typed: string }
+  | { kind: 'unsupported'; what: string };
+
 function planStats(parsed: ParsedCommand, context: CommandContext): CommandPlan {
-  if (parsed.options['no-stream'] !== true) {
-    return planUnsupported(context.machine, 'docker stats without --no-stream: a live view');
+  const { format, 'no-stream': noStream } = parsed.options;
+  const isLive = noStream !== true;
+  const request: StatsRequest = {
+    typedNames: [...parsed.arguments],
+    isAll: parsed.options['all'] === true,
+    format: typeof format === 'string' ? format : null,
+  };
+  if (isLive && !context.isTerminal) {
+    return planUnsupported(context.machine, 'docker stats without --no-stream into a pipe or file');
   }
-  const chosen = chooseContainers(parsed, context.machine);
-  if (chosen.kind === 'missing') {
-    return new PlanBuilder(context.machine).fail(noSuchContainer(chosen.typed), 1);
+  const measurement = measureAll(request, context.machine, context.nowMs, isLive);
+  if (measurement.kind === 'missing') {
+    return new PlanBuilder(context.machine).fail(noSuchContainer(measurement.typed), 1);
   }
-  if (chosen.kind === 'unsupported') {
-    return planUnsupported(context.machine, chosen.what);
-  }
-  const rows: StatsRow[] = [];
-  for (const { container, typed } of chosen.containers) {
-    const row = measure(context.machine, container, typed, context.nowMs);
-    if (row === null) {
-      return planUnsupported(
-        context.machine,
-        `docker stats of ${container.imageReference} running ${container.command.join(' ')}`,
-      );
-    }
-    rows.push(row);
-  }
-  const lines = formatRows(rows, parsed.options['format']);
-  if (lines === null) {
-    return planUnsupported(
-      context.machine,
-      `docker stats --format ${String(parsed.options['format'])}`,
-    );
+  if (measurement.kind === 'unsupported') {
+    return planUnsupported(context.machine, measurement.what);
   }
   const builder = new PlanBuilder(context.machine);
-  builder.addStep({
+  const step = {
     title: 'Measure the containers',
     narration:
       "The daemon reads each container's cgroup: how much CPU, memory and disk its processes use.",
-    events: chosen.containers.map(({ container }) => ({
+    events: measurement.containers.map((container) => ({
       type: 'trace.api-request' as const,
       method: 'GET',
-      path: `/containers/${container.name}/stats?stream=false`,
+      path: `/containers/${container.name}/stats${isLive ? '' : '?stream=false'}`,
     })),
-    output: lines.map((line) => createLine(line)),
-    durationMs: 300,
-  });
-  return builder.succeed();
+  };
+  if (!isLive) {
+    const output = measurement.lines.map((line) => createLine(line));
+    builder.addStep({ ...step, output, durationMs: 300 });
+    return builder.succeed();
+  }
+  const view: StatsView = {
+    kind: 'live-view',
+    program: 'stats',
+    ...request,
+    nextFrameAtMs: context.nowMs + FIRST_FRAME_MS + FRAME_INTERVAL_MS,
+  };
+  builder.addStep({ ...step, durationMs: FIRST_FRAME_MS, attachment: view });
+  builder.addStep({ title: 'Show the table', output: [createStatsFrame(measurement.lines)] });
+  return builder.succeed(view);
+}
+
+/** The table as it is now. No output when a watched container was removed: the last one stays. */
+export function drawStatsFrame(
+  view: StatsView,
+  input: { machine: Machine; nowMs: number },
+): { output: OutputLine[]; view: StatsView } {
+  const measurement = measureAll(view, input.machine, input.nowMs, true);
+  const output = measurement.kind === 'measured' ? [createStatsFrame(measurement.lines)] : [];
+  return { output, view: { ...view, nextFrameAtMs: input.nowMs + FRAME_INTERVAL_MS } };
+}
+
+/** Docker leaves an empty row below the table, and the cursor on the row after it. */
+function createStatsFrame(lines: readonly string[]): OutputLine {
+  return createFrame([...lines, '', '']);
+}
+
+function measureAll(
+  request: StatsRequest,
+  machine: Machine,
+  nowMs: number,
+  isLive: boolean,
+): Measurement {
+  const chosen = chooseContainers(request, machine);
+  if (chosen.kind !== 'chosen') {
+    return chosen;
+  }
+  const rows: StatsRow[] = [];
+  for (const { container, typed } of chosen.containers) {
+    const row = measure(machine, container, typed, nowMs);
+    if (row === null) {
+      const command = container.command.join(' ');
+      return {
+        kind: 'unsupported',
+        what: `docker stats of ${container.imageReference} running ${command}`,
+      };
+    }
+    rows.push(row);
+  }
+  // With nothing to measure, only the live view shows the headings.
+  const lines = rows.length === 0 && !isLive ? [] : formatRows(rows, request.format);
+  if (lines === null) {
+    return { kind: 'unsupported', what: `docker stats --format ${String(request.format)}` };
+  }
+  const containers = chosen.containers.map(({ container }) => container);
+  return { kind: 'measured', containers, lines };
 }
 
 type ChosenContainers =
@@ -120,9 +179,8 @@ type ChosenContainers =
   | { kind: 'unsupported'; what: string };
 
 /** The named containers in the order given, or else the running ones, newest first. */
-function chooseContainers(parsed: ParsedCommand, machine: Machine): ChosenContainers {
-  if (parsed.arguments.length === 0) {
-    const isAll = parsed.options['all'] === true;
+function chooseContainers({ typedNames, isAll }: StatsRequest, machine: Machine): ChosenContainers {
+  if (typedNames.length === 0) {
     const containers = listContainers(machine)
       .filter(
         (container) => isAll || container.status === 'running' || container.status === 'paused',
@@ -131,7 +189,7 @@ function chooseContainers(parsed: ParsedCommand, machine: Machine): ChosenContai
     return { kind: 'chosen', containers };
   }
   const containers: { container: Container; typed: string }[] = [];
-  for (const typed of parsed.arguments) {
+  for (const typed of typedNames) {
     const found = lookUpContainer(machine, typed);
     if (found.kind === 'ambiguous') {
       return {
@@ -192,12 +250,8 @@ function measure(
 }
 
 /** The default table, a "table ..." template or a plain one; null for one it cannot show. */
-function formatRows(rows: readonly StatsRow[], formatOption: unknown): string[] | null {
-  if (rows.length === 0) {
-    // With nothing to measure Docker prints nothing at all, not even the headings.
-    return [];
-  }
-  const format = typeof formatOption === 'string' ? readEscapes(formatOption) : 'table';
+function formatRows(rows: readonly StatsRow[], typedFormat: string | null): string[] | null {
+  const format = typedFormat === null ? 'table' : readEscapes(typedFormat);
   if (format === 'table') {
     return formatTable(
       DEFAULT_FIELDS.map((field) => HEADINGS[field] ?? field),

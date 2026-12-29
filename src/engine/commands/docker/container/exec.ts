@@ -255,7 +255,8 @@ function addRunStep(
     output: request.hasTty ? output.map(toStdout) : output,
     durationMs: request.isDetached ? 0 : runsForMs,
   });
-  const finished = builder.succeed();
+  // "top" goes on until the student ends it.
+  const finished = builder.succeed(plan.attachment);
   return { ...finished, exitCode: request.isDetached ? 0 : plan.exitCode };
 }
 

@@ -16,6 +16,11 @@ export interface OutputLine {
    * the prompt follows on the same line, and a pipe or a file gets no newline.
    */
   hasNewline: boolean;
+  /**
+   * True when the text moves the cursor or clears the screen, as "clear" and "top" do. In
+   * every other line the shell shows control codes to nobody and leaves them out.
+   */
+  controlsScreen?: true;
 }
 
 export interface ExecutionStep {
@@ -31,7 +36,53 @@ export interface ExecutionStep {
   attachment: Attachment | null;
 }
 
-export type Attachment = ForegroundContainer | { kind: 'following-logs'; containerIds: string[] };
+export type Attachment = ForegroundContainer | FollowingLogs | Question | LiveView;
+
+/** "docker logs -f": new lines of the container's log are printed as they come. */
+export interface FollowingLogs {
+  kind: 'following-logs';
+  containerId: string;
+  /** "-t": Docker's own time stands in front of each line. */
+  hasTimestamps: boolean;
+  /** Lines written up to this time are on the screen already. */
+  shownUntilMs: number;
+}
+
+/** "Are you sure you want to continue? [y/N]". The next typed line is the answer. */
+export interface Question {
+  kind: 'question';
+  /** The words of the command that does the work after a yes. */
+  wordsWhenYes: string[];
+}
+
+/** A program that draws its screen again and again, until a key or Ctrl+C ends it. */
+export type LiveView = StatsView | TopView;
+
+interface LiveViewBase {
+  kind: 'live-view';
+  nextFrameAtMs: number;
+}
+
+/** "docker stats" without --no-stream. Only Ctrl+C ends it. */
+export interface StatsView extends LiveViewBase {
+  program: 'stats';
+  /** The containers as typed. Empty for every running one. */
+  typedNames: string[];
+  isAll: boolean;
+  format: string | null;
+}
+
+/** "top" inside a container. "q" ends it too. */
+export interface TopView extends LiveViewBase {
+  program: 'top';
+  containerId: string;
+  user: string;
+  pid: number;
+  parentPid: number;
+  terminal: string;
+  /** How many screens it has drawn. */
+  frameCount: number;
+}
 
 export interface ForegroundContainer {
   kind: 'foreground-container';

@@ -98,7 +98,7 @@ Playback lives in `src/features/playback` and is driven by the workspace store.
 | `idle` | Waiting for a command | Active |
 | `playing` | Steps are being applied one after another | Locked; Ctrl+C works |
 | `paused` | Step mode is on, or the student pressed pause | Locked; Next and Ctrl+C work |
-| `attached` | A foreground container or `logs -f` is still running | Locked; Ctrl+C works |
+| `attached` | A foreground container, `logs -f`, `stats`, `top` or a question holds the terminal | Locked; Ctrl+C works. A question takes the next typed line, and `top` takes keys |
 
 Rules:
 
@@ -106,15 +106,15 @@ Rules:
 - Ctrl+C prints `^C` and asks the engine for an interrupt plan. What it reaches is the `attachment` of the step that is playing or of the plan that is attached, else `{ kind: 'command' }`, or `{ kind: 'prompt' }` when nothing runs.
 - When the interrupt plan has no attachment, the steps that are left are dropped, the interrupt plan plays, and the prompt comes back with its exit code. That is 130 for an ordinary command.
 - When it still has an attachment, the container ignored Ctrl+C: the steps that are left go on, and the new attachment replaces the old one, because it counts the ignored presses.
-- For `docker run` in the foreground Ctrl+C usually stops the container. For `docker logs -f` it only stops following.
+- For `docker run` in the foreground Ctrl+C usually stops the container. For `docker logs -f` it only stops following, with exit code 0.
 - **Looking back** shows saved snapshots of the last plan. It changes what is displayed, never the machine. Typing a new command returns to the present.
 - At instant speed, all steps are applied together and the view jumps to the end state.
 
 ### Time
 
-The machine stores real timestamps, so `docker ps` can say "Up 3 minutes". Some things happen later on their own: a container running `sleep 5` exits, a health check passes. The engine offers `planElapsedTime(machine, nowMs)`, which returns the events that are due. The store calls it before each command and once per second while the page is visible, but not while a plan plays: the plan has those changes in its own steps. No timers live inside the engine.
+The machine stores real timestamps, so `docker ps` can say "Up 3 minutes". Some things happen later on their own: a container running `sleep 5` exits, a health check passes. The engine offers `planElapsedTime(machine, nowMs)`, which returns the events that are due. The store calls it before each command and once per second while the page is visible, but not while a plan plays: the plan has those changes in its own steps. No timers live inside the engine. While a command is attached, the store passes the same events to `planWhileAttached`, which returns new log lines, the next screen of `docker stats` or `top`, or the end of the command.
 
-A restart policy works the same way. When the main process ends by itself, `container.restarting` notes when the next start is due, and `planElapsedTime` returns that start, and the end after it, when their time has come. A terminal that is attached to a container goes back to the prompt when one of these events ends the container's process: `docker logs -f` with exit code 0, `docker run` with the exit code of the event.
+A restart policy works the same way. When the main process ends by itself, `container.restarting` notes when the next start is due, and `planElapsedTime` returns that start, and the end after it, when their time has come. A terminal that is attached to a container goes back to the prompt when one of these events ends the container's process: `docker logs -f` with exit code 0, `docker run` with the exit code of the event, and a shell or `top` of `docker exec -it` with 137.
 
 ## 7. State
 

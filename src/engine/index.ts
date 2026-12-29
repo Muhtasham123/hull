@@ -7,14 +7,32 @@ export { createMachine } from './state/create-machine';
 export { applyEvent, applyEvents } from './state/apply-event';
 export { planLine } from './plan/plan-line';
 export { planInterrupt } from './plan/plan-interrupt';
+export { planAnswer } from './plan/plan-answer';
+export { planKeyPress } from './plan/plan-key-press';
+export { planWhileAttached } from './plan/plan-while-attached';
 export { planElapsedTime } from './plan/plan-elapsed-time';
 export { suggestCompletions } from './suggest/suggest-completions';
-export { getPrompt } from './shell/prompt';
+export { getPrompt, getPromptParts } from './shell/prompt';
+export { readUnfinishedLine } from './shell/unfinished-line';
+export { rememberLines } from './commands/host/history';
 export { listCommands } from './commands/command-list';
 
 export type { Completion } from './suggest/suggest-completions';
 export type { CommandList, DockerCommandReference, OptionReference } from './commands/command-list';
-export type { Attachment, CommandPlan, ExecutionStep, OutputLine, OutputTone } from './types/plan';
+export type { PromptPart } from './shell/prompt';
+export type {
+  Attachment,
+  CommandPlan,
+  ExecutionStep,
+  FollowingLogs,
+  ForegroundContainer,
+  InterruptTarget,
+  LiveView,
+  OutputLine,
+  OutputTone,
+  Question,
+} from './types/plan';
+export type { PassedTime } from './plan/plan-while-attached';
 export type { MachineEvent, PacketEnd, StateEvent, TraceEvent } from './types/events';
 export type {
   BehaviourId,

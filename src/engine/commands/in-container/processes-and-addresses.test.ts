@@ -293,7 +293,7 @@ describe('ps and top', () => {
       '    1 root      0:00 sleep 300',
       '   15 root      0:00 grep sleep',
     ]);
-    expect(session.run('top').lines[3]).toBe(
+    expect(session.run('top -n 1').lines[3]).toBe(
       '  PID  PPID USER     STAT   RSS %RSS CPU %CPU COMMAND',
     );
   });

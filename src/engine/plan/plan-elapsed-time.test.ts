@@ -138,7 +138,11 @@ describe('planElapsedTime', () => {
     const events = planElapsedTime(machine, 100);
     const after = applyEvents(machine, events);
 
-    expect(events.map((event) => event.type)).toEqual(['session.closed', 'container.exited']);
+    expect(events.map((event) => event.type)).toEqual([
+      'session.closed',
+      'session.exit-code-set',
+      'container.exited',
+    ]);
     expect(after.sessions).toHaveLength(1);
     assertMachineIsValid(after);
   });

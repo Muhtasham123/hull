@@ -7,10 +7,16 @@ describe('the public functions of the engine', () => {
       'applyEvents',
       'createMachine',
       'getPrompt',
+      'getPromptParts',
       'listCommands',
+      'planAnswer',
       'planElapsedTime',
       'planInterrupt',
+      'planKeyPress',
       'planLine',
+      'planWhileAttached',
+      'readUnfinishedLine',
+      'rememberLines',
       'suggestCompletions',
     ]);
   });

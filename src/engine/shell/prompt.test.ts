@@ -1,5 +1,5 @@
 import { LineSession } from '../testing/line-session';
-import { getPrompt } from './prompt';
+import { getPrompt, getPromptParts } from './prompt';
 
 describe('getPrompt', () => {
   it('shows the user, the computer and the directory on the host', () => {
@@ -38,5 +38,24 @@ describe('getPrompt', () => {
     session.run('docker pull ubuntu');
     session.run('docker run -it ubuntu sh');
     expect(getPrompt(session.machine)).toBe('# ');
+  });
+
+  it('comes in parts, so that the shell can color them', () => {
+    const session = new LineSession();
+    expect(getPromptParts(session.machine)).toEqual([
+      { kind: 'user', text: 'student@hull' },
+      { kind: 'separator', text: ':' },
+      { kind: 'directory', text: '~' },
+      { kind: 'sign', text: '$' },
+      { kind: 'separator', text: ' ' },
+    ]);
+
+    session.run('docker run -it alpine sh');
+    expect(getPromptParts(session.machine).map((part) => part.kind)).toEqual([
+      'directory',
+      'separator',
+      'sign',
+      'separator',
+    ]);
   });
 });

@@ -81,7 +81,7 @@ describe('planInterrupt', () => {
     expect(session.machine.containers).toEqual({});
   });
 
-  it('only stops following logs, and the shell reports 130', () => {
+  it('only stops following logs, and the shell reports 0', () => {
     const session = new LineSession();
     session.run('docker pull nginx:alpine');
     session.run('docker run -d --name web nginx:alpine');
@@ -90,10 +90,11 @@ describe('planInterrupt', () => {
 
     const plan = interrupt(session, attachmentOf(logs.plan));
 
-    expect(plan.exitCode).toBe(130);
+    // Recorded in docs/real-output/19-live-screens.md.
+    expect(plan.exitCode).toBe(0);
     expect(plan.steps.flatMap((step) => step.output)).toEqual([]);
     expect(session.machine.containers).toEqual(before);
-    expect(session.run('echo $?').lines).toEqual(['130']);
+    expect(session.run('echo $?').lines).toEqual(['0']);
   });
 
   it('has nothing to stop when the container already ended', () => {
