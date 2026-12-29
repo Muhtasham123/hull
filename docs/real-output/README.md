@@ -17,6 +17,7 @@ These files are the ground truth for the simulated shell. They were recorded by 
 | [11-container-tools.md](11-container-tools.md) | `diff`, `top`, `stats`, `port`, `cp` and `update` for every catalogue image and their errors; the files nginx writes when it starts; `cp` sizes in a terminal |
 | [12-disk-usage.md](12-disk-usage.md) | `container prune`, `image prune`, `system prune` and `system df` from a known start, container and image sizes byte by byte, and the rules behind them |
 | [13-inside-containers.md](13-inside-containers.md) | Which programs each image has, `ping`, `nslookup`, `wget` and `curl` between containers, `psql`, `redis-cli`, `ps` and `/usr/lib/os-release` of Ubuntu |
+| [14-starting-and-stopping.md](14-starting-and-stopping.md) | postgres and redis starting, stopping and starting again; Ctrl+C for every catalogue image; restart policies and how long Docker waits between restarts |
 
 ## Oddities to know before copying
 

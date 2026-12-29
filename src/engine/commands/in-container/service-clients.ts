@@ -1,4 +1,8 @@
-import type { Container } from '../../types/machine';
+import {
+  hasLoggedSinceStart,
+  hasPostgresAnswered,
+  isPostgresReady,
+} from '../../behaviours/postgres';
 import { planShellResult, ShellOutput } from '../shell-output';
 import type { ProgramContext, ProgramPlan } from './programs';
 
@@ -14,9 +18,6 @@ const PSQL_SOCKETS: Readonly<Record<string, string>> = {
   alpine: '/run/postgresql/.s.PGSQL.5432',
   debian: '/var/run/postgresql/.s.PGSQL.5432',
 };
-/** The temporary server of the first start, and the real one after it. */
-const SETUP_SERVER_READY = '[52] LOG:  database system is ready to accept connections';
-const SERVER_READY = '[1] LOG:  database system is ready to accept connections';
 const REDIS_READY = 'Ready to accept connections tcp';
 
 export function planPsql(words: readonly string[], context: ProgramContext): ProgramPlan {
@@ -28,7 +29,7 @@ export function planPsql(words: readonly string[], context: ProgramContext): Pro
   const socket =
     PSQL_SOCKETS[context.container.imageReference.includes('alpine') ? 'alpine' : 'debian'];
   const output = new ShellOutput();
-  if (!hasLogged(context.container, SETUP_SERVER_READY, context.nowMs)) {
+  if (!hasPostgresAnswered(context.container, context.nowMs)) {
     output.error(
       `psql: error: connection to server on socket "${socket ?? ''}" failed: No such file or directory`,
     );
@@ -36,7 +37,7 @@ export function planPsql(words: readonly string[], context: ProgramContext): Pro
     return ran(context, output, 2);
   }
   // While the first start sets the database up, its temporary server answers differently.
-  if (!hasLogged(context.container, SERVER_READY, context.nowMs)) {
+  if (!isPostgresReady(context.container, context.nowMs)) {
     return { kind: 'unsupported', what: `${typed} while postgres sets itself up` };
   }
   if (read.user !== 'postgres') {
@@ -76,21 +77,13 @@ function readPsqlWords(
 }
 
 export function planRedisCli(words: readonly string[], context: ProgramContext): ProgramPlan {
-  const isReady = hasLogged(context.container, REDIS_READY, context.nowMs);
+  const isReady = hasLoggedSinceStart(context.container, REDIS_READY, context.nowMs);
   if (words.length !== 1 || words[0]?.toLowerCase() !== 'ping' || !isReady) {
     return { kind: 'unsupported', what: ['redis-cli', ...words].join(' ') };
   }
   const output = new ShellOutput();
   output.out('PONG\n');
   return ran(context, output, 0);
-}
-
-/** True once the container's main process has logged the text, since it last started. */
-function hasLogged(container: Container, text: string, nowMs: number): boolean {
-  const startedAtMs = container.startedAtMs ?? Number.POSITIVE_INFINITY;
-  return container.logs.some(
-    (line) => line.atMs >= startedAtMs && line.atMs <= nowMs && line.text.includes(text),
-  );
 }
 
 function ran(context: ProgramContext, output: ShellOutput, exitCode: number): ProgramPlan {

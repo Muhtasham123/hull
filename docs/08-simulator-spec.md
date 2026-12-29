@@ -369,6 +369,8 @@ export type StateEvent =
   /** Remembers the exit code of a line in the active shell, for "$?". */
   | { type: 'session.exit-code-set'; exitCode: number };
 
+export type SignalName = 'SIGTERM' | 'SIGQUIT' | 'SIGINT' | 'SIGKILL';
+
 export type TraceEvent =
   | { type: 'trace.api-request'; method: string; path: string }
   | { type: 'trace.registry-request'; host: string; purpose: 'manifest' | 'login' | 'search' }
@@ -380,7 +382,7 @@ export type TraceEvent =
   | { type: 'trace.namespaces-created'; containerId: string; namespaces: string[] }
   | { type: 'trace.cgroup-created'; containerId: string }
   | { type: 'trace.filesystem-mounted'; containerId: string; layerCount: number }
-  | { type: 'trace.process-signal'; containerId: string; signal: 'SIGTERM' | 'SIGKILL' | 'SIGINT' }
+  | { type: 'trace.process-signal'; containerId: string; signal: SignalName }
   | { type: 'trace.port-conflict'; hostPort: number; holderContainerId: string }
   | { type: 'trace.dns-lookup'; containerId: string; name: string; answer: string | null }
   | {

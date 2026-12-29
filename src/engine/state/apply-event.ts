@@ -83,6 +83,8 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       container.exitCode = event.exitCode;
       container.finishedAtMs = event.atMs;
       container.plannedExit = null;
+      // Lines a server would have written later are never written.
+      container.logs = container.logs.filter((line) => line.atMs <= event.atMs);
       // A stopped container keeps its networks but gives its addresses back.
       for (const endpoint of container.endpoints) {
         endpoint.ipAddress = '';

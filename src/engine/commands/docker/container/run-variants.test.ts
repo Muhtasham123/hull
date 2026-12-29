@@ -52,6 +52,10 @@ describe('the small containers of 08-containers.md', () => {
     const blocks = readRecordedBlocks(CONTAINERS);
     const start = blocks.findIndex((block) => block.command === 'docker run alpine sh -c "exit 3"');
     for (const block of blocks.slice(start).filter((candidate) => !isSkipped(candidate))) {
+      if (block.command === 'docker logs pg2') {
+        // The recording read the logs in the middle of the setup, before its warning.
+        session.wait(3000);
+      }
       const result = session.run(block.command);
       ids.learnFrom(result.lines.join('\n'), block.lines.join('\n'));
       expect({

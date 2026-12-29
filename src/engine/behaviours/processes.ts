@@ -1,7 +1,8 @@
 import { findCatalogueImageById } from '../catalogue/catalogue';
 import { mainProcessPid } from '../state/process-ids';
 import type { Container, Image } from '../types/machine';
-import { runsDefaultCommand } from './main-process';
+import { NGINX_WORKER_PIDS, runsDefaultCommand } from './main-process';
+import { listPostgresHelpers } from './postgres';
 
 /*
  * The processes that run in a container, for "docker top" and "ps". A server image
@@ -29,23 +30,11 @@ const HOST_PID_GAP = 21;
 /** containerd's shim, the parent of the main process, started just before it. */
 const SHIM_PID_GAP = 23;
 
-const NGINX_WORKER_PIDS = [20, 21, 22, 23];
 const NGINX_UID = 101;
 const REDIS_UID = 999;
 /** postgres has its own user: 70 in Alpine, 999 in Debian. */
 const POSTGRES_ALPINE_UID = 70;
 const POSTGRES_DEBIAN_UID = 999;
-/** The helpers postgres starts once it is ready, as "docker top" listed them. */
-const POSTGRES_17_HELPERS = [
-  'checkpointer',
-  'background writer',
-  'walwriter',
-  'autovacuum launcher',
-  'logical replication launcher',
-];
-const POSTGRES_LATEST_HELPERS = ['io worker 0', 'io worker 1', ...POSTGRES_17_HELPERS];
-/** The first ID of postgres's helpers inside the container; the setup before used the ones below. */
-const POSTGRES_FIRST_HELPER_PID = 60;
 
 export type ProcessList =
   | { kind: 'listed'; processes: ContainerProcess[] }
@@ -55,7 +44,7 @@ export type ProcessList =
 /** The processes of a running container, the main process first. */
 export function listProcesses(container: Container, image: Image): ProcessList {
   if (runsDefaultCommand(container, image)) {
-    const serverProcesses = listServerProcesses(image);
+    const serverProcesses = listServerProcesses(container, image);
     if (serverProcesses !== null) {
       return { kind: 'listed', processes: serverProcesses };
     }
@@ -70,7 +59,7 @@ export function listProcesses(container: Container, image: Image): ProcessList {
   return { kind: 'listed', processes: [{ pid: 1, parentPid: 0, uid, command }] };
 }
 
-function listServerProcesses(image: Image): ContainerProcess[] | null {
+function listServerProcesses(container: Container, image: Image): ContainerProcess[] | null {
   switch (image.behaviourId) {
     case 'web-server':
       return [
@@ -85,20 +74,19 @@ function listServerProcesses(image: Image): ContainerProcess[] | null {
     case 'cache':
       return [{ pid: 1, parentPid: 0, uid: REDIS_UID, command: 'redis-server *:6379' }];
     case 'database':
-      return listPostgresProcesses(image);
+      return listPostgresProcesses(container, image);
     default:
       return null;
   }
 }
 
-function listPostgresProcesses(image: Image): ContainerProcess[] {
+function listPostgresProcesses(container: Container, image: Image): ContainerProcess[] {
   const isAlpine = findCatalogueImageById(image.id)?.tag.includes('alpine') === true;
   const uid = isAlpine ? POSTGRES_ALPINE_UID : POSTGRES_DEBIAN_UID;
-  const helpers = isAlpine ? POSTGRES_17_HELPERS : POSTGRES_LATEST_HELPERS;
   return [
     { pid: 1, parentPid: 0, uid, command: 'postgres' },
-    ...helpers.map((name, index) => ({
-      pid: POSTGRES_FIRST_HELPER_PID + index,
+    ...listPostgresHelpers(container, image).map(({ name, pid }) => ({
+      pid,
       parentPid: 1,
       uid,
       command: `postgres: ${name}`,

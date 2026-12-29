@@ -1,16 +1,18 @@
 import {
+  endsWhenAsked,
   runsDefaultCommand,
   startServer,
   stopServerLogs,
   stopSignalOf,
 } from '../../../behaviours/main-process';
+import type { SignalTarget, StopSignal } from '../../../behaviours/main-process';
 import { serverShutdownEvents, serverStartEvents } from '../../../behaviours/server-files';
 import { createContainerName } from '../../../format/container-name';
 import { createId } from '../../../format/id';
 import type { PlanBuilder } from '../../../plan/plan-builder';
 import { findFreeIpAddress } from '../../../state/ip-addresses';
 import { findPortHolder, isContainerUp, listContainers } from '../../../state/selectors';
-import type { MachineEvent } from '../../../types/events';
+import type { MachineEvent, SignalName } from '../../../types/events';
 import type { Container, Image, LogLine, Machine } from '../../../types/machine';
 import type { OutputLine } from '../../../types/plan';
 import { isInteractiveShell, planProgram } from '../../in-container/programs';
@@ -24,6 +26,11 @@ import { choosePorts } from './container-options';
  * messages come from docs/real-output/01-images-containers-volumes-networks.md and
  * 08-containers.md.
  */
+
+/** 128 + 9, the number of SIGKILL. */
+const KILLED_EXIT_CODE = 137;
+/** How long the start of a main process takes at least. */
+const START_MS = 300;
 
 /** How the container's main process was started, as a run or a start reports it. */
 export type StartResult =
@@ -242,7 +249,7 @@ function startDefaultProcess(
   const timesStarted = container.startedAtMs === null ? 0 : 1;
   const server = startServer(container, image, nowMs, timesStarted);
   if (server === null) {
-    return { kind: 'unsupported', what: `starting ${container.imageReference}` };
+    return { kind: 'unsupported', what: describeUnsupportedStart(container) };
   }
   if (server.exitsAfterMs !== null && restartsByItself(container)) {
     return { kind: 'unsupported', what: RESTART_LOOP };
@@ -261,7 +268,10 @@ function startDefaultProcess(
       ...(plannedExit === null ? serverStartEvents(container, image, server.logs) : []),
     ],
     output: isAttached ? server.logs.map(logToOutput) : [],
-    durationMs: 300,
+    // An attached terminal shows the lines as they come, so it waits for the last one.
+    durationMs: isAttached
+      ? Math.max(START_MS, (server.logs.at(-1)?.atMs ?? nowMs) - nowMs)
+      : START_MS,
   });
   const hasEnded = server.exitsAfterMs === 0;
   if (hasEnded) {
@@ -273,6 +283,13 @@ function startDefaultProcess(
     hasEnded,
     exitCode: server.exitCode,
   };
+}
+
+/** The only server start that is not simulated is one after a setup that never finished. */
+function describeUnsupportedStart(container: Container): string {
+  return container.startedAtMs === null
+    ? `starting ${container.imageReference}`
+    : `starting ${container.imageReference} again after its setup was interrupted`;
 }
 
 function startProgram(
@@ -383,24 +400,21 @@ export function addExitStep(
   exitCode: number,
 ) {
   const container = requireContainer(builder.machine, containerId);
-  const events: MachineEvent[] = [{ type: 'container.exited', containerId, atMs, exitCode }];
-  if (container.isAutoRemoved) {
-    events.push({ type: 'container.removed', containerId });
-  }
   builder.addStep({
     title: 'The process ends',
     narration: container.isAutoRemoved
       ? 'The main process ended, so the container stopped, and --rm removed it.'
       : 'The main process ended, so the container stopped. It stays until it is removed.',
-    events,
+    events: exitEvents(container, atMs, exitCode),
     durationMs: 200,
   });
 }
 
 /**
  * "docker stop" and "docker kill": signal the main process and wait for it to end.
- * nginx ends on its own signal with code 0; a process that ignores SIGTERM, like
- * "sleep", is killed after the wait and ends with 137.
+ * A server ends on its own signal with code 0; a process that ignores the signal, like
+ * "sleep" or a postgres that is still setting itself up, is killed after the wait and
+ * ends with 137.
  */
 export function addStopSteps(
   builder: PlanBuilder,
@@ -413,28 +427,51 @@ export function addStopSteps(
   if (image === undefined || !isContainerUp(container)) {
     return;
   }
-  const isServer =
-    runsDefaultCommand(container, image) && image.behaviourId !== 'interactive-shell';
-  const endsOnSignal = how === 'stop' && isServer;
-  addSignalSteps(builder, containerId, how, endsOnSignal);
-  const logs = endsOnSignal ? stopServerLogs(image, stopSignalOf(image), nowMs) : [];
-  const events: MachineEvent[] = [];
-  if (logs.length > 0) {
-    events.push({ type: 'container.logged', containerId, lines: logs });
-  }
-  if (endsOnSignal) {
-    events.push(...serverShutdownEvents(container, image, nowMs));
-  }
-  events.push({
-    type: 'container.exited',
-    containerId,
-    atMs: nowMs,
-    exitCode: endsOnSignal ? 0 : 137,
+  const endsOnSignal = how === 'stop' && endsWhenAsked(container, image, nowMs);
+  const signal = how === 'kill' ? 'SIGKILL' : stopSignalOf(image);
+  const signalledForMs = addSignalSteps(builder, containerId, signal, endsOnSignal);
+  const atMs = nowMs + signalledForMs;
+  const shutdown =
+    endsOnSignal && signal !== 'SIGKILL'
+      ? shutDownServer(container, image, { name: signal, target: 'main-process' }, atMs)
+      : { logs: [], events: [], endedAtMs: atMs };
+  builder.addStep({
+    title: 'The container stops',
+    events: [
+      ...shutdown.events,
+      ...exitEvents(container, shutdown.endedAtMs, endsOnSignal ? 0 : KILLED_EXIT_CODE),
+    ],
+    durationMs: 300,
   });
+}
+
+/** What a server logs and removes as it shuts down, and when it is done. */
+function shutDownServer(
+  container: Container,
+  image: Image,
+  signal: { name: StopSignal; target: SignalTarget },
+  atMs: number,
+): { logs: LogLine[]; events: MachineEvent[]; endedAtMs: number } {
+  const logs = stopServerLogs(container, image, signal, atMs);
+  return {
+    logs,
+    events: [
+      { type: 'container.logged', containerId: container.id, lines: logs },
+      ...serverShutdownEvents(container, image, atMs),
+    ],
+    endedAtMs: Math.max(atMs, logs.at(-1)?.atMs ?? atMs),
+  };
+}
+
+/** The main process ended. A container started with --rm is removed with it. */
+function exitEvents(container: Container, atMs: number, exitCode: number): MachineEvent[] {
+  const events: MachineEvent[] = [
+    { type: 'container.exited', containerId: container.id, atMs, exitCode },
+  ];
   if (container.isAutoRemoved) {
-    events.push({ type: 'container.removed', containerId });
+    events.push({ type: 'container.removed', containerId: container.id });
   }
-  builder.addStep({ title: 'The container stops', events, durationMs: 300 });
+  return events;
 }
 
 /** How Ctrl+C on a foreground container went. */
@@ -466,7 +503,12 @@ export function addInterruptSteps(
     events: [{ type: 'trace.process-signal', containerId, signal: 'SIGINT' }],
     durationMs: 300,
   });
-  const logs = stopServerLogs(image, 'SIGINT', nowMs + builder.elapsedMs);
+  const logs = stopServerLogs(
+    container,
+    image,
+    { name: 'SIGINT', target: container.hasTty ? 'every-process' : 'main-process' },
+    nowMs + builder.elapsedMs,
+  );
   const events: MachineEvent[] = [
     { type: 'container.logged', containerId, lines: logs },
     ...serverShutdownEvents(container, image, nowMs + builder.elapsedMs),
@@ -487,30 +529,32 @@ export function addInterruptSteps(
   return { kind: 'stopped', exitCode: 0 };
 }
 
+/** Sends the signal, and SIGKILL after a wait when it is ignored. Returns how long that took. */
 function addSignalSteps(
   builder: PlanBuilder,
   containerId: string,
-  how: 'stop' | 'kill',
+  signal: SignalName,
   endsOnSignal: boolean,
-): void {
-  const signal = how === 'kill' ? 'SIGKILL' : 'SIGTERM';
+): number {
+  const startedMs = builder.elapsedMs;
   builder.addStep({
     title: `Send ${signal}`,
     narration:
-      how === 'kill'
+      signal === 'SIGKILL'
         ? 'SIGKILL ends the process at once. It gets no chance to clean up.'
         : 'docker stop asks the main process to end, and waits for it.',
     events: [{ type: 'trace.process-signal', containerId, signal }],
     durationMs: 300,
   });
-  if (how === 'stop' && !endsOnSignal) {
+  if (signal !== 'SIGKILL' && !endsOnSignal) {
     builder.addStep({
       title: 'Wait, then SIGKILL',
-      narration: 'The process ignored SIGTERM, so after the wait Docker kills it.',
+      narration: `The process ignored ${signal}, so after the wait Docker kills it.`,
       events: [{ type: 'trace.process-signal', containerId, signal: 'SIGKILL' }],
       durationMs: 1000,
     });
   }
+  return builder.elapsedMs - startedMs;
 }
 
 export function requireContainer(machine: Machine, containerId: string): Container {
