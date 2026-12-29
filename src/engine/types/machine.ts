@@ -142,6 +142,15 @@ export interface StartedProgram {
   endsAtMs: number | null;
 }
 
+/** What "apt-get" or "apk" changed. The files they wrote come from the recordings. */
+export interface PackageState {
+  /** The package lists of "apt-get update" or "apk update" are on the disk. */
+  hasLists: boolean;
+  installed: SimulatedPackage[];
+}
+
+export type SimulatedPackage = 'curl' | 'iputils-ping';
+
 /** A main process that ends by itself, such as "sleep 5", ends at atMs with exitCode. */
 export interface PlannedExit {
   atMs: number;
@@ -184,7 +193,8 @@ export interface Container {
   /** "-P": every exposed port is published on a free host port. */
   publishesAllPorts: boolean;
   labels: Record<string, string>;
-  /** Files added or changed since the image: the writable layer. */
+  packages: PackageState;
+  /** Files added or changed since the image: the writable layer, without those of "packages". */
   writableLayer: FileTree;
   logs: LogLine[];
 }

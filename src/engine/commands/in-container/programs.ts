@@ -1,5 +1,5 @@
 import { nextProcessId } from '../../behaviours/processes';
-import { imageLacks } from '../../behaviours/program-presence';
+import { containerLacks } from '../../behaviours/program-presence';
 import { PlanBuilder } from '../../plan/plan-builder';
 import { expandWords } from '../../shell/expansion';
 import { parseLine } from '../../shell/parser';
@@ -30,7 +30,10 @@ import { uniqCommand } from '../text-filters/uniq';
 import { wcCommand } from '../text-filters/wc';
 import { processEnvironment, toolsOf } from './container-process';
 import { planIp } from './ip';
-import { planContainerCurl, planNslookup, planPing, planWget } from './network-programs';
+import { planApk } from './apk';
+import { planAptGet } from './apt-get';
+import { planContainerCurl } from './container-curl';
+import { planNslookup, planPing, planWget } from './network-programs';
 import { planPs } from './ps';
 import { planPsql, planRedisCli } from './service-clients';
 import { planTopProgram } from './top';
@@ -115,9 +118,7 @@ const SHARED_PROGRAMS: readonly ShellCommand[] = [
  * instead of claiming they are missing.
  */
 const KNOWN_UNSIMULATED = new Set([
-  'apk',
   'apt',
-  'apt-get',
   'awk',
   'base64',
   'basename',
@@ -313,6 +314,8 @@ function startWith(
 const IMAGE_PROGRAMS: Readonly<
   Record<string, (words: readonly string[], context: ProgramContext) => ProgramPlan>
 > = {
+  apk: planApk,
+  'apt-get': planAptGet,
   curl: planContainerCurl,
   ip: planIp,
   nslookup: planNslookup,
@@ -354,9 +357,9 @@ function planOther(
   return { kind: 'not-found', program: name };
 }
 
-/** What each image lacks, as recorded; bash is missing from any other BusyBox image. */
+/** What each image lacks, as recorded, until it is installed; bash is missing from any other BusyBox image. */
 function isMissingFromImage(name: string, context: ProgramContext): boolean {
-  const lacks = imageLacks(context.container, name);
+  const lacks = containerLacks(context.container, name);
   if (lacks !== null) {
     return lacks;
   }
@@ -383,7 +386,8 @@ export function createShellContext(context: ProgramContext): ShellCommandContext
     isTerminal: context.isTerminal,
     history: [],
     planWords: (words, _stdin, nextMachine) => {
-      const result = planProgram(words, { ...context, machine: nextMachine });
+      const container = nextMachine.containers[context.container.id] ?? context.container;
+      const result = planProgram(words, { ...context, machine: nextMachine, container });
       return result.kind === 'ran' ? result.plan : new PlanBuilder(nextMachine).fail('', 127);
     },
   };
@@ -526,7 +530,13 @@ function planShellCommand(
 ): ProgramPlan {
   const { process } = context;
   const { machine } = run.builder;
-  const commandContext = { ...context, machine, nowMs: context.nowMs + (run.runsForMs ?? 0) };
+  const commandContext = {
+    ...context,
+    machine,
+    // An earlier command of the line may have changed the container.
+    container: machine.containers[context.container.id] ?? context.container,
+    nowMs: context.nowMs + (run.runsForMs ?? 0),
+  };
   if (isShellBuiltin(words[0] ?? '')) {
     return planProgram(words, commandContext);
   }

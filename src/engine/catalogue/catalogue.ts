@@ -40,3 +40,9 @@ export function hasCatalogueRepository(repository: string): boolean {
 export function findCatalogueImageById(imageId: string): CatalogueImage | null {
   return CATALOGUE.find((candidate) => candidate.image.id === imageId) ?? null;
 }
+
+/** "nginx:alpine", or an empty text for an image the catalogue does not have. */
+export function catalogueNameOf(container: { imageId: string }): string {
+  const entry = findCatalogueImageById(container.imageId);
+  return entry === null ? '' : `${entry.repository}:${entry.tag}`;
+}

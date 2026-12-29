@@ -1,5 +1,6 @@
 import type { Container } from '../../types/machine';
-import { busyBoxBuildOf, catalogueNameOf } from './busybox-builds';
+import { catalogueNameOf } from '../../catalogue/catalogue';
+import { busyBoxBuildOf } from './busybox-builds';
 import type { VisibleProcess } from './visible-processes';
 
 /*

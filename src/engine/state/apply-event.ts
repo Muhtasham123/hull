@@ -106,6 +106,9 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       programs.started.push(...event.programs);
       return;
     }
+    case 'container.packages-changed':
+      requireContainer(draft, event.containerId).packages = event.packages;
+      return;
     case 'container.renamed':
       requireContainer(draft, event.containerId).name = event.name;
       return;

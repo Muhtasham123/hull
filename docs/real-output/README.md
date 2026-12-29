@@ -19,6 +19,8 @@ These files are the ground truth for the simulated shell. They were recorded by 
 | [13-inside-containers.md](13-inside-containers.md) | Which programs each image has, `ping`, `nslookup`, `wget` and `curl` between containers, `psql`, `redis-cli`, `ps` and `/usr/lib/os-release` of Ubuntu |
 | [14-starting-and-stopping.md](14-starting-and-stopping.md) | postgres and redis starting, stopping and starting again; Ctrl+C for every catalogue image; restart policies and how long Docker waits between restarts |
 | [15-processes-and-addresses.md](15-processes-and-addresses.md) | `ps`, `top` and `ip` inside a container of every catalogue image that has them, process IDs, background programs and `sh -c` |
+| [16-packages.md](16-packages.md) | `apk` and `apt-get`: updating, installing `curl` and `iputils-ping` in every catalogue image that has a package manager, their errors, and the installed programs at work |
+| [17-package-files.md](17-package-files.md) | The long `docker diff` lists after `apt-get update` and `apt-get install` |
 
 ## Oddities to know before copying
 

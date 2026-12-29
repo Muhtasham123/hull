@@ -1,16 +1,18 @@
 import { findPeer, lookUpName } from '../../behaviours/container-network';
 import type { Peer } from '../../behaviours/container-network';
+import { runsDefaultCommand } from '../../behaviours/main-process';
 import { answerRequest } from '../../behaviours/web-server';
-import type { HttpAnswer } from '../../behaviours/web-server';
-import type { Container } from '../../types/machine';
+import type { HttpAnswer, HttpRequest } from '../../behaviours/web-server';
+import type { Container, Image } from '../../types/machine';
 import type { MachineEvent } from '../../types/events';
-import { curlResponseText, readCurlUrl, readCurlWords } from '../host/curl';
-import type { CurlOptions, Target } from '../host/curl';
+import { readCurlUrl } from '../host/curl';
 import { planShellResult, ShellOutput } from '../shell-output';
+import { toolsOf } from './container-process';
+import { planIputilsPing } from './iputils-ping';
 import type { ProgramContext, ProgramPlan } from './programs';
 
 /*
- * ping, nslookup, wget and curl inside a container, which reach the container itself
+ * BusyBox ping, nslookup and wget inside a container, which reach the container itself
  * or another one on a shared network. Texts from docs/real-output/13-inside-containers.md
  * and, for localhost, 05-shells.md. Times that change on every run are the recorded ones.
  */
@@ -23,11 +25,13 @@ const PING_INTERVAL_MS = 1000;
 /** Docker's DNS server, as nslookup names it on a user network. */
 const DOCKER_DNS = '127.0.0.11';
 const HTTP_PORT = 80;
-/** The User-Agents nginx logged: BusyBox wget, and the curl of nginx:alpine. */
+/** The User-Agent of BusyBox wget, as nginx logged it. */
 const WGET_AGENT = 'Wget';
-const NGINX_ALPINE_CURL_AGENT = 'curl/8.23.0';
 
 export function planPing(words: readonly string[], context: ProgramContext): ProgramPlan {
+  if (toolsOf(context.machine, context.container) === 'gnu') {
+    return planIputilsPing(words, context);
+  }
   const [flag, countText, host] = words;
   const count = Number(countText);
   // Without "-c", ping runs until Ctrl+C. Only the recorded counts have recorded times.
@@ -167,82 +171,34 @@ function readWgetWords(words: readonly string[]): { url: string; isQuiet: boolea
   return joined === '-O-' || joined === '' ? { url, isQuiet: false } : null;
 }
 
-/** curl in an image that has it: only nginx:alpine's, whose version nginx logged. */
-export function planContainerCurl(words: readonly string[], context: ProgramContext): ProgramPlan {
-  const typed = ['curl', ...words].join(' ');
-  const read = readContainerCurl(words, context);
-  if (read === null) {
-    return { kind: 'unsupported', what: typed };
-  }
-  const { options, target } = read;
-  const peer = findPeer(context.machine, context.container, target.host);
-  const output = new ShellOutput();
-  if (peer.kind === 'unsupported') {
-    return { kind: 'unsupported', what: typed };
-  }
-  if (peer.kind === 'unknown') {
-    if (!options.isSilent) {
-      output.error(`curl: (6) Could not resolve host: ${target.host}`);
-    }
-    return ran(context, output, 6, lookupEvents(context, target.host), 0);
-  }
-  const answer = askServer(context, peer, target, NGINX_ALPINE_CURL_AGENT);
-  if (answer.kind === 'unsupported') {
-    return answer;
-  }
-  if (answer.kind === 'refused') {
-    // How long curl took to fail was not recorded inside a container, so only -s is simulated.
-    return options.isSilent ? ran(context, output, 7, [], 0) : { kind: 'unsupported', what: typed };
-  }
-  output.out(curlResponseText(answer.http, options));
-  return ran(context, output, 0, answer.events, 0);
-}
-
-/** One URL and the simulated options. Without -s and a terminal, curl draws its progress meter. */
-function readContainerCurl(
-  words: readonly string[],
-  context: ProgramContext,
-): { options: CurlOptions; target: Target } | null {
-  const read = readCurlWords(words);
-  if (read === null || read.urls.length !== 1 || !isNginxAlpine(context.container)) {
-    return null;
-  }
-  const [url = ''] = read.urls;
-  const target = readCurlUrl(url);
-  if (target === null || (!read.options.isSilent && !context.isTerminal)) {
-    return null;
-  }
-  return { options: read.options, target };
-}
-
-function isNginxAlpine(container: Container): boolean {
-  return container.imageReference.startsWith('nginx:alpine');
-}
-
 type ServerAnswer =
   | { kind: 'answered'; http: HttpAnswer; events: MachineEvent[] }
   | { kind: 'refused' }
   | { kind: 'unsupported'; what: string };
 
-/** Sends a GET to port 80 of the peer. Only nginx listens there among the simulated programs. */
-function askServer(
+/** Sends a request to a port of the peer. Only nginx on port 80 answers it. */
+export function askServer(
   context: ProgramContext,
   peer: Extract<Peer, { kind: 'found' }>,
   target: { host: string; port: number; path: string },
   agent: string,
+  method: HttpRequest['method'] = 'GET',
 ): ServerAnswer {
   const image = context.machine.images[peer.container.imageId];
-  if (image === undefined || target.port !== HTTP_PORT) {
-    return { kind: 'unsupported', what: `a request to port ${String(target.port)}` };
+  const { container } = peer;
+  if (image === undefined) {
+    return { kind: 'unsupported', what: `a request to ${container.imageReference}` };
   }
-  if (image.behaviourId !== 'web-server') {
-    // Nothing listens on port 80 in the other catalogue images.
-    return image.behaviourId === 'interactive-shell'
-      ? { kind: 'refused' }
-      : { kind: 'unsupported', what: `a request to ${peer.container.imageReference}` };
+  const listener = findListener(container, image, target.port);
+  if (listener === 'nothing') {
+    return { kind: 'refused' };
+  }
+  if (listener !== 'web-server') {
+    const port = String(target.port);
+    return { kind: 'unsupported', what: `a request to ${container.imageReference}, port ${port}` };
   }
   const answered = answerRequest(peer.container, image, {
-    method: 'GET',
+    method,
     path: target.path,
     host: target.host,
     clientAddress: peer.clientAddress,
@@ -255,14 +211,38 @@ function askServer(
   const { answer } = answered;
   const events: MachineEvent[] = [
     ...lookupEvents(context, target.host),
-    ...packetEvents(context.container, peer.container, `GET ${target.path}`),
+    ...packetEvents(context.container, peer.container, `${method} ${target.path}`),
     { type: 'container.logged', containerId: peer.container.id, lines: answer.logs },
   ];
   return { kind: 'answered', http: answer, events };
 }
 
+/** What answers on a port of the container. Without a server, the connection is refused. */
+function findListener(
+  container: Container,
+  image: Image,
+  port: number,
+): 'web-server' | 'other-server' | 'nothing' {
+  if (image.behaviourId === 'interactive-shell' || runsShellOrWaits(container, image)) {
+    return 'nothing';
+  }
+  if (!runsDefaultCommand(container, image)) {
+    return 'other-server';
+  }
+  if (image.behaviourId === 'web-server') {
+    return port === HTTP_PORT ? 'web-server' : 'nothing';
+  }
+  return image.config.exposedPorts.includes(`${String(port)}/tcp`) ? 'other-server' : 'nothing';
+}
+
+/** "docker run -dit nginx bash" runs a shell instead of the image's server. */
+function runsShellOrWaits(container: Container, image: Image): boolean {
+  const [program = ''] = container.command.slice(image.config.entrypoint.length);
+  return ['sh', 'bash', 'sleep', 'tail'].includes(program.split('/').pop() ?? '');
+}
+
 /** A lookup of Docker's DNS for a name; none for an address or localhost. */
-function lookupEvents(context: ProgramContext, host: string): MachineEvent[] {
+export function lookupEvents(context: ProgramContext, host: string): MachineEvent[] {
   if (host === 'localhost' || /^[\d.]+$/.test(host)) {
     return [];
   }
@@ -276,7 +256,7 @@ function lookupEvents(context: ProgramContext, host: string): MachineEvent[] {
   ];
 }
 
-function packetEvents(from: Container, to: Container, label: string): MachineEvent[] {
+export function packetEvents(from: Container, to: Container, label: string): MachineEvent[] {
   if (from.id === to.id) {
     return [];
   }
@@ -298,7 +278,7 @@ function packetEvents(from: Container, to: Container, label: string): MachineEve
   ];
 }
 
-function ran(
+export function ran(
   context: ProgramContext,
   output: ShellOutput,
   exitCode: number,

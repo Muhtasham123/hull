@@ -1,4 +1,4 @@
-import { findCatalogueImageById } from '../../catalogue/catalogue';
+import { catalogueNameOf } from '../../catalogue/catalogue';
 import type { Container } from '../../types/machine';
 
 /*
@@ -35,12 +35,6 @@ const BUILDS: Readonly<Record<string, BusyBoxBuild>> = {
   'redis:alpine': { versionLine: null, topMemory: 'VSZ', isPlainBusyBox: false },
   'postgres:17-alpine': { versionLine: null, topMemory: 'RSS', isPlainBusyBox: false },
 };
-
-/** "nginx:alpine", or an empty text for an image the catalogue does not have. */
-export function catalogueNameOf(container: Container): string {
-  const entry = findCatalogueImageById(container.imageId);
-  return entry === null ? '' : `${entry.repository}:${entry.tag}`;
-}
 
 export function busyBoxBuildOf(container: Container): BusyBoxBuild | null {
   return BUILDS[catalogueNameOf(container)] ?? null;

@@ -83,6 +83,7 @@ export function createTestContainer(image: Image, overrides: Partial<Container> 
     restartPolicy: { kind: 'no' },
     restarts: { count: 0, waitMs: 0, nextStartAtMs: null },
     programs: { lastPid: 0, started: [] },
+    packages: { hasLists: false, installed: [] },
     isAutoRemoved: false,
     isDetached: true,
     isInteractive: false,

@@ -79,6 +79,7 @@ export function buildContainer(
     restartPolicy: request.restartPolicy,
     restarts: { count: 0, waitMs: 0, nextStartAtMs: null },
     programs: { lastPid: 0, started: [] },
+    packages: { hasLists: false, installed: [] },
     isAutoRemoved: request.isAutoRemoved,
     isDetached: request.isDetached,
     isInteractive: request.isInteractive,

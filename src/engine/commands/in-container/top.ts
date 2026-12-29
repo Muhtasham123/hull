@@ -1,6 +1,7 @@
 import { HOST_MEMORY_BYTES } from '../docker/container/container-options';
 import { planShellResult, ShellOutput } from '../shell-output';
-import { busyBoxBuildOf, catalogueNameOf } from './busybox-builds';
+import { catalogueNameOf } from '../../catalogue/catalogue';
+import { busyBoxBuildOf } from './busybox-builds';
 import { toolsOf } from './container-process';
 import { busyBoxMemoryOf, gnuMemoryOf } from './process-memory';
 import type { ProgramContext, ProgramPlan } from './programs';

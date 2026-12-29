@@ -7,6 +7,7 @@ import type {
   LogLine,
   Network,
   NetworkEndpoint,
+  PackageState,
   PlannedExit,
   ResourceLimits,
   RestartPolicy,
@@ -58,6 +59,8 @@ export type StateEvent =
       lastPid: number;
       programs: StartedProgram[];
     }
+  /** "apt-get" or "apk" fetched its lists or installed something. */
+  | { type: 'container.packages-changed'; containerId: string; packages: PackageState }
   | { type: 'container.renamed'; containerId: string; name: string }
   /** "docker update": new limits or a new restart policy. */
   | {

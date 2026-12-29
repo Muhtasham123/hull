@@ -1,5 +1,6 @@
 import { findCatalogueImageById } from '../catalogue/catalogue';
-import type { Container } from '../types/machine';
+import { hasInstalled } from '../catalogue/packages/packages';
+import type { Container, SimulatedPackage } from '../types/machine';
 
 /*
  * Which programs each catalogue image has. Copied from the "command -v" loop in
@@ -87,10 +88,20 @@ const MISSING_PROGRAMS: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
+/** The programs an installed package adds. */
+const PROGRAMS_OF_PACKAGES: Readonly<Record<string, SimulatedPackage>> = {
+  curl: 'curl',
+  ping: 'iputils-ping',
+};
+
 /** True or false for a program the recordings checked; null for any other program or image. */
-export function imageLacks(container: Container, program: string): boolean | null {
+export function containerLacks(container: Container, program: string): boolean | null {
   if (!CHECKED_PROGRAMS.has(program)) {
     return null;
+  }
+  const addedBy = PROGRAMS_OF_PACKAGES[program];
+  if (addedBy !== undefined && hasInstalled(container, addedBy)) {
+    return false;
   }
   const entry = findCatalogueImageById(container.imageId);
   if (entry === null) {

@@ -151,6 +151,15 @@ export interface StartedProgram {
   endsAtMs: number | null;
 }
 
+/** What "apt-get" or "apk" changed. The files they wrote come from the recordings. */
+export interface PackageState {
+  /** The package lists of "apt-get update" or "apk update" are on the disk. */
+  hasLists: boolean;
+  installed: SimulatedPackage[];
+}
+
+export type SimulatedPackage = 'curl' | 'iputils-ping';
+
 /** A main process that ends by itself, such as "sleep 5", ends at atMs with exitCode. */
 export interface PlannedExit {
   atMs: number;
@@ -193,7 +202,8 @@ export interface Container {
   /** "-P": every exposed port is published on a free host port. */
   publishesAllPorts: boolean;
   labels: Record<string, string>;
-  /** Files added or changed since the image: the writable layer. */
+  packages: PackageState;
+  /** Files added or changed since the image: the writable layer, without those of "packages". */
   writableLayer: FileTree;
   logs: LogLine[];
 }
@@ -390,6 +400,8 @@ export type StateEvent =
       lastPid: number;
       programs: StartedProgram[];
     }
+  /** "apt-get" or "apk" fetched its lists or installed something. */
+  | { type: 'container.packages-changed'; containerId: string; packages: PackageState }
   | { type: 'container.renamed'; containerId: string; name: string }
   /** "docker update": new limits or a new restart policy. */
   | {
@@ -628,6 +640,9 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       programs.started.push(...event.programs);
       return;
     }
+    case 'container.packages-changed':
+      requireContainer(draft, event.containerId).packages = event.packages;
+      return;
     case 'container.renamed':
       requireContainer(draft, event.containerId).name = event.name;
       return;
@@ -1313,7 +1328,15 @@ The commands above are built, but these parts of them are not. Each one gives th
 | `ps` inside a container | In Ubuntu and Debian: options other than `aux`, `ax`, `-ef`, `-e`, `-A` and `-o pid,comm`. In Alpine and BusyBox: `-o` with other columns |
 | `top` inside a container | `-n` with more than 1, options other than `-b` and `-n`. As the main process, or with `-b`, only with `-n 1` |
 | `ip` inside a container | Everything but showing addresses, links and routes |
-| `cp` | A tar archive on stdin or stdout, a copy between two containers |
+| `apk` inside a container | Everything but `apk update` and `apk add` of `curl`, with or without `--no-cache` |
+| `apt-get` inside a container | Everything but `apt-get update` and `apt-get install -y` of `curl` and `iputils-ping`. So also `apt`, other packages, and `install` without `-y`, which asks a question |
+| `apk`, `apt-get` | A user other than root, and a container without a way out: `--network none` or an internal network |
+| Installed files | Listing or reading the files a package wrote. `docker diff` names them, and the installed programs work. The size of such a container in `ps -s`, `system df` and prune |
+| `curl` inside a container | Addresses outside the machine, servers other than nginx on port 80, and options other than `-s`, `-I`, `-o`, `-w` and `--version` in their recorded forms |
+| `ping` inside a container | A run without `-c`, a count other than 1 or 2, and addresses that no container has |
+| `which` inside a container | All of it |
+| Ctrl+C | While postgres still sets up its first database with a terminal, and on a program that ignores it when a restart policy is set and there is no terminal |
+| `cp` | A tar archive on stdin or stdout, a copy between two containers, a container that is waiting to restart |
 | `update` | Options other than `--memory --memory-swap --cpus --restart`, and swap limits without a memory limit |
 | `pull` | `-a`, and registries other than Docker Hub |
 | `images` | Filters other than `reference` and `dangling` |
@@ -1339,6 +1362,8 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 
 **`ps`, `top` and `ip`** print the layout recorded in `docs/real-output/15-processes-and-addresses.md` for each image. Process IDs, users, start times and addresses come from the machine. Memory, load and the up time are fixed recorded examples. `top` prints one screen and ends.
 
+**`apk` and `apt-get`** install a small fixed list: `curl` with both, and `iputils-ping` with `apt-get`. `Container.packages` holds what one container has, so the program works there and nowhere else, and is gone with the container. As in real life, `apt-get install` finds nothing before `apt-get update`, because the image has no package lists. The output, the versions and the files that `docker diff` shows were recorded for every catalogue image that has a package manager: `docs/real-output/16-packages.md` and `17-package-files.md`, with the data in `src/engine/catalogue/packages/`. Speeds and times are fixed recorded examples. Any other package says it is not simulated.
+
 ### Text filters
 
 `grep` (`-i -v -c`), `head -n`, `tail -n`, `wc -l`, `sort`, `uniq`, `xargs`.
@@ -1348,7 +1373,7 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 | Image | Tags | Behaviour | Notes |
 |---|---|---|---|
 | `hello-world` | `latest` | one-shot | Prints the real message |
-| `alpine` | `latest`, `3.24` | interactive-shell | Has `sh`, `ping`, `wget`. No `bash`, no `curl`. |
+| `alpine` | `latest`, `3.24` | interactive-shell | Has `sh`, `ping`, `wget`. No `bash`, and no `curl` until installed. |
 | `ubuntu` | `latest`, `24.04` | interactive-shell | Has `bash`. No `ping` or `curl` until installed. |
 | `busybox` | `latest` | interactive-shell | |
 | `nginx` | `latest`, `alpine` | web-server | Port 80, serves `/usr/share/nginx/html` |
