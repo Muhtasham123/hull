@@ -315,6 +315,8 @@ This file is the single source for every color, size and font. Components never 
 | Volume | `volume` | Cylinder | `Database` |
 | Network | `network` | Horizontal rail that containers plug into | `Network` |
 | Registry | `registry` | Hexagon | `Warehouse` |
+| Process | none: `line-strong` outline | Flat bar | `Activity` |
+| Kernel | none: `muted` outline | Wide bar under everything | `Cpu` |
 
 Two pairs share a color: volume with warning, network with success. That is safe because warnings and successes only appear in the shell and in messages, always with a word or icon.
 

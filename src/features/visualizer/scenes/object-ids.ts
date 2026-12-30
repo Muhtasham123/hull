@@ -6,6 +6,10 @@
 export const CLIENT_ID = 'client';
 export const DAEMON_ID = 'daemon';
 export const INTERNET_ID = 'internet';
+export const KERNEL_ID = 'kernel';
+/** Two of the many processes of the computer that are in no container. */
+export const SHELL_PROCESS_ID = 'process:bash';
+export const DAEMON_PROCESS_ID = 'process:dockerd';
 
 export function containerNodeId(containerId: string): string {
   return `container:${containerId}`;
@@ -17,6 +21,11 @@ export function imageNodeId(imageId: string): string {
 
 export function layerNodeId(digest: string): string {
   return `layer:${digest}`;
+}
+
+/** A process of a container, by its number inside the container. */
+export function processNodeId(containerId: string, pid: number): string {
+  return `process:${containerId}:${String(pid)}`;
 }
 
 /** The container's own layer on top of the image. */

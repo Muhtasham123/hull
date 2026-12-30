@@ -1,5 +1,5 @@
 import type { Point } from '../scenes/routes';
-import type { SceneNode } from '../visualizer-types';
+import type { NodeKind, SceneNode } from '../visualizer-types';
 
 /*
  * The shape of each kind of object as an SVG path (05-theme.md, section 3). The drawing, the
@@ -14,24 +14,16 @@ const CYLINDER_CURVE = 4;
 
 type Shape = Pick<SceneNode, 'kind' | 'x' | 'y' | 'width' | 'height'>;
 
+/** Every other kind is a plain box. */
+const SPECIAL_SHAPES: Readonly<Partial<Record<NodeKind, (shape: Shape) => string>>> = {
+  container: notchedBox,
+  registry: hexagon,
+  volume: cylinder,
+};
+
 export function outlinePath(shape: Shape): string {
-  switch (shape.kind) {
-    case 'container':
-      return notchedBox(shape);
-    case 'registry':
-      return hexagon(shape);
-    case 'volume':
-      return cylinder(shape);
-    case 'client':
-    case 'daemon':
-    case 'image':
-    case 'layer':
-    case 'network':
-    case 'host-folder':
-    case 'internet':
-    case 'cluster-node':
-      return box(shape);
-  }
+  const draw = SPECIAL_SHAPES[shape.kind] ?? box;
+  return draw(shape);
 }
 
 /** The line along the corners of a way. */

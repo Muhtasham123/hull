@@ -1,5 +1,7 @@
 import {
+  Activity,
   Box,
+  Cpu,
   Database,
   Folder,
   Globe,
@@ -25,5 +27,7 @@ export const NODE_ICONS: Readonly<Record<NodeKind, LucideIcon>> = {
   'host-folder': Folder,
   registry: Warehouse,
   internet: Globe,
+  process: Activity,
+  kernel: Cpu,
   'cluster-node': Server,
 };

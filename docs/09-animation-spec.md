@@ -21,7 +21,7 @@ Both functions are pure, live outside React and have unit tests.
 
 ```ts title="src/features/visualizer/visualizer-types.ts"
 /** The scenes that are built. A later phase adds its scene here. */
-export type SceneId = 'overview' | 'layers';
+export type SceneId = 'overview' | 'layers' | 'kernel';
 
 export type NodeKind =
   | 'client'
@@ -34,6 +34,8 @@ export type NodeKind =
   | 'host-folder'
   | 'registry'
   | 'internet'
+  | 'process'
+  | 'kernel'
   | 'cluster-node';
 
 /** The color of the status strip. The word next to it says the same. */
@@ -149,8 +151,8 @@ Payload shapes: a request is a small arrow, a layer is a flat plate, a packet is
 | `trace.layer-upload` | `travel` layer, image to registry. If it already exists: `highlight` the registry instead |
 | `trace.build-context-sent` | `travel` file, client to daemon, labelled with the size |
 | `trace.build-step` | `highlight` the instruction. Cached: tone `success` and no movement. This contrast is the lesson. |
-| `trace.namespaces-created` | Overview: `highlight` container. Kernel scene: one box per namespace appears |
-| `trace.cgroup-created` | Kernel scene: gauge appears. Elsewhere none |
+| `trace.namespaces-created` | `highlight` container. The full Kernel scene (phase 9): one box per namespace appears |
+| `trace.cgroup-created` | None. The full Kernel scene (phase 9): gauge appears |
 | `trace.filesystem-mounted` | `highlight` image, then container |
 | `trace.process-signal` | `travel` signal, daemon to container, labelled SIGTERM or SIGKILL |
 | `trace.port-conflict` | `highlight` the container that holds the port, tone `error` |
@@ -159,12 +161,13 @@ Payload shapes: a request is a small arrow, a layer is a flat plate, a packet is
 | `image.added`, `container.created`, `volume.created`, `network.created` | `appear` |
 | `image.removed`, `container.removed`, `volume.removed`, `network.removed` | `disappear` |
 | `image.tagged`, `image.untagged`, `container.renamed`, `container.updated` | `highlight` |
-| `container.started`, `paused`, `unpaused`, `exited`, `restarting`, `health-changed` | `change-status`. A non-zero exit also gives `highlight` with tone `error`. With `started`, the line of a published port appears: the port opens together with the process |
+| `container.started`, `paused`, `unpaused`, `exited`, `restarting`, `health-changed` | `change-status`. A non-zero exit also gives `highlight` with tone `error`. With `started`, the line of a published port appears: the port opens together with the process. In the Kernel scene the processes appear with `started`, and the main process disappears with `exited` |
 | `network.connected`, `network.disconnected` | The plug line appears or disappears |
-| `container.logged`, `programs-started`, `packages-changed` | None. The shell says it, or it happens inside a container |
+| `container.programs-started` | Kernel scene: the process appears, unless it ends by itself. Elsewhere none |
+| `container.logged`, `packages-changed` | None. The shell says it, or it happens inside a container |
 | `*.file-written`, `*.file-deleted` | Storage scene: `highlight` the place that received the file |
 | `registry.*` | `highlight` registry |
-| `build-cache.*`, `session.*`, `host.*` | None, except a container shell opening gives `highlight` |
+| `build-cache.*`, `session.*`, `host.*` | None, except a container shell opening gives `highlight`, and its process appears in the Kernel scene |
 
 ## 5. Scenes
 
@@ -183,6 +186,16 @@ All scenes use a drawing area of 1200 by 720 units that scales to the panel.
 | **Swarm** | Three machines with service tasks spread over them | 9 |
 
 **Choosing a scene.** A lesson sets the starting scene in its header. The view does not switch by itself while a student is watching, unless a step can only be seen in another scene; then the tab for that scene shows a dot. Only scenes that are built have a tab.
+
+### The Kernel scene, simple version
+
+Phase 4 draws the part that module 1 needs. Phase 9 adds a box per namespace and the gauges.
+
+- One wide kernel at the bottom, with its release. It is drawn once, because there is only one.
+- At the left, under "No container", two processes of the computer itself: `bash` and `dockerd`. A real computer has many more. They have no box around them.
+- At the right, places for four containers. A container is a box with its name and status, and its processes inside. More than four processes, or containers, collapse into "+2 more".
+- A container that does not run keeps its box and says "no process": Docker still knows it, but the kernel runs nothing for it.
+- A program that ends by itself, such as one of `docker exec -d`, is left out, because a picture has no clock.
 
 ### Layout rules
 

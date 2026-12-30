@@ -10,6 +10,7 @@ import type { Scene } from './build-scene';
 const SCENE_LOADERS: Readonly<Record<SceneId, () => Promise<Scene>>> = {
   overview: async () => (await import('./overview-scene')).OVERVIEW_SCENE,
   layers: async () => (await import('./layers-scene')).LAYERS_SCENE,
+  kernel: async () => (await import('./kernel-scene')).KERNEL_SCENE,
 };
 
 export function loadScene(sceneId: SceneId): Promise<Scene> {

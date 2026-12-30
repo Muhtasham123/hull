@@ -11,7 +11,7 @@ import { BUILT_SCENES } from '../visualizer-types';
 import type { Box, SceneGraph, SceneNode } from '../visualizer-types';
 import { buildScene, NO_FOCUS } from './build-scene';
 import { measureText, TEXT_SIZE } from './fit-text';
-import { HOST_LABEL } from './host-frame';
+import { HOST_LABEL, OWN_PROCESSES_LABEL } from './host-frame';
 import { findIncomingImage } from './incoming-image';
 import { LAYERS_SCENE } from './layers-scene';
 import { loadScene } from './load-scene';
@@ -67,8 +67,8 @@ function doTouch(first: Box, second: Box): boolean {
 /** Every text of a scene with the box it fills. */
 function listTexts(graph: SceneGraph): (Box & { text: string })[] {
   const markers = graph.markers.map((marker) => ({ ...marker, text: marker.label }));
-  const frame = graph.sceneId === 'overview' ? [HOST_LABEL] : [];
-  return [...graph.nodes.flatMap(listNodeTexts), ...markers, ...frame];
+  const ownTexts = { overview: [HOST_LABEL], layers: [], kernel: [OWN_PROCESSES_LABEL] };
+  return [...graph.nodes.flatMap(listNodeTexts), ...markers, ...ownTexts[graph.sceneId]];
 }
 
 function findOverlaps(boxes: readonly (Box & { text: string })[]): string[] {

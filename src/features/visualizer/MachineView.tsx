@@ -10,6 +10,7 @@ import type { SceneGraph, SceneId } from './visualizer-types';
 const SCENES: readonly { value: SceneId; label: string }[] = [
   { value: 'overview', label: 'Overview' },
   { value: 'layers', label: 'Layers' },
+  { value: 'kernel', label: 'Kernel' },
 ];
 
 export interface SceneTabsProps {

@@ -1,4 +1,4 @@
-import { formatDecimalSize } from '@/engine';
+import { formatDecimalSize, listLastingProcesses } from '@/engine';
 import type { Machine, MachineEvent, PacketEnd } from '@/engine';
 import {
   CLIENT_ID,
@@ -10,6 +10,7 @@ import {
   networkNodeId,
   plugEdgeId,
   portEdgeId,
+  processNodeId,
   registryNodeId,
   volumeNodeId,
 } from '../scenes/object-ids';
@@ -55,7 +56,7 @@ const CUE_TABLE: CueTable = {
       ? []
       : [highlight(layerNodeId(event.layerDigest), event.isCached ? 'success' : 'accent')],
   'trace.namespaces-created': (event) => [highlight(containerNodeId(event.containerId))],
-  // The gauge of a cgroup belongs to the Kernel scene of phase 4.
+  // The gauge of a cgroup comes with the full Kernel scene of phase 9.
   'trace.cgroup-created': noMotion,
   'trace.filesystem-mounted': (event, machine) => {
     const container = machine.containers[event.containerId];
@@ -99,18 +100,23 @@ const CUE_TABLE: CueTable = {
   'container.renamed': (event) => [highlight(containerNodeId(event.containerId))],
   'container.updated': (event) => [highlight(containerNodeId(event.containerId))],
   // A published port opens together with the process.
-  'container.started': (event) => [
+  'container.started': (event, machine) => [
     changeStatus(event.containerId),
     appear(portEdgeId(event.containerId)),
+    ...appearProcesses(event.containerId, machine),
   ],
   'container.paused': (event) => [changeStatus(event.containerId)],
   'container.unpaused': (event) => [changeStatus(event.containerId)],
   'container.health-changed': (event) => [changeStatus(event.containerId)],
   'container.exited': (event) => showEnd(event.containerId, event.exitCode),
   'container.restarting': (event) => showEnd(event.containerId, event.exitCode),
+  // One that ends by itself is not drawn, because a picture has no clock.
+  'container.programs-started': (event) =>
+    event.programs
+      .filter(({ endsAtMs }) => endsAtMs === null)
+      .map(({ pid }) => appear(processNodeId(event.containerId, pid))),
   // These say something in the shell, or change what is inside a container.
   'container.logged': noMotion,
-  'container.programs-started': noMotion,
   'container.packages-changed': noMotion,
   // The Storage scene of phase 6 shows where a file went.
   'container.file-written': noMotion,
@@ -130,9 +136,15 @@ const CUE_TABLE: CueTable = {
   'registry.logged-out': (event) => [highlight(registryNodeId(event.host))],
   'registry.image-pushed': (event) => [highlight(registryNodeId(event.host))],
 
-  'session.opened': (event) =>
-    event.session.kind === 'container'
-      ? [highlight(containerNodeId(event.session.containerId))]
+  'session.opened': ({ session }) =>
+    session.kind === 'container'
+      ? [
+          highlight(containerNodeId(session.containerId)),
+          // The shell of the main process came with the container.
+          ...(session.isMainProcess
+            ? []
+            : [appear(processNodeId(session.containerId, session.pid))]),
+        ]
       : [],
   'session.closed': noMotion,
   'session.directory-changed': noMotion,
@@ -178,10 +190,16 @@ function changeStatus(containerId: string): AnimationCue {
   return { kind: 'change-status', nodeId: containerNodeId(containerId) };
 }
 
-/** An end with an error also gets a red outline. */
+function appearProcesses(containerId: string, machine: Machine): AnimationCue[] {
+  const container = machine.containers[containerId];
+  const processes = container === undefined ? [] : listLastingProcesses(machine, container);
+  return processes.map(({ pid }) => appear(processNodeId(containerId, pid)));
+}
+
+/** The main process leaves, and an end with an error also gets a red outline. */
 function showEnd(containerId: string, exitCode: number): AnimationCue[] {
-  const change = changeStatus(containerId);
-  return exitCode === 0 ? [change] : [change, highlight(containerNodeId(containerId), 'error')];
+  const end = [disappear(processNodeId(containerId, 1)), changeStatus(containerId)];
+  return exitCode === 0 ? end : [...end, highlight(containerNodeId(containerId), 'error')];
 }
 
 function travel(

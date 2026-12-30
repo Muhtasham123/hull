@@ -177,10 +177,6 @@ export function planProgram(words: readonly string[], context: ProgramContext): 
       return ranWith(shellContext, new ShellOutput(), 0);
     case 'false':
       return ranWith(shellContext, new ShellOutput(), 1);
-    case 'uname':
-      return ranOrUnsupported(
-        planUname(argumentsAfter, shellContext, unameStyleOf(context.container)),
-      );
     case 'sh':
     case 'bash':
       return planShellIfPresent(name, argumentsAfter, context);
@@ -312,6 +308,10 @@ const IMAGE_PROGRAMS: Readonly<
   psql: planPsql,
   'redis-cli': planRedisCli,
   top: planTopProgram,
+  uname: (words, context) =>
+    ranOrUnsupported(
+      planUname(words, createShellContext(context), unameStyleOf(context.container)),
+    ),
   wget: planWget,
 };
 
