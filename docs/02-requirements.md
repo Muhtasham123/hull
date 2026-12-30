@@ -316,11 +316,15 @@ export default defineConfig({
 ```ts title="tests/setup-ui.ts"
 import * as matchers from '@testing-library/jest-dom/matchers';
 import type {} from '@testing-library/jest-dom/vitest';
-import { expect } from 'vitest';
+import { beforeEach, expect } from 'vitest';
 
-// Added here, for each test file, instead of by importing "jest-dom/vitest": on a busy
-// computer that import left some files without the matchers.
 expect.extend(matchers);
+
+// On a busy computer some files ran their tests without the matchers, although the line above
+// had run. The cause is not known. Adding them again before each test is harmless.
+beforeEach(() => {
+  expect.extend(matchers);
+});
 ```
 
 ```ts title="playwright.config.ts"
