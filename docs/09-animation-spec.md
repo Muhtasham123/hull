@@ -12,23 +12,16 @@ How a machine event becomes something a student can see and understand.
 
 ## 2. From event to picture
 
-1. `buildScene(machine, sceneId, focus)` turns the machine into nodes and lines with positions.
-2. `cuesForEvent(event)` turns an event into motions.
-3. The view draws the scene **before** the step, plays the motions, then draws the scene **after** the step.
+1. `buildScene(machine, sceneId, focus)` turns the machine into nodes and lines with positions. `focus` has what the machine does not know: the slot of each object, the image that the Layers scene shows, and an image that is still coming in.
+2. `cuesForEvent(event, machine)` turns an event into motions. The machine is needed because some events name only a container, and the motion is about its image or its network.
+3. The view draws the scene **after** the step. What is new waits for its `appear`, and what has left is drawn until its `disappear` is over, so the student sees the picture change from **before** to **after**.
+4. `scheduleStep` puts the motions of one step in order. The next step starts when the step's duration is over and everything has arrived.
 
 Both functions are pure, live outside React and have unit tests.
 
 ```ts title="src/features/visualizer/visualizer-types.ts"
-export type SceneId =
-  | 'overview'
-  | 'layers'
-  | 'build'
-  | 'network'
-  | 'storage'
-  | 'registry'
-  | 'compose'
-  | 'kernel'
-  | 'swarm';
+/** The scenes that are built. A later phase adds its scene here. */
+export type SceneId = 'overview' | 'layers';
 
 export type NodeKind =
   | 'client'
@@ -43,17 +36,29 @@ export type NodeKind =
   | 'internet'
   | 'cluster-node';
 
-export interface SceneNode {
-  /** Stays the same for the life of the object, for example "container:5e2c...". */
-  id: string;
-  kind: NodeKind;
-  label: string;
-  /** Status in words, such as "running" or "exited (1)". Null when there is none. */
-  status: string | null;
+/** The color of the status strip. The word next to it says the same. */
+export type StatusTone = 'active' | 'idle' | 'error';
+
+export interface Box {
   x: number;
   y: number;
   width: number;
   height: number;
+}
+
+export interface SceneNode extends Box {
+  /** Stays the same for the life of the object, for example "container:5e2c...". */
+  id: string;
+  kind: NodeKind;
+  /** The full name. The drawing cuts it when it does not fit. */
+  label: string;
+  /** A second fact, such as the tag of an image or the size of a layer. */
+  detail: string | null;
+  /** Status in words, such as "running" or "exited (1)". Null when there is none. */
+  status: string | null;
+  tone: StatusTone | null;
+  /** How many plates an image is drawn with, one per layer. Null for other kinds. */
+  layerCount: number | null;
   parentId: string | null;
 }
 
@@ -65,21 +70,38 @@ export interface SceneEdge {
   label: string | null;
 }
 
+/** "+4 more": the objects that have no place of their own. It opens a list of them. */
+export interface MoreMarker extends Box {
+  id: string;
+  label: string;
+  hiddenNodes: readonly HiddenNode[];
+}
+
+export interface HiddenNode {
+  id: string;
+  label: string;
+  status: string | null;
+}
+
 export interface SceneGraph {
+  sceneId: SceneId;
   width: number;
   height: number;
-  nodes: SceneNode[];
-  edges: SceneEdge[];
+  nodes: readonly SceneNode[];
+  edges: readonly SceneEdge[];
+  markers: readonly MoreMarker[];
   /** Read by screen readers, for example "2 containers running, 3 images". */
   summary: string;
 }
 
 export type TravelPayload = 'request' | 'layer' | 'packet' | 'signal' | 'file';
+export type HighlightTone = 'accent' | 'error' | 'success';
 
+/** The six motions. A seventh needs a note in docs/14-decisions.md. */
 export type AnimationCue =
-  /** A new object is drawn in place. */
+  /** A new object, or a new line between two objects, is drawn in place. */
   | { kind: 'appear'; nodeId: string }
-  /** An object leaves. */
+  /** An object or a line leaves. */
   | { kind: 'disappear'; nodeId: string }
   /** Something small moves along the line between two objects. */
   | {
@@ -92,7 +114,7 @@ export type AnimationCue =
       arrives: boolean;
     }
   /** An object is outlined to draw attention to it. */
-  | { kind: 'highlight'; nodeId: string; tone: 'accent' | 'error' | 'success' }
+  | { kind: 'highlight'; nodeId: string; tone: HighlightTone }
   /** A bar fills from left to right, such as a download. */
   | { kind: 'fill'; nodeId: string }
   /** The status word and strip change. */
@@ -110,7 +132,7 @@ Times are at 1x speed. The playback speed divides them.
 | `appear` | The outline draws itself, then the content fades in | 320 ms | `cubic-bezier(0.2, 0, 0, 1)` |
 | `disappear` | Content fades, then the outline collapses to its top edge | 220 ms | `cubic-bezier(0.4, 0, 1, 1)` |
 | `travel` | A small shape follows the line. Shape depends on the payload. | 450 to 800 ms by distance | `cubic-bezier(0.4, 0, 0.2, 1)` |
-| `highlight` | The outline becomes 2 px in the tone's color, then returns | 600 ms | Linear |
+| `highlight` | The outline becomes twice as thick in the tone's color, then returns | 600 ms | Linear |
 | `fill` | A flat bar fills the plate | The step's duration | Linear |
 | `change-status` | The old word is replaced by the new one, and the strip changes color | 160 ms | Ease out |
 
@@ -136,10 +158,10 @@ Payload shapes: a request is a small arrow, a layer is a flat plate, a packet is
 | `trace.packet` | `travel` packet. Blocked traffic uses `arrives: false` |
 | `image.added`, `container.created`, `volume.created`, `network.created` | `appear` |
 | `image.removed`, `container.removed`, `volume.removed`, `network.removed` | `disappear` |
-| `image.tagged`, `image.untagged`, `container.renamed` | `highlight` |
-| `container.started`, `paused`, `unpaused`, `exited`, `health-changed` | `change-status`. A non-zero exit also gives `highlight` with tone `error` |
+| `image.tagged`, `image.untagged`, `container.renamed`, `container.updated` | `highlight` |
+| `container.started`, `paused`, `unpaused`, `exited`, `restarting`, `health-changed` | `change-status`. A non-zero exit also gives `highlight` with tone `error`. With `started`, the line of a published port appears: the port opens together with the process |
 | `network.connected`, `network.disconnected` | The plug line appears or disappears |
-| `container.logged` | None. The log panel scrolls. |
+| `container.logged`, `programs-started`, `packages-changed` | None. The shell says it, or it happens inside a container |
 | `*.file-written`, `*.file-deleted` | Storage scene: `highlight` the place that received the file |
 | `registry.*` | `highlight` registry |
 | `build-cache.*`, `session.*`, `host.*` | None, except a container shell opening gives `highlight` |
@@ -160,12 +182,13 @@ All scenes use a drawing area of 1200 by 720 units that scales to the panel.
 | **Kernel** | One Linux kernel at the bottom, processes above it, namespaces as boxes, cgroup limits as gauges | 1, 9 |
 | **Swarm** | Three machines with service tasks spread over them | 9 |
 
-**Choosing a scene.** A lesson sets the starting scene in its header. The view does not switch by itself while a student is watching, unless a step can only be seen in another scene; then the tab for that scene shows a dot.
+**Choosing a scene.** A lesson sets the starting scene in its header. The view does not switch by itself while a student is watching, unless a step can only be seen in another scene; then the tab for that scene shows a dot. Only scenes that are built have a tab.
 
 ### Layout rules
 
 - Positions depend only on the machine's content, not on the order of drawing. The same machine always looks the same.
 - An object keeps its place when others come and go. New containers take the first free slot. Freed slots stay empty until reused.
+- The two rules above need the slots as an input of `buildScene`: a machine alone does not say which slots were freed. `SlotHistory` keeps the slots of each snapshot, so looking back shows every object where it was. The same machine with the same slots always gives the same picture. After a reload the slots are given out again by creation time.
 - Slot order is by creation time.
 - With more than 12 containers, the rest collapse into "+4 more", which opens a list.
 - Labels never overlap. Long names are cut in the middle, with the full name in the inspector.
@@ -174,20 +197,22 @@ All scenes use a drawing area of 1200 by 720 units that scales to the panel.
 
 | Control | Key | Action |
 |---|---|---|
-| Pause, continue | Space, when the view has focus | |
+| Pause, continue | Space | On a focused button of the controls, the space presses that button, as everywhere |
 | Previous step, next step | Left, Right | Previous only looks back. It does not undo. |
-| Replay | R | Plays the last command again, from its saved snapshots |
+| Replay | R | Plays the last command again, from its saved snapshots. Not at instant speed |
 | Speed | 1, 2, 3, 0 | 0.5x, 1x, 2x, instant |
 | Step mode | S | Waits after each step |
 
-The narration line has room for two lines of text, so the layout never jumps. While looking back, a clear bar reads "Viewing step 3 of 7" with a button "Back to now".
+The keys work only while the focus is in the view, never while the student types in the shell.
+
+The narration line has room for two lines of text, four on a phone, so the layout never jumps. While looking back, a clear bar reads "Viewing step 3 of 7" with a button "Back to now".
 
 ## 7. Accessibility
 
-- The SVG has `role="img"` and an accessible name from `summary`. Next to it, a visually hidden list repeats every object and its status.
+- The SVG has `role="img"` and an accessible name from `summary`. Next to it, a list repeats every object and its status in words. Its entries are transparent buttons that lie over the objects, so the pointer, the keyboard and a screen reader all use the same ones.
 - Narration is in an `aria-live="polite"` area. At 2x and instant speed only the last sentence is announced.
 - Objects can be reached with Tab and opened with Enter to show the inspector.
-- **Reduced motion:** `travel` becomes two short highlights, sender then receiver. `appear` and `disappear` become instant. `fill` jumps to full. Durations stay the same so there is time to read. The setting follows the system unless the student changes it.
+- **Reduced motion:** `travel` becomes two short highlights, sender then receiver. A highlight is a still outline that does not fade. `appear` and `disappear` become instant. `fill` jumps to full. Durations stay the same so there is time to read. The setting follows the system unless the student changes it. That choice comes with the settings of phase 4.
 - Nothing flashes more than three times per second.
 
 ## 8. Performance

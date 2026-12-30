@@ -111,26 +111,29 @@ hull/
 │   │   └── suggest/
 │   │
 │   ├── stores/
-│   │   ├── workspace-store.ts
+│   │   ├── workspace-store.ts       With playback-state.ts and look-back.ts beside it
 │   │   ├── progress-store.ts
 │   │   └── settings-store.ts
 │   │
 │   ├── features/
-│   │   ├── workspace/               Workspace.tsx: puts the panels together
-│   │   ├── playback/                Playback logic and control bar
+│   │   ├── workspace/               Workspace.tsx and MachinePanel.tsx: put the panels together
+│   │   ├── playback/                Playback timers, control bar, narration line, shortcuts
 │   │   ├── terminal/                xterm setup, line editing, history, completion
 │   │   ├── visualizer/
-│   │   │   ├── Visualizer.tsx
-│   │   │   ├── scenes/              overview.ts, layers.ts, build.ts, network.ts ...
-│   │   │   ├── cues/                cues-for-event.ts, motion settings
-│   │   │   ├── nodes/               ContainerNode.tsx, ImageNode.tsx ...
-│   │   │   └── inspector/           Details of the selected object
+│   │   │   ├── MachineView.tsx      The picture, and ObjectList.tsx: the same objects as words
+│   │   │   ├── follow-playback.ts   Turns the shown step into a picture and its motions
+│   │   │   ├── scenes/              build-scene.ts, overview.ts, layers.ts, slots.ts, routes.ts ...
+│   │   │   ├── cues/                cues-for-event.ts, schedule-cues.ts, motion-settings.ts
+│   │   │   ├── motions/             What travels, fades and is outlined
+│   │   │   ├── nodes/               NodeView.tsx draws every kind; node-style.ts has the shapes and colors
+│   │   │   ├── inspector/           Details of the selected object
+│   │   │   └── testing/             Machines for the tests
 │   │   ├── editor/                  File tabs and CodeMirror
 │   │   ├── lab/                     Task list, hints, reset
 │   │   └── progress/                Continue button, lesson marks, export and import
 │   │
 │   ├── components/                  Small shared pieces with no app knowledge
-│   │   ├── ui/                      Button, Panel, Tabs, Badge, Kbd, Tooltip ...
+│   │   ├── ui/                      Panel, IconButton, ToggleButton, ChoiceGroup, Badge, Kbd, Tooltip ...
 │   │   └── content/                 Callout, CommandBlock, Compare, TryLocally
 │   │
 │   ├── lib/
