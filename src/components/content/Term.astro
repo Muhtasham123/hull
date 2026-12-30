@@ -1,0 +1,68 @@
+---
+import { getEntry } from 'astro:content';
+
+/** A word of the glossary. Its meaning shows on hover, focus and tap, also without JavaScript. */
+interface Props {
+  id: string;
+}
+
+const { id } = Astro.props;
+const entry = await getEntry('glossary', id);
+if (entry === undefined) {
+  throw new Error(`The term "${id}" is not in src/content/glossary.`);
+}
+const definitionId = `term-${id}`;
+---
+
+<span class="term">
+  <button type="button" aria-describedby={definitionId}>
+    <slot />
+  </button>
+  <span class="definition" role="tooltip" id={definitionId}>
+    {entry.data.definition}
+  </span>
+</span>
+
+<script>
+  import { closeTermsWithEscape } from './close-terms-with-escape';
+
+  closeTermsWithEscape(document);
+</script>
+
+<style>
+  button {
+    border-bottom: 1px dashed var(--color-line-strong);
+    cursor: help;
+    font: inherit;
+    line-height: 1.4;
+  }
+
+  button:hover {
+    border-bottom-color: var(--color-text);
+  }
+
+  /*
+   * It has no left or right of its own word: it is as wide as the paragraph around it, so it
+   * never leaves the page. Its top is where the next line begins.
+   */
+  .definition {
+    position: absolute;
+    right: 0;
+    left: 0;
+    z-index: 10;
+    display: block;
+    max-width: 26rem;
+    margin-top: 0.125rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--color-line-strong);
+    background: var(--color-raised);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+    visibility: hidden;
+  }
+
+  .term:is(:hover, :focus-within):not([data-closed]) .definition {
+    visibility: visible;
+    transition: visibility 0s 200ms;
+  }
+</style>

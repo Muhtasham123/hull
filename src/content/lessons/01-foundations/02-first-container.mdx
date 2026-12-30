@@ -1,0 +1,155 @@
+---
+title: Your first container
+summary: Run one command, and watch Docker fetch a program and start it.
+module: foundations
+order: 2
+minutes: 10
+level: beginner
+scene: overview
+labId: foundations/first-container
+commands: ['docker run']
+---
+
+You find a program and want to try it. The instructions tell you to install three other things
+first, each in one exact version. An hour later the program still does not start, and your
+computer is full of things you did not want.
+
+<Term id="docker">Docker</Term> takes another road. One command fetches the program together with
+everything it needs, and starts it.
+
+## The idea
+
+Docker works with two things that people often mix up.
+
+<Compare leftTitle="Image" rightTitle="Container">
+  <Fragment slot="left">
+    An <Term id="image">image</Term> is a package. It holds a program and every file the program
+    needs. It does nothing by itself.
+  </Fragment>
+  <Fragment slot="right">
+    A <Term id="container">container</Term> is that program, started. It runs apart from the other
+    programs on the computer.
+  </Fragment>
+</Compare>
+
+Think of a recipe and a cake. From one recipe you can bake many cakes, and from one image you can
+start many containers. The comparison stops there: a cake takes an hour, a container often takes
+less than a second.
+
+You do not have to make an image yourself. Many are ready to use in a
+<Term id="registry">registry</Term>, a store for images on the internet. Docker asks a registry
+called <Term id="docker-hub">Docker Hub</Term> unless you name another one.
+
+## See it
+
+This page has a <Term id="shell">shell</Term>. You type a <Term id="command">command</Term>, press
+Enter, and the shell prints the answer. The text `student@hull:~$` is the
+<Term id="prompt">prompt</Term>. It means: ready, you can type.
+
+This shell is a simulation, so nothing you type can harm your computer.
+
+Press **Insert** to put this command at the prompt. Then press Enter to run it.
+
+<CommandBlock command="docker run hello-world" />
+
+Watch the picture of the machine while it runs:
+
+1. The command line sends a request to the daemon, the part of Docker that does the work.
+2. The daemon asks the registry for the image, and the image comes in.
+3. A container appears, made from that image.
+4. The container runs for a moment and stops. Its status is now `exited (0)`.
+
+Was that too fast? Press **Replay** under the picture. With **Step mode** on, the replay waits
+after each step until you press **Next step**.
+
+## How it works
+
+Scroll up in the shell and read the answer from the top. It starts like this:
+
+<Output
+  text={`Unable to find image 'hello-world:latest' locally
+latest: Pulling from library/hello-world`}
+/>
+
+<Callout kind="note">
+  The first line looks like an error, but it is not one. Docker looked on this computer first. The
+  image was not there yet, so Docker went to get it. That is called **pulling** an image.
+</Callout>
+
+You typed `hello-world`, and Docker made it `hello-world:latest`. The part after the colon is a
+<Term id="tag">tag</Term>. It says which version you want. Without a tag, Docker takes the one
+called `latest`.
+
+Then comes the text of the program itself:
+
+<Output
+  text={`Hello from Docker!
+This message shows that your installation appears to be working correctly.`}
+/>
+
+This was printed inside the container and sent to your shell. After that, the program had nothing
+left to do, so it ended. **A container runs only as long as its program runs.**
+
+The container is still in the picture, but it is stopped. The number in `exited (0)` is the
+<Term id="exit-code">exit code</Term>. Zero means that the program ended without a problem.
+
+You typed one command, but two programs worked together. The `docker` command only passes on what
+you want. The <Term id="daemon">daemon</Term> does the work in the background: it pulls images and
+starts containers.
+
+## Break it
+
+An image name must be exact. Here one letter is missing:
+
+<CommandBlock command="docker run hello-wrld" />
+
+<Output
+  text={`Unable to find image 'hello-wrld:latest' locally
+docker: Error response from daemon: pull access denied for hello-wrld, repository does not exist or may require 'docker login'`}
+/>
+
+Read it one line at a time. The first line you know: the image is not on this computer. The second
+line is the real error. Docker Hub has no public image with this name.
+
+The message also speaks of `docker login`, because the name could belong to a private image. Most
+of the time it is a typing mistake. Check the name first.
+
+No container was made. There was no image to make it from.
+
+## Lab
+
+The bar under the shell shows your tasks. Nobody has to check them: a task gets its tick when the
+machine reaches the goal. If you ran the first command on this page, the first task is done
+already.
+
+For the second task, compare the new answer with the first one. The line `Unable to find image` is
+gone, and nothing comes from the registry. The image is on this computer now, so Docker uses it
+again. In the end you have two containers and one image.
+
+Not sure what to do? Press **Hint**. With **Reset lab** you start again with a new machine.
+
+<TryLocally>
+
+You need Docker on your computer for this part. If you do not have it yet, follow the official
+guide: [Get Docker](https://docs.docker.com/get-started/get-docker/).
+
+Then open a shell. On Windows, open the program PowerShell. On a Mac, open Terminal. Type the same
+command:
+
+<CommandBlock command="docker run hello-world" isLocal />
+
+You will see the same message. Two things can differ:
+
+- The download takes as long as your internet connection needs.
+- In the message, `(amd64)` names the kind of processor. On a newer Mac it names another kind.
+
+If Docker says that it cannot connect to the daemon, Docker is not running. Start Docker Desktop,
+wait a moment and try again.
+
+</TryLocally>
+
+## Remember
+
+- An image is the package, and a container is the program started from it.
+- `docker run` pulls the image if it is missing, then makes a new container and starts it.
+- A container stops when its program ends.

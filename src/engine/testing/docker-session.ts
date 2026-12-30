@@ -118,6 +118,11 @@ export function showOnScreen(output: readonly OutputLine[]): string[] {
   return screen;
 }
 
+/** What real Docker prints. Hints are ours, so a recording has none. */
+export function withoutHints(lines: readonly string[]): string[] {
+  return lines.filter((line) => !line.startsWith('hint: '));
+}
+
 /** Long lines as the recording terminal showed them: wrapped at its width. */
 export function wrapAt(lines: readonly string[], columns: number): string[] {
   return lines.flatMap((text) => {

@@ -5,6 +5,7 @@ describe('the public functions of the engine', () => {
     expect(Object.keys(engine).sort()).toEqual([
       'applyEvent',
       'applyEvents',
+      'assertMachineIsValid',
       'createMachine',
       'formatDecimalSize',
       'getPrompt',

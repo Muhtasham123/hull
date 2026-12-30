@@ -16,24 +16,22 @@ export function NarrationLine() {
   const position = number === null ? null : `step ${String(number)} of ${String(total)}`;
 
   return (
-    <div className="border-t border-line">
-      <div className="flex h-10 items-center justify-between gap-4 pl-4">
-        <p className="font-mono text-label font-medium text-muted tabular-nums">
-          {describePosition(position, isLookingBack && !isReplaying, isReplaying)}
-        </p>
-        {isLookingBack && (
-          <button
-            type="button"
-            data-owns-space
-            onClick={useWorkspaceStore.getState().returnToNow}
-            className="h-10 shrink-0 border border-line-strong px-4 font-mono text-label font-medium hover:bg-hover"
-          >
-            Back to now
-          </button>
-        )}
-      </div>
-      {/* Room for two lines, or four on a phone, so that nothing below ever jumps. */}
-      <p className="min-h-26 px-4 text-small sm:min-h-14">
+    // Room for three lines, two in a low window, or more on a phone, so that nothing jumps.
+    <div className="flex min-h-36 flex-wrap content-start border-t border-line sm:min-h-12 sm:flex-nowrap tall:sm:min-h-18">
+      <p className="flex h-10 flex-1 items-center pl-4 font-mono text-label font-medium text-muted tabular-nums sm:h-9 sm:flex-none">
+        {describePosition(position, isLookingBack && !isReplaying, isReplaying)}
+      </p>
+      {isLookingBack && (
+        <button
+          type="button"
+          data-owns-space
+          onClick={useWorkspaceStore.getState().returnToNow}
+          className="h-10 shrink-0 border border-line-strong px-4 font-mono text-label font-medium hover:bg-hover sm:order-last"
+        >
+          Back to now
+        </button>
+      )}
+      <p className="w-full px-4 text-small sm:w-auto sm:flex-1 sm:py-1.5">
         {narration ?? 'Type a command in the shell to see what it does here.'}
       </p>
       <p aria-live="polite" className="sr-only">

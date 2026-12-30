@@ -1,0 +1,228 @@
+import { z } from 'astro/zod';
+import type { Machine } from '@/engine';
+
+/*
+ * The shape of a machine that was saved in the browser. TypeScript compares it with the
+ * type of the engine, so a new field there is an error here until it is added.
+ */
+
+const texts = z.record(z.string(), z.string());
+const owned = { owner: z.string(), group: z.string(), modifiedAtMs: z.number() };
+
+const fileTree = z.record(
+  z.string(),
+  z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('directory'), mode: z.string(), ...owned }),
+    z.object({
+      kind: z.literal('file'),
+      mode: z.string(),
+      ...owned,
+      content: z.string().nullable(),
+      sizeBytes: z.number(),
+    }),
+    z.object({ kind: z.literal('symlink'), ...owned, target: z.string() }),
+    z.object({ kind: z.literal('deleted') }),
+  ]),
+);
+
+const layer = z.object({
+  digest: z.string(),
+  createdBy: z.string(),
+  sizeBytes: z.number(),
+  downloadSizeBytes: z.number(),
+  isMetadataOnly: z.boolean(),
+  createdAtMs: z.number(),
+  comment: z.string(),
+});
+
+const image = z.object({
+  id: z.string(),
+  tags: z.array(z.string()),
+  layers: z.array(layer),
+  contentSizeBytes: z.number(),
+  diskUsageBytes: z.number(),
+  createdAtMs: z.number(),
+  config: z.object({
+    env: texts,
+    entrypoint: z.array(z.string()),
+    cmd: z.array(z.string()),
+    workingDir: z.string(),
+    user: z.string(),
+    exposedPorts: z.array(z.string()),
+    volumePaths: z.array(z.string()),
+    labels: texts,
+    healthcheck: z
+      .object({
+        test: z.array(z.string()),
+        intervalMs: z.number(),
+        timeoutMs: z.number(),
+        retries: z.number(),
+        startPeriodMs: z.number(),
+      })
+      .nullable(),
+  }),
+  behaviourId: z.enum([
+    'one-shot',
+    'interactive-shell',
+    'web-server',
+    'database',
+    'cache',
+    'node-app',
+    'python-app',
+    'crash-on-start',
+  ]),
+  reusedLayerDigests: z.array(z.string()),
+});
+
+const mount = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('volume'),
+    volumeName: z.string(),
+    target: z.string(),
+    isReadOnly: z.boolean(),
+  }),
+  z.object({
+    kind: z.literal('bind'),
+    hostPath: z.string(),
+    target: z.string(),
+    isReadOnly: z.boolean(),
+  }),
+  z.object({ kind: z.literal('tmpfs'), target: z.string(), sizeBytes: z.number().nullable() }),
+]);
+
+const restartPolicy = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('no') }),
+  z.object({ kind: z.literal('always') }),
+  z.object({ kind: z.literal('unless-stopped') }),
+  z.object({ kind: z.literal('on-failure'), maxRetries: z.number().nullable() }),
+]);
+
+const startedProgram = z.object({
+  pid: z.number(),
+  parentPid: z.number(),
+  user: z.string(),
+  command: z.string(),
+  terminal: z.string(),
+  startsAtMs: z.number(),
+  endsAtMs: z.number().nullable(),
+});
+
+const container = z.object({
+  id: z.string(),
+  name: z.string(),
+  imageId: z.string(),
+  imageReference: z.string(),
+  command: z.array(z.string()),
+  hostname: z.string(),
+  status: z.enum(['created', 'running', 'paused', 'restarting', 'exited', 'dead']),
+  health: z.enum(['none', 'starting', 'healthy', 'unhealthy']),
+  exitCode: z.number().nullable(),
+  createdAtMs: z.number(),
+  startedAtMs: z.number().nullable(),
+  finishedAtMs: z.number().nullable(),
+  plannedExit: z.object({ atMs: z.number(), exitCode: z.number() }).nullable(),
+  env: texts,
+  workingDir: z.string(),
+  user: z.string(),
+  ports: z.array(
+    z.object({
+      hostIp: z.string(),
+      hostPort: z.number(),
+      containerPort: z.number(),
+      protocol: z.enum(['tcp', 'udp']),
+      binding: z.object({ hostIp: z.string(), hostPort: z.string() }).nullable(),
+    }),
+  ),
+  mounts: z.array(mount),
+  endpoints: z.array(
+    z.object({ networkId: z.string(), ipAddress: z.string(), aliases: z.array(z.string()) }),
+  ),
+  limits: z.object({
+    memoryBytes: z.number().nullable(),
+    memorySwapBytes: z.number().nullable(),
+    cpus: z.number().nullable(),
+    pids: z.number().nullable(),
+  }),
+  restartPolicy,
+  restarts: z.object({
+    count: z.number(),
+    waitMs: z.number(),
+    nextStartAtMs: z.number().nullable(),
+  }),
+  programs: z.object({ lastPid: z.number(), started: z.array(startedProgram) }),
+  isAutoRemoved: z.boolean(),
+  isDetached: z.boolean(),
+  isInteractive: z.boolean(),
+  hasTty: z.boolean(),
+  publishesAllPorts: z.boolean(),
+  labels: texts,
+  packages: z.object({
+    hasLists: z.boolean(),
+    installed: z.array(z.enum(['curl', 'iputils-ping'])),
+  }),
+  writableLayer: fileTree,
+  logs: z.array(
+    z.object({ atMs: z.number(), stream: z.enum(['stdout', 'stderr']), text: z.string() }),
+  ),
+});
+
+const network = z.object({
+  id: z.string(),
+  name: z.string(),
+  driver: z.enum(['bridge', 'host', 'null', 'overlay']),
+  subnet: z.string().nullable(),
+  gateway: z.string().nullable(),
+  isInternal: z.boolean(),
+  createdAtMs: z.number(),
+  labels: texts,
+});
+
+const hostSession = z.object({
+  kind: z.literal('host'),
+  user: z.string(),
+  hostname: z.string(),
+  currentDirectory: z.string(),
+  env: texts,
+  shellVariables: texts,
+  lastExitCode: z.number(),
+});
+
+const containerSession = z.object({
+  kind: z.literal('container'),
+  containerId: z.string(),
+  shell: z.enum(['sh', 'bash']),
+  currentDirectory: z.string(),
+  isMainProcess: z.boolean(),
+  pid: z.number(),
+  command: z.string(),
+  openedAtMs: z.number(),
+  lastExitCode: z.number(),
+  user: z.string(),
+  env: texts,
+  shellVariables: texts,
+  previousDirectory: z.string().nullable(),
+});
+
+export const machineSchema: z.ZodType<Machine> = z.object({
+  seed: z.string(),
+  eventCount: z.number(),
+  images: z.record(z.string(), image),
+  containers: z.record(z.string(), container),
+  networks: z.record(z.string(), network),
+  volumes: z.record(
+    z.string(),
+    z.object({ name: z.string(), createdAtMs: z.number(), files: fileTree, labels: texts }),
+  ),
+  buildCache: z.record(z.string(), z.object({ key: z.string(), layer, lastUsedAtMs: z.number() })),
+  registries: z.record(
+    z.string(),
+    z.object({
+      host: z.string(),
+      requiresLogin: z.boolean(),
+      isLoggedIn: z.boolean(),
+      repositories: z.record(z.string(), z.record(z.string(), image)),
+    }),
+  ),
+  hostFiles: fileTree,
+  sessions: z.tuple([hostSession], z.discriminatedUnion('kind', [hostSession, containerSession])),
+});

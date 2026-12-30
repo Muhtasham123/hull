@@ -1,0 +1,196 @@
+---
+import { getCollection } from 'astro:content';
+import { groupCommands } from '@/content/command-reference';
+import { listCommands } from '@/engine';
+import TextLayout from '@/layouts/text-layout.astro';
+
+const list = listCommands();
+const groups = groupCommands(list);
+const lessons = await getCollection('lessons');
+
+function findLessons(names: readonly string[]) {
+  return lessons.filter(({ data }) => data.commands.some((command) => names.includes(command)));
+}
+---
+
+<TextLayout
+  title="Commands"
+  description="Every command and option the simulated shell knows, with a short explanation of each."
+>
+  <p class="lead">
+    Everything the simulated shell can run. Real Docker has more commands and options. If you type
+    one that is not here, the shell says so.
+  </p>
+
+  <nav aria-label="Commands on this page">
+    {groups.map((group) => (
+      <div>
+        <h2>{group.title}</h2>
+        <ul class="index">
+          {group.commands.map(({ name, anchor }) => (
+            <li>
+              <a href={`#${anchor}`}>{name}</a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+    <div>
+      <h2>Shell</h2>
+      <p class="shell-names">
+        {list.hostShell.map((name) => (
+          <>
+            <code>{name}</code>{' '}
+          </>
+        ))}
+      </p>
+    </div>
+  </nav>
+
+  {groups.map((group) => (
+    <section aria-label={group.title}>
+      {group.commands.map((command) => (
+        <article id={command.anchor}>
+          <h3>{command.name}</h3>
+          <p>{command.summary}.</p>
+          <pre tabindex="0" aria-label="Usage">{command.usage}</pre>
+          {command.otherNames.length > 0 && (
+            <p class="small">
+              Also:{' '}
+              {command.otherNames.map((name, index) => (
+                <>
+                  {index > 0 && ', '}
+                  <code>{name}</code>
+                </>
+              ))}
+            </p>
+          )}
+          {findLessons([command.name, ...command.otherNames]).map((lesson) => (
+            <p class="small">
+              Taught in <a href={`/learn/${lesson.id}`}>{lesson.data.title}</a>
+            </p>
+          ))}
+          {command.options.length > 0 && (
+            <dl>
+              {command.options.map((option) => (
+                <div>
+                  <dt>
+                    {option.flags} {option.valueLabel !== null && <span>{option.valueLabel}</span>}
+                  </dt>
+                  <dd>{option.description}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </article>
+      ))}
+    </section>
+  ))}
+</TextLayout>
+
+<style>
+  .lead {
+    color: var(--color-muted);
+  }
+
+  h2,
+  h3 {
+    font-family: var(--font-mono);
+    font-weight: 700;
+  }
+
+  h2 {
+    margin-top: 2rem;
+  }
+
+  h3 {
+    font-size: var(--text-title);
+    line-height: var(--text-title--line-height);
+  }
+
+  .index {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  }
+
+  .index a {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    font-family: var(--font-mono);
+    font-size: var(--text-small);
+  }
+
+  a {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  code,
+  dt,
+  pre {
+    font-family: var(--font-mono);
+    font-variant-ligatures: none;
+  }
+
+  .shell-names {
+    margin-top: 0.5rem;
+    font-size: var(--text-small);
+  }
+
+  .shell-names code {
+    display: inline-block;
+    margin-right: 0.75rem;
+  }
+
+  article {
+    margin-top: 3rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--color-line);
+  }
+
+  article > * + * {
+    margin-top: 0.75rem;
+  }
+
+  pre {
+    padding: 0.75rem 1rem;
+    overflow-x: auto;
+    border: 1px solid var(--color-line);
+    background: var(--color-void);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+  }
+
+  .small,
+  dl {
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+  }
+
+  .small {
+    color: var(--color-muted);
+  }
+
+  .small :is(a, code) {
+    color: var(--color-text);
+  }
+
+  dl div {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  dt span,
+  dd {
+    color: var(--color-muted);
+  }
+
+  @media (width >= 48rem) {
+    dl div {
+      display: grid;
+      grid-template-columns: 16rem 1fr;
+      gap: 1rem;
+    }
+  }
+</style>

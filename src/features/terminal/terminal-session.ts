@@ -1,3 +1,4 @@
+import type { OutputLine } from '@/engine';
 import { findAttachment, useWorkspaceStore } from '@/stores/workspace-store';
 import { PromptLine } from './prompt-line';
 import { readKeys } from './read-keys';
@@ -10,6 +11,15 @@ import type { TerminalScreen } from './screen-writer';
  * data of key presses and writes text, so tests can use it without a browser.
  */
 
+/** Shown when a saved machine is opened. The text of the earlier visit is not kept. */
+const RESTORED_NOTE: OutputLine = {
+  stream: 'stdout',
+  text: 'Welcome back. Your machine is as you left it.',
+  tone: 'dim',
+  replaceKey: null,
+  hasNewline: true,
+};
+
 /** Who gets the keys now. */
 type KeyReceiver = 'prompt' | 'question' | 'live-view' | 'nobody';
 
@@ -18,6 +28,8 @@ export class TerminalSession {
   private readonly promptLine: PromptLine;
   /** Keys pressed while a command runs. The shell reads them when it is ready again. */
   private waitingKeys: EditorKey[] = [];
+  /** A command from the lesson text that came while the prompt was away. */
+  private lineToInsert: string | null = null;
   private isResizing = false;
   private lastBatchNumber = 0;
   private shellCount = 1;
@@ -28,6 +40,9 @@ export class TerminalSession {
 
   /** Shows the prompt and follows the store, until the returned function is called. */
   start(): () => void {
+    if (store().isRestored) {
+      this.screen.write(this.writer.print([RESTORED_NOTE], this.screen));
+    }
     this.lastBatchNumber = store().outputBatches.at(-1)?.number ?? 0;
     this.shellCount = store().machine.sessions.length;
     const stopListening = useWorkspaceStore.subscribe(() => {
@@ -41,6 +56,20 @@ export class TerminalSession {
     for (const key of readKeys(data)) {
       this.receiveKey(key);
     }
+  }
+
+  /**
+   * Puts a command at the prompt without running it. While something else holds the
+   * terminal, it waits for the prompt and this returns false.
+   */
+  insertLine(line: string): boolean {
+    if (this.keyReceiver() !== 'prompt') {
+      this.lineToInsert = line;
+      return false;
+    }
+    this.lineToInsert = null;
+    this.promptLine.replaceLine(line);
+    return true;
   }
 
   /** Takes the input line away while the terminal gets its new size, and draws it again. */
@@ -136,6 +165,9 @@ export class TerminalSession {
       this.promptLine.show();
     }
     this.readWaitingKeys();
+    if (this.lineToInsert !== null) {
+      this.insertLine(this.lineToInsert);
+    }
   }
 
   private printNewOutput(): void {

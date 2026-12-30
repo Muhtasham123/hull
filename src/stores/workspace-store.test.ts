@@ -222,3 +222,48 @@ describe('looking back', () => {
     expect(selectShownMachine(store())).toBe(store().machine);
   });
 });
+
+describe('the finished lines', () => {
+  it('are noted with their exit code when they end', () => {
+    store().submitLine('docker ps');
+    expect(store().commandRecords).toEqual([]);
+    store().applyAllSteps();
+    run('docker inspect nothing');
+    expect(store().commandRecords).toEqual([
+      { line: 'docker ps', exitCode: 0 },
+      { line: 'docker inspect nothing', exitCode: 1 },
+    ]);
+  });
+
+  it('get the exit code of Ctrl+C', () => {
+    store().submitLine('docker pull nginx');
+    store().applyNextStep();
+    store().interrupt();
+    store().applyAllSteps();
+    expect(store().commandRecords).toEqual([{ line: 'docker pull nginx', exitCode: 130 }]);
+  });
+});
+
+describe('opening a machine', () => {
+  it('starts clean, or with what an earlier visit left', () => {
+    const { machineNumber } = store();
+    run('docker ps');
+    store().openMachine(createMachine('test', NOW_MS));
+    expect(store()).toMatchObject({
+      machineNumber: machineNumber + 1,
+      isRestored: false,
+      commandHistory: [],
+      commandRecords: [],
+      clockAheadMs: 0,
+    });
+    store().openMachine(createMachine('test', NOW_MS), {
+      commandHistory: ['docker ps'],
+      clockAheadMs: 5000,
+    });
+    expect(store()).toMatchObject({
+      isRestored: true,
+      commandHistory: ['docker ps'],
+      clockAheadMs: 5000,
+    });
+  });
+});

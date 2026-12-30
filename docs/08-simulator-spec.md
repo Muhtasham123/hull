@@ -1013,7 +1013,7 @@ export class PlanBuilder {
     if (hint !== undefined) {
       output.push(createLine(`hint: ${hint}`, 'hint', 'stderr'));
     }
-    this.addStep({ title: 'Error', narration: hint ?? null, output });
+    this.addStep({ title: 'Error', narration: hint ?? ERROR_NARRATION, output });
     return { steps: this.steps, exitCode, attachment: null };
   }
 }
@@ -1315,7 +1315,7 @@ Handlers must produce these steps in this order. The right column is what the st
 | 9 | Start the process | `container.started`, `container.logged` | The container lives as long as this process |
 | 10 | Print the ID, or attach | | `-d` returns the prompt |
 
-Failure points: name in use before step 4 (exit 125); port in use after step 4, which **leaves the container in Created state** and shows `trace.port-conflict` (exit 125); command not found at step 9 (exit 127).
+Failure points: name in use before step 4 (exit 125); port in use after step 4, which **leaves the container in Created state** and shows `trace.port-conflict` (exit 125), and after Docker's error comes our hint with a port that is free; command not found at step 9 (exit 127).
 
 ### `docker pull nginx:alpine`
 
@@ -1345,7 +1345,7 @@ Failure points: name in use before step 4 (exit 125); port in use after step 4, 
 
 Everything the curriculum uses. **Phase** says when it is built. Anything not listed gives the "not supported" message.
 
-**The "not supported" message** is one line, "This simulator does not support `docker plugin install` yet.", and a hint that names something that works in the open shell: `hint: type docker --help to see the commands Docker has.` on the host, and `hint: simple commands such as ls, env and hostname work here.` inside a container, where there is no `docker`. The hint never says that everything `docker --help` lists works. From phase 4 on it links the command reference page.
+**The "not supported" message** is one line, "This simulator does not support `docker plugin install` yet.", and a hint that names something that works in the open shell: `hint: the Commands page, in the menu at the top, lists everything that works here.` on the host, and `hint: simple commands such as ls, env and hostname work here.` inside a container, where there is no `docker`. The hint names the page in words and not as `/commands`, which a student would type as a command. The shell makes the words "Commands page" a link that opens it in a new tab.
 
 ### Docker
 
@@ -1506,9 +1506,9 @@ All keys start with `hull:`. Every value is wrapped as `{ "version": 1, "data": 
 |---|---|
 | `hull:progress` | `{ lessons: Record<lessonId, { completedAtMs, doneTaskIds }>, lastLessonId }` |
 | `hull:settings` | `{ speed: 0.5 \| 1 \| 2 \| "instant", isStepMode, terminalFontSize, motion: "system" \| "reduced" \| "full" }` |
-| `hull:lab:<labId>` | `{ machine, commandHistory }`. The five most recently used labs are kept. |
+| `hull:lab:<labId>` | `{ machine, commandHistory, savedAtMs }`. The five most recently used labs are kept. A lesson without a lab uses its lesson ID, the playground uses `playground`, and the home page saves nothing. `savedAtMs` is the time of the simulated computer, so that it never runs backwards. |
 
-If the version is older, run a migration. If data does not match its schema, ignore it and start fresh. Changing the shape of `Machine` means raising the version of `hull:lab` and dropping old copies; labs are short, so no migration is needed.
+If the version is older, run a migration. Settings and labs that do not match their schema, or a machine that breaks a rule of section 1, are ignored and replaced. Damaged progress is not replaced, because it may be the only trace of the student's work: the site works, says that progress will not be saved, and offers to start again with no progress. Changing the shape of `Machine` means raising the version of `hull:lab` and dropping old copies; labs are short, so no migration is needed.
 
 ## 13. Public functions
 
@@ -1526,6 +1526,7 @@ If the version is older, run a migration. If data does not match its schema, ign
 | `readUnfinishedLine(line)` | For a line that goes on in the next one, what stands before the next line. Null for a complete line |
 | `rememberLines(lines)` | The lines bash keeps in its history, for Up and Down |
 | `applyEvent(machine, event)`, `applyEvents(machine, events)` | Next machine |
+| `assertMachineIsValid(machine)` | Throws when a machine breaks one of the rules of section 1. Used in tests, and for a machine that comes out of the browser's storage |
 | `suggestCompletions(textBeforeCursor, machine)` | Tab completion |
 | `getPrompt(machine)` | Prompt text for the active session |
 | `getPromptParts(machine)` | The same text in parts, so the shell can color them |

@@ -1,0 +1,86 @@
+---
+import { getCollection, render } from 'astro:content';
+import Callout from '@/components/content/Callout.astro';
+import CommandBlock from '@/components/content/CommandBlock.astro';
+import Compare from '@/components/content/Compare.astro';
+import Output from '@/components/content/Output.astro';
+import Term from '@/components/content/Term.astro';
+import TryLocally from '@/components/content/TryLocally.astro';
+import { PLANNED_LESSONS } from '@/config/curriculum';
+import { listTypedNames } from '@/content/command-reference';
+import { findLessonProblems } from '@/content/check-lesson';
+import { findNeighbours } from '@/content/list-lessons';
+import { listCommands } from '@/engine';
+import { BUILT_SCENES } from '@/features/visualizer/visualizer-types';
+import { Workspace } from '@/features/workspace/Workspace';
+import { listLabIds } from '@/labs/load-lab';
+import LessonLayout from '@/layouts/lesson-layout.astro';
+
+export async function getStaticPaths() {
+  const lessons = await getCollection('lessons');
+  const commandNames = listTypedNames(listCommands());
+  const glossaryIds = (await getCollection('glossary')).map(({ id }) => id);
+  return lessons.map((lesson) => {
+    const plannedLessons = PLANNED_LESSONS[lesson.data.module];
+    const problems = findLessonProblems(
+      { id: lesson.id, ...lesson.data, body: lesson.body ?? '' },
+      {
+        plannedLessons,
+        labIds: listLabIds(),
+        builtScenes: BUILT_SCENES,
+        glossaryIds,
+        commandNames,
+      },
+    );
+    if (problems.length > 0) {
+      throw new Error(`The lesson ${lesson.id} is not complete:\n- ${problems.join('\n- ')}`);
+    }
+    const neighbours = findNeighbours(
+      lesson.id,
+      lessons.map(({ id }) => id),
+    );
+    return {
+      params: { lesson: lesson.id },
+      props: { lesson, lessonCount: plannedLessons.length, ...neighbours },
+    };
+  });
+}
+
+const { lesson, lessonCount, previous, next } = Astro.props;
+const { Content } = await render(lesson);
+const sceneId = BUILT_SCENES.find((scene) => scene === lesson.data.scene) ?? 'overview';
+---
+
+<LessonLayout lesson={lesson} lessonCount={lessonCount} previous={previous} next={next}>
+  <Content components={{ Callout, CommandBlock, Compare, Output, Term, TryLocally }} />
+  <Workspace
+    slot="workspace"
+    client:only="react"
+    purpose={{ kind: 'lesson', lessonId: lesson.id, labId: lesson.data.labId, sceneId }}
+  >
+    <p slot="fallback" class="loading">
+      Starting the simulated shell and the machine view. They need JavaScript. The lesson text does
+      not.
+    </p>
+  </Workspace>
+</LessonLayout>
+
+<script>
+  import { useProgressStore } from '@/stores/progress-store';
+
+  const lessonId = document.querySelector<HTMLElement>('[data-lesson]')?.dataset['lesson'];
+  if (lessonId !== undefined) {
+    useProgressStore.getState().openLesson(lessonId);
+  }
+</script>
+
+<style>
+  .loading {
+    height: 100%;
+    padding: 1rem;
+    border-left: 1px solid var(--color-line);
+    background: var(--color-void);
+    color: var(--color-muted);
+    font-size: var(--text-small);
+  }
+</style>

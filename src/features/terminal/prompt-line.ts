@@ -45,6 +45,12 @@ export class PromptLine {
     return erased;
   }
 
+  /** Puts a whole line at the prompt in place of what is typed there. It does not run. */
+  replaceLine(text: string): void {
+    this.earlierLines = '';
+    this.changeLine(insertText(EMPTY_LINE, text));
+  }
+
   /** The shell this line was for is gone. Its row keeps the prompt it had. */
   abandon(): void {
     this.leave(this.shownPrompt);

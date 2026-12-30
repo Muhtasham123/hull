@@ -307,3 +307,45 @@ describe('a question', () => {
     expect((await readScreen()).rows.at(-1)).toBe(PROMPT);
   });
 });
+
+describe('a command from the lesson text', () => {
+  it('is put at the prompt in place of what was there, without running', async () => {
+    type('docker p');
+    expect(session.insertLine('docker run hello-world')).toBe(true);
+    const { rows, cursor } = await readScreen();
+    expect(rows).toEqual([`${PROMPT} docker run hello-world`]);
+    expect(cursor).toEqual([0, `${PROMPT} docker run hello-world`.length]);
+    expect(store().playbackStatus).toBe('idle');
+    expect(store().commandHistory).toEqual([]);
+
+    playAll();
+    enter('');
+    expect(store().commandHistory).toEqual(['docker run hello-world']);
+  });
+
+  it('waits for the prompt while a command runs', async () => {
+    type('docker pull alpine\r');
+    expect(session.insertLine('docker images')).toBe(false);
+    playAll();
+    expect((await readScreen()).rows.at(-1)).toBe(`${PROMPT} docker images`);
+    expect(store().playbackStatus).toBe('idle');
+  });
+});
+
+describe('a machine from an earlier visit', () => {
+  it('is announced above the prompt', async () => {
+    stop();
+    terminal.dispose();
+    store().openMachine(createMachine('test', NOW_MS), {
+      commandHistory: ['docker ps'],
+      clockAheadMs: 0,
+    });
+    open();
+    expect((await readScreen()).rows).toEqual([
+      'Welcome back. Your machine is as you left it.',
+      PROMPT,
+    ]);
+    type(UP);
+    expect((await readScreen()).rows.at(-1)).toBe(`${PROMPT} docker ps`);
+  });
+});

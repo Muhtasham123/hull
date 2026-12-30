@@ -30,7 +30,10 @@ hull/
 │   │
 │   ├── config/
 │   │   ├── site.ts                  Site name, address, description
-│   │   └── modules.ts               The nine modules: order, title, summary
+│   │   ├── modules.ts               The nine modules: order, title, summary
+│   │   ├── curriculum.ts            Every planned lesson. A test compares it with 10-curriculum.md
+│   │   ├── navigation.ts            The menu
+│   │   └── terminal-font-size.ts
 │   │
 │   ├── pages/
 │   │   ├── index.astro              Home
@@ -43,7 +46,10 @@ hull/
 │   │   └── 404.astro
 │   │
 │   ├── layouts/
-│   │   ├── base-layout.astro        <html>, metadata, fonts, header, footer
+│   │   ├── base-layout.astro        <html>, metadata, fonts
+│   │   ├── site-header.astro        Menu, and the button for settings-dialog.astro
+│   │   ├── site-footer.astro
+│   │   ├── text-layout.astro        Pages that are only text
 │   │   └── lesson-layout.astro      Theory beside the workspace
 │   │
 │   ├── content/
@@ -52,12 +58,16 @@ hull/
 │   │   │   │   ├── 01-why-containers.mdx
 │   │   │   │   └── ...
 │   │   │   └── 09-advanced/
-│   │   └── glossary/
-│   │       └── image.md             One term per file
+│   │   ├── glossary/
+│   │   │   └── image.md             One term per file
+│   │   ├── check-lesson.ts          What stops the build when a lesson misses it
+│   │   ├── list-lessons.ts          Modules with their written and planned lessons
+│   │   └── command-reference.ts     The command list of the simulator, for the page
 │   │
 │   ├── labs/
 │   │   ├── lab-types.ts             LabDefinition, LabTask
 │   │   ├── load-lab.ts              Finds and loads a lab by ID
+│   │   ├── find-done-tasks.ts
 │   │   ├── solve-lab.ts             Runs a lab's solution, for tests
 │   │   ├── lab-solutions.test.ts    Proves every lab can be solved
 │   │   ├── fixtures/                Reusable starting machines
@@ -113,10 +123,11 @@ hull/
 │   ├── stores/
 │   │   ├── workspace-store.ts       With playback-state.ts and look-back.ts beside it
 │   │   ├── progress-store.ts
-│   │   └── settings-store.ts
+│   │   ├── settings-store.ts
+│   │   └── saved-labs.ts            Machines kept between visits; machine-schema.ts checks them
 │   │
 │   ├── features/
-│   │   ├── workspace/               Workspace.tsx and MachinePanel.tsx: put the panels together
+│   │   ├── workspace/               Workspace.tsx, and one layout for home and one for lessons and the playground
 │   │   ├── playback/                Playback timers, control bar, narration line, shortcuts
 │   │   ├── terminal/                xterm setup, line editing, history, completion
 │   │   ├── visualizer/
@@ -130,14 +141,16 @@ hull/
 │   │   │   └── testing/             Machines for the tests
 │   │   ├── editor/                  File tabs and CodeMirror
 │   │   ├── lab/                     Task list, hints, reset
-│   │   └── progress/                Continue button, lesson marks, export and import
+│   │   ├── progress/                Continue button, lesson marks, notice when nothing is saved, export and import
+│   │   └── settings/                Connects the settings dialog to the store
 │   │
 │   ├── components/                  Small shared pieces with no app knowledge
-│   │   ├── ui/                      Panel, IconButton, ToggleButton, ChoiceGroup, Badge, Kbd, Tooltip ...
-│   │   └── content/                 Callout, CommandBlock, Compare, TryLocally
+│   │   ├── ui/                      Panel, Splitter, Button, IconButton, ToggleButton, ChoiceGroup, Badge, Kbd, Tooltip ...
+│   │   └── content/                 Callout, CommandBlock, Compare, Output, Term, TryLocally
 │   │
 │   ├── lib/
 │   │   ├── storage.ts               The only file that touches localStorage
+│   │   ├── insert-command.ts        Carries a command from the text to the shell
 │   │   └── assert-never.ts
 │   │
 │   └── styles/

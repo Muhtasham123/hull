@@ -1,0 +1,184 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { MODULES } from '@/config/modules';
+import BaseLayout from './base-layout.astro';
+import SiteFooter from './site-footer.astro';
+
+interface Neighbour {
+  title: string;
+  /** Null while the lesson is not written yet. */
+  href: string | null;
+}
+
+interface Props {
+  lesson: CollectionEntry<'lessons'>;
+  /** How many lessons the module will have. */
+  lessonCount: number;
+  previous: Neighbour | null;
+  next: Neighbour | null;
+}
+
+const { lesson, lessonCount, previous, next } = Astro.props;
+const { title, summary, module: moduleId, order, minutes, level } = lesson.data;
+const moduleIndex = MODULES.findIndex(({ id }) => id === moduleId);
+const moduleNumber = String(moduleIndex + 1).padStart(2, '0');
+const neighbours = [
+  { neighbour: previous, word: 'Previous' },
+  { neighbour: next, word: 'Next' },
+];
+---
+
+<BaseLayout title={title} description={summary} hasFooter={false}>
+  <div class="lesson" data-lesson={lesson.id} data-view="lesson">
+    <div class="theory">
+      <article>
+        <p class="place">
+          <a href="/curriculum">
+            {moduleNumber} {MODULES[moduleIndex]?.title}
+          </a>{' '}
+          / {order} of {lessonCount}
+        </p>
+        <h1>{title}</h1>
+        <p class="facts">
+          {minutes} minutes, {level}
+        </p>
+        <div class="prose">
+          <slot />
+        </div>
+      </article>
+      <nav aria-label="Lessons" class="neighbours">
+        {neighbours.map(
+          ({ neighbour, word }) =>
+            neighbour !== null && (
+              <p class={word.toLowerCase()}>
+                <span>{word}</span>
+                {neighbour.href === null ? (
+                  <span>{neighbour.title} (coming soon)</span>
+                ) : (
+                  <a href={neighbour.href}>{neighbour.title}</a>
+                )}
+              </p>
+            ),
+        )}
+      </nav>
+      <SiteFooter />
+    </div>
+    <div class="workspace">
+      <slot name="workspace" />
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .lesson {
+    --theory-share: 42%;
+  }
+
+  article {
+    padding: 1.5rem;
+  }
+
+  .place,
+  .facts {
+    color: var(--color-muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    line-height: var(--text-label--line-height);
+  }
+
+  .place a {
+    padding: 0.5rem 0;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .place a:hover {
+    color: var(--color-text);
+  }
+
+  h1 {
+    margin-top: 1rem;
+    font-family: var(--font-mono);
+    font-size: var(--text-heading);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: var(--text-heading--line-height);
+    text-wrap: balance;
+  }
+
+  .facts {
+    margin-top: 0.5rem;
+  }
+
+  .prose {
+    margin-top: 2rem;
+  }
+
+  .neighbours {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 2rem;
+    padding: 1.5rem;
+    border-top: 1px solid var(--color-line);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+  }
+
+  .neighbours span:first-child {
+    display: block;
+    color: var(--color-faint);
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    line-height: var(--text-label--line-height);
+  }
+
+  .neighbours a {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .neighbours .next {
+    margin-left: auto;
+    text-align: right;
+  }
+
+  /* One column. The bar at the bottom, which needs JavaScript, chooses what is shown. */
+  @media (width < 64rem) {
+    .theory {
+      /* Room for the bar. */
+      padding-bottom: 44px;
+    }
+
+    .workspace {
+      position: fixed;
+      inset: var(--header-height) 0 44px;
+      z-index: 20;
+      background: var(--color-base);
+      visibility: hidden;
+    }
+
+    .lesson:not([data-view='lesson']) .workspace {
+      visibility: visible;
+    }
+
+    .lesson:not([data-view='lesson']) .theory {
+      visibility: hidden;
+    }
+  }
+
+  @media (width >= 64rem) {
+    .lesson {
+      display: grid;
+      /* The machine view needs 37.25rem to show its text at a readable size. */
+      grid-template-columns: minmax(0, var(--theory-share)) minmax(37.75rem, 1fr);
+    }
+
+    .workspace {
+      position: sticky;
+      top: var(--header-height);
+      height: calc(100dvh - var(--header-height));
+    }
+  }
+</style>

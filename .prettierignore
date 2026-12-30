@@ -7,3 +7,5 @@ package-lock.json
 docs
 CLAUDE.md
 README.md
+# Prettier splits a paragraph where a line starts with <Term>.
+src/content/lessons

@@ -164,12 +164,14 @@ Components available in every lesson without importing:
 
 | Component | Use |
 |---|---|
-| `<CommandBlock command="..." />` | A command to run. Inserts at the prompt. |
-| `<Output>` | Sample output to discuss, not run |
+| `<CommandBlock command="..." />` | A command to run. Inserts at the prompt. With `isLocal`, for the student's own computer, it can only be copied. |
+| `<Output text={`...`} />` | Output to discuss. A test checks that the commands of the lesson print it, line for line. |
 | `<Callout kind="note / careful / mistake">` | A short aside. At most two per lesson. |
-| `<Compare>` | Two things side by side |
-| `<Term id="image">image</Term>` | Glossary definition |
+| `<Compare leftTitle="..." rightTitle="...">` | Two things side by side, in the slots `left` and `right` |
+| `<Term id="image">image</Term>` | Glossary definition. Once per term, where it first appears |
 | `<TryLocally>` | The "Try it on your own computer" section |
+
+While the site is built, `src/content/check-lesson.ts` checks what the header alone cannot show: the sections of chapter 1, the order and title from chapter 2 (`src/config/curriculum.ts`), the lab, the scene, the terms and the commands. Prettier leaves lesson files alone, because it splits a paragraph where a line starts with `<Term>`.
 
 ```ts title="src/content.config.ts"
 import { glob } from 'astro/loaders';
@@ -217,7 +219,8 @@ const glossary = defineCollection({
   loader: glob({ base: './src/content/glossary', pattern: '*.md' }),
   schema: z.object({
     term: z.string(),
-    definition: z.string().max(200),
+    // One or two whole sentences.
+    definition: z.string().min(20).max(200).endsWith('.'),
   }),
 });
 
@@ -278,7 +281,7 @@ export const MODULES: readonly ModuleInfo[] = [
 ## 4. Lab file
 
 ```ts title="src/labs/lab-types.ts"
-import type { Machine } from '../engine/types/machine';
+import type { Machine } from '@/engine';
 
 export interface LabDefinition {
   /** Matches "labId" in the lesson. */
@@ -286,9 +289,9 @@ export interface LabDefinition {
   title: string;
   /** Builds the computer the student starts with. */
   createStartingMachine: (nowMs: number) => Machine;
-  tasks: LabTask[];
+  tasks: readonly LabTask[];
   /** Commands that solve the lab. A test runs them to prove it can be finished. */
-  solution: string[];
+  solution: readonly string[];
 }
 
 export interface LabTask {
@@ -296,7 +299,7 @@ export interface LabTask {
   /** Says what to achieve, not which command to type. */
   instruction: string;
   /** From a gentle push to nearly the answer. Two or three. */
-  hints: string[];
+  hints: readonly string[];
   isDone: (progress: LabProgress) => boolean;
 }
 
@@ -315,10 +318,10 @@ export interface CommandRecord {
 ```
 
 ```ts title="src/labs/05-storage/first-volume.lab.ts"
-import { createMachine } from '../../engine/state/create-machine';
+import { createMachine } from '@/engine';
 import type { LabDefinition } from '../lab-types';
 
-export const firstVolumeLab: LabDefinition = {
+export const lab: LabDefinition = {
   id: 'storage/first-volume',
   title: 'Create a volume',
   createStartingMachine: (nowMs) => createMachine('storage/first-volume', nowMs),
@@ -336,6 +339,8 @@ export const firstVolumeLab: LabDefinition = {
   solution: ['docker volume create appdata'],
 };
 ```
+
+Every lab file exports its lab as `lab`, and `load-lab.ts` finds it by its ID. No list needs to be kept.
 
 ### Rules for tasks
 

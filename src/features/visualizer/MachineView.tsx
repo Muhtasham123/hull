@@ -31,7 +31,10 @@ export interface MachineViewProps {
   onSelect: PlaybackFollower['selectObject'];
 }
 
-/** The picture of the machine. On a narrow screen it scrolls, so that its text stays readable. */
+/**
+ * The picture of the machine, as large as fits the room it is given. In a small room it
+ * scrolls, so that its text stays readable.
+ */
 export function MachineView({ onSelect }: MachineViewProps) {
   const graph = useMachineViewStore((state) => state.graph);
   const motions = useMachineViewStore((state) => state.motions);
@@ -39,8 +42,9 @@ export function MachineView({ onSelect }: MachineViewProps) {
   // While a command plays, the note would tell the student to do what they just did.
   const isBusy = useWorkspaceStore(isPlanRunning);
   return (
-    <div className="overflow-x-auto">
-      <div className="relative min-w-148.5">
+    <div className="@container-size h-full overflow-auto">
+      {/* As wide as its height allows: the drawing is 1200 by 720. */}
+      <div className="relative mx-auto w-[min(100cqw,100cqh*5/3)] min-w-148.5">
         <MachinePicture graph={graph} motions={motions} />
         <ObjectList graph={graph} selectedId={selectedId} onSelect={onSelect} />
         {isEmpty(graph) && !isBusy && <EmptyNote />}
@@ -55,9 +59,9 @@ function isEmpty({ nodes }: SceneGraph): boolean {
 
 function EmptyNote() {
   return (
-    <p className="pointer-events-none absolute inset-x-0 top-1/2 px-8 text-center text-small text-muted">
-      Nothing here yet. Pull your first image:{' '}
-      <code className="font-mono text-text">docker pull alpine</code>
+    // Inside the box of the host, and on a phone in the part that shows without scrolling.
+    <p className="pointer-events-none absolute top-2/5 left-[17%] w-52 text-small text-balance text-muted sm:right-[4%] sm:w-auto sm:text-center">
+      Nothing here yet. Run a command in the shell, and watch here what it does.
     </p>
   );
 }

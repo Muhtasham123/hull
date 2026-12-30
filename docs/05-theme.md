@@ -110,6 +110,9 @@ This file is the single source for every color, size and font. Components never 
 @import './tokens.css';
 @import './prose.css';
 
+/* A window with room to spare. Many laptops have less, and the shell needs the rows. */
+@custom-variant tall (@media (min-height: 48rem));
+
 @layer base {
   html {
     color-scheme: dark;
@@ -193,6 +196,11 @@ This file is the single source for every color, size and font. Components never 
 
 .prose > * + * {
   margin-top: 1.25rem;
+}
+
+/* The meaning of a term opens over the text and stays within the width of its paragraph. */
+.prose > * {
+  position: relative;
 }
 
 .prose :is(h2, h3) {
@@ -360,8 +368,9 @@ Spacing follows Tailwind's 4 px steps. Use 8, 12, 16, 24, 32, 48 and 80 px. Pane
 
 - The theory scrolls. The workspace stays in place and fills the height under the header.
 - Default split: 42% theory, 58% workspace. The dividers can be dragged, and moved with the arrow keys.
+- The machine view gets 64% of the height, and 56% in a window lower than 768 px. There the lines around the shell are tighter too, so that at least five rows are left for it.
 - Below 1024 px the page becomes one column, and a bar at the bottom switches between Lesson, Machine and Shell.
-- The playground uses the full width for the workspace.
+- The playground uses the full width for the workspace. Its inspector is below the controls, and on a narrow screen over the picture, as in a lesson.
 
 ### Home page
 
@@ -399,7 +408,7 @@ Only the 40 px and 44 px heights above are allowed for controls, so touch target
 | Hint | `info` |
 | Cursor | Accent block, steady. No blinking. |
 
-A small "Simulated" label sits in the panel's title bar and links to the About page. Until that page exists (phase 4), it is a plain badge.
+A small "Simulated" label sits in the panel's title bar and links to the About page.
 
 A line under the shell always says how to leave it by keyboard: Esc, then Tab. Tab alone completes a command.
 
@@ -414,7 +423,7 @@ The terminal's 16 ANSI colors map to the tokens: red to `error`, green to `succe
 - Talk to the student as "you". Short sentences, common words.
 - Explain a term the first time it appears.
 - Errors say what happened and what to do next. No apologies, no jokes at the student's expense.
-- Empty areas say how to fill them. An empty machine shows: "Nothing here yet. Pull your first image: `docker pull alpine`".
+- Empty areas say how to fill them. An empty machine shows: "Nothing here yet. Run a command in the shell, and watch here what it does." It names no command, because the page around it often suggests one.
 
 ## 9. Check before calling a screen finished
 

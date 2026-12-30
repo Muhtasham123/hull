@@ -1,0 +1,37 @@
+import { applyEvents, planLine } from '@/engine';
+import { findDoneTasks } from './find-done-tasks';
+import type { CommandRecord, LabDefinition } from './lab-types';
+
+/**
+ * Runs lines in a lab as the page does, and returns the IDs of the tasks that were done
+ * after any step. Without lines it runs the lab's own solution.
+ */
+export function solveLab(
+  lab: LabDefinition,
+  nowMs: number,
+  lines: readonly string[] = lab.solution,
+): Set<string> {
+  const startingMachine = lab.createStartingMachine(nowMs);
+  const history: CommandRecord[] = [];
+  const doneTaskIds = new Set<string>();
+  let machine = startingMachine;
+  let currentMs = nowMs;
+
+  function noteDoneTasks(): void {
+    for (const taskId of findDoneTasks(lab, { machine, startingMachine, history })) {
+      doneTaskIds.add(taskId);
+    }
+  }
+
+  for (const line of lines) {
+    const plan = planLine(line, machine, currentMs);
+    for (const step of plan.steps) {
+      machine = applyEvents(machine, step.events);
+      currentMs += step.durationMs;
+      noteDoneTasks();
+    }
+    history.push({ line, exitCode: plan.exitCode });
+    noteDoneTasks();
+  }
+  return doneTaskIds;
+}

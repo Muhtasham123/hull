@@ -51,7 +51,7 @@ Each layer may only import from layers below it. ESLint enforces the important o
 |---|---|---|---|---|
 | 6 | Pages | `src/pages`, `src/layouts` | Everything below | |
 | 5 | Content | `src/content`, `src/labs` | Engine types, workspace component | How the workspace is built |
-| 4 | Features | `src/features` | Stores, engine, shared components | Pages, content |
+| 4 | Features | `src/features` | Stores, engine, shared components, and labs only through `labs/load-lab.ts` and `labs/lab-types.ts` | Pages, lesson text |
 | 3 | Stores | `src/stores` | Engine | React components |
 | 2 | Shared components | `src/components` | Only their own props | Engine, stores, features |
 | 1 | Engine | `src/engine` | Nothing but TypeScript, `immer` and `yaml` | React, the browser, the DOM, time, randomness |
@@ -125,12 +125,12 @@ A restart policy works the same way. When the main process ends by itself, `cont
 |---|---|---|---|
 | Machine: images, containers, networks, volumes, files, shell sessions | `workspace-store` | Yes, per lab | Changed only by applying events |
 | Current plan, snapshots, playback state | `workspace-store` | No | A reload lands on the last completed step |
-| Lab task results and command history | `workspace-store` | History only | Task results are worked out from the machine |
+| Command history, and finished lines with their exit codes | `workspace-store` | History only | `features/lab/follow-lab.ts` works out the finished tasks from the machine after every step |
 | Finished lessons and tasks, last lesson | `progress-store` | Yes | |
 | Speed, step mode, text size, reduced motion choice | `settings-store` | Yes | |
-| Text on the terminal screen | xterm.js | No | On reload the shell prints a short "session restored" line |
+| Text on the terminal screen | xterm.js | No | On reload the shell prints "Welcome back. Your machine is as you left it." |
 
-**Saved data** goes through `src/lib/storage.ts`, which is the only file allowed to touch `localStorage`. It adds a version number, checks the shape with a schema when loading, and falls back to defaults if data is missing, damaged or storage is blocked. Formats are in [08-simulator-spec.md, section 12](08-simulator-spec.md#12-saved-data).
+**Saved data** goes through `src/lib/storage.ts`, which is the only file allowed to touch `localStorage`. It adds a version number, checks the shape with a schema when loading, and tells the caller whether the data is missing, damaged or blocked, so that it can go on with defaults. Formats are in [08-simulator-spec.md, section 12](08-simulator-spec.md#12-saved-data).
 
 ## 8. The machine view
 
@@ -145,7 +145,8 @@ React draws the scene as SVG and Motion plays the cues. Details are in [09-anima
 
 - A **lesson** is an MDX file with a checked header (title, module, order, lab, scene). See [10-curriculum.md](10-curriculum.md).
 - A **lab** is a TypeScript file: starting machine, starting files, tasks and hints. A task has a function that looks at the machine and answers yes or no. It checks the **result**, so any correct route counts.
-- A lesson names its lab. The page passes only the lab ID to the workspace, which loads that lab's file on demand.
+- A lesson names its lab. The page passes only the lab ID to the workspace, which loads that lab's file on demand through `labs/load-lab.ts`.
+- A lesson is checked while the site is built (`content/check-lesson.ts`). A missing section, lab, scene, glossary term or command stops the build and names the lesson.
 
 ## 10. Loading and performance
 
@@ -163,6 +164,7 @@ React draws the scene as SVG and Motion plays the cues. Details are in [09-anima
 | Unsupported feature | `docker plugin install` | A normal plan: "This simulator does not support `docker plugin install` yet." plus a hint that names something that works in the open shell. Exit code 1. |
 | Bug in our code | Reducer gets an unknown container ID | The engine throws. The workspace error boundary shows "The simulator hit a bug" with a Reset lab button. The page text keeps working. |
 | Storage blocked | Private browsing | A single notice, then everything runs without saving |
+| Saved progress damaged | A half-written value | The same notice. The data is left alone until the student presses "Start again with no progress" |
 
 ## 12. Security
 

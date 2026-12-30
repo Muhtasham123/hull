@@ -11,7 +11,7 @@ describe('the hint under a "not supported" message', () => {
   it('names a command that works on the host', () => {
     const session = new LineSession();
     expect(hintAfter(session, 'docker plugin install x')).toBe(
-      'hint: type docker --help to see the commands Docker has.',
+      'hint: the Commands page, in the menu at the top, lists everything that works here.',
     );
 
     const help = session.run('docker --help');

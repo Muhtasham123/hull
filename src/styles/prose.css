@@ -7,6 +7,11 @@
   margin-top: 1.25rem;
 }
 
+/* The meaning of a term opens over the text and stays within the width of its paragraph. */
+.prose > * {
+  position: relative;
+}
+
 .prose :is(h2, h3) {
   font-family: var(--font-mono);
   font-weight: 700;

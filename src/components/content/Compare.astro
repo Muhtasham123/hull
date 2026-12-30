@@ -1,0 +1,44 @@
+---
+/**
+ * Two things side by side. The texts go into the slots "left" and "right". The titles need
+ * other names, because in MDX a slot hides the prop with the same name.
+ */
+interface Props {
+  leftTitle: string;
+  rightTitle: string;
+}
+
+const { leftTitle, rightTitle } = Astro.props;
+---
+
+<div class="compare">
+  <section aria-label={leftTitle}>
+    <p class="name">{leftTitle}</p>
+    <slot name="left" />
+  </section>
+  <section aria-label={rightTitle}>
+    <p class="name">{rightTitle}</p>
+    <slot name="right" />
+  </section>
+</div>
+
+<style>
+  .compare {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 1px;
+    border: 1px solid var(--color-line);
+    background: var(--color-line);
+  }
+
+  section {
+    padding: 1rem;
+    background: var(--color-base);
+  }
+
+  .name {
+    margin-bottom: 0.5rem;
+    font-family: var(--font-mono);
+    font-weight: 700;
+  }
+</style>

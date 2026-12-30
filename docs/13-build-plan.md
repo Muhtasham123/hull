@@ -91,16 +91,16 @@ Every phase starts on a new branch from an up-to-date `main` and ends with a mer
 
 ## Phase 4. Site and first lessons (release 0.1)
 
-- [ ] Content collections, lesson page, layout with movable dividers, phone layout
-- [ ] Home, curriculum, commands, glossary, about, 404
-- [ ] Link the command reference page in the hint under "This simulator does not support ..." (`src/engine/commands/docker/errors.ts`). Until then it names `docker --help`
-- [ ] Content components
-- [ ] Lab loader, task list, hints, reset
-- [ ] Progress and settings, saved safely
+- [x] Content collections, lesson page, layout with movable dividers, phone layout
+- [x] Home, curriculum, commands, glossary, about, 404
+- [x] Link the command reference page in the hint under "This simulator does not support ..." (`src/engine/commands/docker/errors.ts`)
+- [x] Content components
+- [x] Lab loader, task list, hints, reset
+- [x] Progress and settings, saved safely
 - [ ] Kernel scene (simple version) and Network scene (one container and the host)
-- [ ] 19 lessons: modules 1 to 3
+- [ ] 19 lessons: modules 1 to 3 (written: `foundations/first-container`)
 - [ ] Glossary terms used in them
-- [ ] Journeys 1 to 7 and 10 to 13
+- [x] Journeys 1 to 7 and 10 to 13
 
 **Finished when** three people who do not know Docker finish module 1 without help.
 

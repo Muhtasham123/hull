@@ -1,0 +1,115 @@
+---
+import { getCollection } from 'astro:content';
+import { listModules } from '@/content/list-lessons';
+import TextLayout from '@/layouts/text-layout.astro';
+
+const lessons = await getCollection('lessons');
+const modules = listModules(lessons.map(({ id }) => id));
+---
+
+<TextLayout
+  title="Curriculum"
+  description="Nine modules that teach Docker from zero to advanced, in 61 short lessons with a lab in almost every one."
+>
+  <p class="lead">
+    Nine modules, from your first container to running for real. Take them in order, or open the one
+    you need. More lessons are being written.
+  </p>
+  {modules.map((module) => (
+    <section aria-labelledby={module.id}>
+      <h2 id={module.id}>
+        <span class="number">{module.number}</span> {module.title}
+      </h2>
+      <p class="summary">{module.summary}</p>
+      <ol>
+        {module.lessons.map((lesson) => (
+          <li>
+            {lesson.href === null ? (
+              <>
+                <span class="waiting">{lesson.title}</span>
+                <span class="state">Coming soon</span>
+              </>
+            ) : (
+              <>
+                <a href={lesson.href}>{lesson.title}</a>
+                <span class="state" data-lesson-mark={lesson.id} />
+              </>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
+  ))}
+</TextLayout>
+
+<script>
+  import { showLessonMarks } from '@/features/progress/show-progress';
+
+  showLessonMarks(document);
+</script>
+
+<style>
+  .lead,
+  .summary {
+    color: var(--color-muted);
+  }
+
+  section {
+    margin-top: 3rem;
+  }
+
+  h2 {
+    font-family: var(--font-mono);
+    font-size: var(--text-title);
+    font-weight: 700;
+    line-height: var(--text-title--line-height);
+  }
+
+  .number {
+    color: var(--color-faint);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .summary {
+    margin-top: 0.25rem;
+  }
+
+  ol {
+    margin-top: 1rem;
+    border-top: 1px solid var(--color-line);
+  }
+
+  li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  a {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  a:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  .waiting {
+    color: var(--color-muted);
+  }
+
+  .state {
+    flex-shrink: 0;
+    color: var(--color-faint);
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    line-height: var(--text-label--line-height);
+  }
+
+  .state[data-done] {
+    color: var(--color-success);
+  }
+</style>

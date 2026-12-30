@@ -24,11 +24,11 @@ test('plays docker run from start to finish and ends with what docker ps lists',
   await expect(machine.image('nginx', 'latest')).toBeVisible();
 
   await shell.clear();
-  const [, header = '', ...rows] = await shell.run(
-    'docker ps --format "table {{.Names}}\\t{{.Ports}}"',
-  );
-  expect(header).toMatch(/^NAMES +PORTS$/);
-  const [name = '', ports] = (rows[0] ?? '').split(/ {2,}/);
+  const screen = await shell.run('docker ps --format "table {{.Names}}\\t{{.Ports}}"');
+  // The typed line may need two rows, so the table is found by its header.
+  const headerIndex = screen.findIndex((row) => /^NAMES +PORTS$/.test(row));
+  expect(headerIndex).toBeGreaterThan(0);
+  const [name = '', ports] = (screen[headerIndex + 1] ?? '').split(/ {2,}/);
   expect(ports).toContain('0.0.0.0:8080->80/tcp');
   const container = machine.container(name);
   await expect(container).toHaveAccessibleName(/running.*8080:80/);
@@ -249,13 +249,22 @@ test('has no accessibility problems that axe can find, in both scenes', async ({
   }
 });
 
-for (const width of [320, 1024, 1440]) {
+for (const width of [320, 1023, 1024, 1440]) {
   test(`fits a page of ${String(width)} pixels`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await shell.run('docker run -d --name web -p 8080:80 nginx:alpine');
     const widths = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
     expect(widths).toEqual([width, width]);
 
+    if (width < 1024) {
+      await expect(machine.container('web')).not.toBeVisible();
+      await page
+        .getByRole('group', { name: 'View' })
+        .getByRole('button', { name: /^Machine/ })
+        .click();
+      // The picture keeps most of a phone, and nothing empty takes room from it.
+      await expect(page.getByText('Select an object in the picture')).toHaveCount(0);
+    }
     await machine.container('web').click();
     const inspector = page.getByRole('heading', { name: 'Container web' }).locator('../../..');
     expect(await inspector.evaluate((part) => part.scrollWidth - part.clientWidth)).toBe(0);
