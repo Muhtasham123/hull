@@ -23,7 +23,9 @@ async function tabTo(page: Page, wanted: ReturnType<Page['getByRole']>): Promise
   await expect(wanted).toBeFocused();
 }
 
-test('goes from the home page to a first container, and on to the lesson', async ({ page }) => {
+test('goes from the home page to a first container, and on to the first lesson', async ({
+  page,
+}) => {
   const shell = new ShellPage(page);
   await page.goto('/');
   await shell.waitForPrompt(`${HOST_PROMPT} ${COMMAND}`);
@@ -35,8 +37,8 @@ test('goes from the home page to a first container, and on to the lesson', async
   await lesson.machine.waitUntilStill();
   await expect(lesson.machine.container(/^container .*exited \(0\)/)).toHaveCount(1);
 
-  await page.getByRole('link', { name: 'Start with your first container' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your first container');
+  await page.getByRole('link', { name: 'Start with the first lesson' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Why containers exist');
   await lesson.shell.waitForPrompt();
 });
 

@@ -1511,6 +1511,8 @@ All keys start with `hull:`. Every value is wrapped as `{ "version": 1, "data": 
 | `hull:settings` | `{ speed: 0.5 \| 1 \| 2 \| "instant", isStepMode, terminalFontSize, motion: "system" \| "reduced" \| "full" }` |
 | `hull:lab:<labId>` | `{ machine, commandHistory, savedAtMs }`. The five most recently used labs are kept. A lesson without a lab uses its lesson ID, the playground uses `playground`, and the home page saves nothing. `savedAtMs` is the time of the simulated computer, so that it never runs backwards. |
 
+A lesson is complete once every task of its lab is done. A lesson without a lab is complete once the student has come to the end of its text.
+
 If the version is older, run a migration. Settings and labs that do not match their schema, or a machine that breaks a rule of section 1, are ignored and replaced. Damaged progress is not replaced, because it may be the only trace of the student's work: the site works, says that progress will not be saved, and offers to start again with no progress. Changing the shape of `Machine` means raising the version of `hull:lab` and dropping old copies; labs are short, so no migration is needed.
 
 ## 13. Public functions

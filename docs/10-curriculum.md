@@ -15,6 +15,8 @@ Every lesson takes 8 to 15 minutes and follows the same path:
 7. **Try it on your own computer.** The same thing with real Docker, and any difference from the simulator.
 8. **Remember.** Three sentences at most.
 
+A lesson without a command and a lab, such as `foundations/why-containers`, leaves out steps 3, 5 and 6. It is complete once the student has come to the end of the text.
+
 A new command always comes after the problem it solves, never as a list to memorise.
 
 ## 2. Modules and lessons

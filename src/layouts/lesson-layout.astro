@@ -29,7 +29,12 @@ const neighbours = [
 ---
 
 <BaseLayout title={title} description={summary} hasFooter={false}>
-  <div class="lesson" data-lesson={lesson.id} data-view="lesson">
+  <div
+    class="lesson"
+    data-lesson={lesson.id}
+    data-has-lab={lesson.data.labId !== null}
+    data-view="lesson"
+  >
     <div class="theory">
       <article>
         <p class="place">
@@ -46,7 +51,7 @@ const neighbours = [
           <slot />
         </div>
       </article>
-      <nav aria-label="Lessons" class="neighbours">
+      <nav aria-label="Lessons" class="neighbours" data-end-of-text>
         {neighbours.map(
           ({ neighbour, word }) =>
             neighbour !== null && (

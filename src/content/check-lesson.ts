@@ -28,8 +28,9 @@ export interface LessonSurroundings {
 }
 
 /** The path every lesson follows. The problem comes first and has no heading. */
-const SECTIONS = ['The idea', 'See it', 'How it works', 'Break it', 'Lab'];
-const LAST_SECTION = 'Remember';
+const SECTIONS = ['The idea', 'See it', 'How it works', 'Break it', 'Lab', 'Remember'];
+/** A lesson without a lab has no command either, so there is nothing to see or to break. */
+const SECTIONS_WITHOUT_LAB = ['The idea', 'How it works', 'Remember'];
 const MOST_CALLOUTS = 2;
 
 /** Everything that is wrong with a lesson, in words. Empty when it can be published. */
@@ -82,9 +83,7 @@ function checkSections({ body, labId }: LessonToCheck): string[] {
   if (body.trimStart().startsWith('#')) {
     problems.push('the lesson must start with the problem, before the first heading');
   }
-  const wanted = [...SECTIONS, LAST_SECTION].filter(
-    (section) => section !== 'Lab' || labId !== null,
-  );
+  const wanted = labId === null ? SECTIONS_WITHOUT_LAB : SECTIONS;
   for (const section of wanted) {
     if (!headings.includes(section)) {
       problems.push(`the section "## ${section}" is missing`);

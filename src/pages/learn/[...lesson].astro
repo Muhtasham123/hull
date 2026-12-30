@@ -66,11 +66,17 @@ const sceneId = BUILT_SCENES.find((scene) => scene === lesson.data.scene) ?? 'ov
 </LessonLayout>
 
 <script>
+  import { finishByReading } from '@/features/progress/finish-by-reading';
   import { useProgressStore } from '@/stores/progress-store';
 
-  const lessonId = document.querySelector<HTMLElement>('[data-lesson]')?.dataset['lesson'];
+  const lesson = document.querySelector<HTMLElement>('[data-lesson]');
+  const lessonId = lesson?.dataset['lesson'];
+  const endOfText = lesson?.querySelector('[data-end-of-text]');
   if (lessonId !== undefined) {
     useProgressStore.getState().openLesson(lessonId);
+    if (lesson?.dataset['hasLab'] === 'false' && endOfText) {
+      finishByReading(lessonId, endOfText);
+    }
   }
 </script>
 
