@@ -1,0 +1,157 @@
+---
+title: Containers and virtual machines
+summary: Both keep programs apart. Find out what a container shares with the computer, and a virtual machine does not.
+module: foundations
+order: 3
+minutes: 12
+level: beginner
+scene: kernel
+labId: foundations/containers-vs-vms
+commands: ['docker run', 'uname']
+---
+
+People often say that a container is a small computer inside your computer. But a computer needs a
+while to start, and your first container was done after a moment.
+
+So that description cannot be right. The difference decides where a container can run, and how well
+it keeps programs apart.
+
+## The idea
+
+Every computer has an <Term id="operating-system">operating system</Term>, such as Windows, macOS
+or Linux. The innermost part of it is the <Term id="kernel">kernel</Term>. It decides which program
+may use the processor, the memory and the disk. A program never takes these by itself. It asks the
+kernel.
+
+A program that is running is called a <Term id="process">process</Term>.
+
+<Compare leftTitle="Virtual machine" rightTitle="Container">
+  <Fragment slot="left">
+    A <Term id="virtual-machine">virtual machine</Term> is a whole computer made of software. It
+    starts an operating system of its own, **with its own kernel**.
+  </Fragment>
+  <Fragment slot="right">
+    A container is a process, or a few of them, on a computer that is already running. It has files
+    and a network of its own, but **it uses the kernel of that computer**.
+  </Fragment>
+</Compare>
+
+A virtual machine must start a whole operating system first. A container starts only a program.
+That is why it is so quick, and why it needs less memory.
+
+## See it
+
+The picture of this lesson opens at **Kernel**. The kernel lies at the bottom. The processes of the
+computer stand on it: `bash`, which is your shell, and `dockerd`, which is the Docker daemon. On a
+small screen, scroll down in the picture to find the kernel.
+
+The command `uname` asks the kernel for its name and version. With `-a` it prints everything it
+knows. Ask on the computer first:
+
+<CommandBlock command="uname -a" />
+
+Now ask the same question inside a container. After the name of the image, you can say which
+program the container runs:
+
+<CommandBlock command="docker run alpine uname -a" />
+
+The image `alpine` holds the files of a very small Linux system. Watch the picture:
+
+1. Docker makes a container. It gets a box of its own, above the same kernel.
+2. The process `uname` starts inside the box and asks the kernel.
+3. The process ends. The box stays, but no process is left in it. That is a stopped container.
+
+It goes by fast. Turn on **Step mode** and press **Replay** to go through it one step at a time.
+
+## How it works
+
+Compare the two answers. This one came from the computer:
+
+<Output
+  text={`Linux hull 6.18.44-fc-v5796 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux`}
+/>
+
+And this one came from the container, after the lines about the download:
+
+<Output
+  text={`Linux 8eaf393d0cb9 6.18.44-fc-v5796 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 Linux`}
+/>
+
+- **`Linux`** is the name of the kernel.
+- **The second word** is the name of the computer. The container has a name of its own, which is its
+  ID. Yours can be a different one.
+- **`6.18.44-fc-v5796`** is the version of the kernel. It is the same in both answers.
+- **The rest** says when the kernel was built and for which kind of processor. The end differs
+  a little, because each `uname` program writes it in its own way.
+
+There is only one kernel. The files in the container are different, and even its `uname` program is
+another one. But when that program asks the kernel, the kernel of the computer answers. An image
+has no kernel in it.
+
+### What follows from that
+
+- **A Linux container needs a Linux kernel.** There are also Windows containers, which need
+  Windows. This course uses Linux containers.
+- **The wall between containers is thinner.** All of them depend on one kernel, so a security hole
+  in the kernel can affect them all. Virtual machines share no kernel, so they keep programs apart
+  more strictly.
+
+### On Windows and on a Mac
+
+Windows and macOS have no Linux kernel. So how can they run Linux containers?
+
+Docker Desktop, the version of Docker for these computers, starts one small Linux virtual machine
+in the background. All your Linux containers run inside it. They share the kernel of **that virtual
+machine**, not the kernel of Windows or macOS.
+
+So it is often not one or the other. Many containers in the world run inside a virtual machine.
+
+## Break it
+
+People often forget the name of the image:
+
+<CommandBlock command="docker run uname -a" />
+
+<Output
+  text={`Unable to find image 'uname:latest' locally
+docker: Error response from daemon: pull access denied for uname, repository does not exist or may require 'docker login'
+
+Run 'docker run --help' for more information`}
+/>
+
+You have seen this message before, when a letter was missing. Here nothing is spelled wrong. The
+name in the message, `uname`, tells you what happened: Docker took your program for an image.
+
+The order is always the same: `docker run`, then the image, then the program and its options.
+
+## Lab
+
+You will show that all of them use one kernel: the computer and two containers from different
+images. If you ran the first two commands on this page, two tasks are done already.
+
+For the last task, look at the version in the answer. The image `ubuntu` holds the files of a much
+larger Linux system. Does it bring a kernel of its own?
+
+<TryLocally>
+
+Ask a container on your own computer. With `-r`, `uname` prints only the version of the kernel:
+
+<CommandBlock command="docker run alpine uname -r" isLocal />
+
+Then compare it with the kernel of your computer. How you do that depends on the computer:
+
+- **Linux:** type `uname -r` in the shell. With Docker Engine, the usual Docker for Linux, both
+  answers are the same.
+- **Mac:** type `uname -r` in Terminal. The answers differ. Terminal shows the kernel of macOS, and
+  the container shows the one of the small Linux virtual machine.
+- **Windows:** PowerShell has no `uname` command, so run only the command above. Often the answer
+  contains `WSL2`. That is the part of Windows that runs the small Linux virtual machine. To see the
+  version of Windows itself, type `winver`. It opens a small window.
+
+</TryLocally>
+
+## Remember
+
+- A virtual machine starts its own operating system. A container is a process on a running one.
+- All containers on a computer share its kernel, whatever image they come from.
+- On Windows and Mac, Docker Desktop runs Linux containers inside a small Linux virtual machine.

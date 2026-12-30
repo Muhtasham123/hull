@@ -41,6 +41,8 @@ import type { PlaybackState } from './playback-state';
 export interface CommandRecord {
   line: string;
   exitCode: number;
+  /** False when it was typed into a shell inside a container. */
+  isOnHost: boolean;
 }
 
 /** What a workspace starts with, apart from the machine. Left out for a new machine. */
@@ -58,7 +60,7 @@ interface WorkspaceState extends PlaybackState {
   /** The finished lines, oldest first, for the few lab tasks that leave no trace. */
   commandRecords: readonly CommandRecord[];
   /** The line that is playing or attached now. */
-  runningLine: string | null;
+  runningLine: Pick<CommandRecord, 'line' | 'isOnHost'> | null;
   /** Lines typed into the host's shell, oldest first, as typed. */
   commandHistory: readonly string[];
   /** Lines typed into the open shell of a container. A new shell starts without any. */
@@ -253,7 +255,7 @@ function recordFinishedLine(state: WorkspaceState): Partial<WorkspaceState> {
   if (state.runningLine === null || state.playbackStatus !== 'idle') {
     return {};
   }
-  const record = { line: state.runningLine, exitCode: state.currentPlan?.exitCode ?? 0 };
+  const record = { ...state.runningLine, exitCode: state.currentPlan?.exitCode ?? 0 };
   return { commandRecords: [...state.commandRecords, record], runningLine: null };
 }
 
@@ -269,7 +271,7 @@ function runLine(state: WorkspaceState, line: string): Partial<WorkspaceState> {
   });
   return {
     ...startPlan(caughtUp, plan, nowMs),
-    runningLine: line,
+    runningLine: { line, isOnHost },
     commandHistory: isOnHost ? [...state.commandHistory, line] : state.commandHistory,
     containerHistory: isOnHost ? [] : [...state.containerHistory, line],
   };

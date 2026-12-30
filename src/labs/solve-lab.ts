@@ -24,13 +24,14 @@ export function solveLab(
   }
 
   for (const line of lines) {
+    const isOnHost = machine.sessions.length === 1;
     const plan = planLine(line, machine, currentMs);
     for (const step of plan.steps) {
       machine = applyEvents(machine, step.events);
       currentMs += step.durationMs;
       noteDoneTasks();
     }
-    history.push({ line, exitCode: plan.exitCode });
+    history.push({ line, exitCode: plan.exitCode, isOnHost });
     noteDoneTasks();
   }
   return doneTaskIds;

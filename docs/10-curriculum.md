@@ -316,6 +316,8 @@ export interface LabProgress {
 export interface CommandRecord {
   line: string;
   exitCode: number;
+  /** False when it was typed into a shell inside a container. */
+  isOnHost: boolean;
 }
 ```
 
