@@ -48,7 +48,7 @@ export function packageChanges(container: Container): Map<string, RecordedChange
   }
   const trees = hasLists ? [image.listFiles] : [];
   for (const name of installed) {
-    trees.push(filesOf(image, name));
+    trees.push(...filesOf(image, name));
   }
   for (const tree of trees) {
     for (const [path, change] of readChangedPaths(tree)) {
@@ -58,9 +58,9 @@ export function packageChanges(container: Container): Map<string, RecordedChange
   return changes;
 }
 
-function filesOf(image: ApkImage | AptImage, name: SimulatedPackage): string {
+function filesOf(image: ApkImage | AptImage, name: SimulatedPackage): readonly string[] {
   if ('summary' in image) {
-    return image.installFiles;
+    return [image.installFiles];
   }
-  return image.installFiles[name] ?? '';
+  return image.installFiles[name] ?? [];
 }

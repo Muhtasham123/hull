@@ -68,7 +68,8 @@ export const APT_NGINX: AptImage = {
     },
   },
   installFiles: {
-    'iputils-ping': `
+    'iputils-ping': [
+      `
 ~usr
  ~bin
   +ping
@@ -105,6 +106,7 @@ export const APT_NGINX: AptImage = {
    ~term.log
   ~dpkg.log
 `,
+    ],
   },
   versions: { curl: '8.14.1-2+deb13u7', 'iputils-ping': '3:20240905-3' },
   curlVersion: [
