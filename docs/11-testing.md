@@ -42,30 +42,40 @@ Helpers live in `src/engine/testing/`:
 
 ```ts title="src/labs/solve-lab.ts"
 import { applyEvents, planLine } from '@/engine';
+import { findDoneTasks } from './find-done-tasks';
 import type { CommandRecord, LabDefinition } from './lab-types';
 
-/** Runs a lab's solution and returns the IDs of the tasks it completed. */
-export function solveLab(lab: LabDefinition, nowMs: number): Set<string> {
+/**
+ * Runs lines in a lab as the page does, and returns the IDs of the tasks that were done
+ * after any step. Without lines it runs the lab's own solution.
+ */
+export function solveLab(
+  lab: LabDefinition,
+  nowMs: number,
+  lines: readonly string[] = lab.solution,
+): Set<string> {
   const startingMachine = lab.createStartingMachine(nowMs);
   const history: CommandRecord[] = [];
   const doneTaskIds = new Set<string>();
   let machine = startingMachine;
+  let currentMs = nowMs;
 
-  for (const line of lab.solution) {
-    const plan = planLine(line, machine, nowMs);
-    machine = applyEvents(
-      machine,
-      plan.steps.flatMap((step) => step.events),
-    );
-    history.push({ line, exitCode: plan.exitCode });
-
-    for (const task of lab.tasks) {
-      if (task.isDone({ machine, startingMachine, history })) {
-        doneTaskIds.add(task.id);
-      }
+  function noteDoneTasks(): void {
+    for (const taskId of findDoneTasks(lab, { machine, startingMachine, history })) {
+      doneTaskIds.add(taskId);
     }
   }
 
+  for (const line of lines) {
+    const plan = planLine(line, machine, currentMs);
+    for (const step of plan.steps) {
+      machine = applyEvents(machine, step.events);
+      currentMs += step.durationMs;
+      noteDoneTasks();
+    }
+    history.push({ line, exitCode: plan.exitCode });
+    noteDoneTasks();
+  }
   return doneTaskIds;
 }
 ```
