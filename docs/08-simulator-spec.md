@@ -1403,6 +1403,7 @@ The commands above are built, but these parts of them are not. Each one gives th
 | `which` inside a container | All of it |
 | `uname` | `-p`, `-i`, long options such as `--all`, and wrong options |
 | `sh -c` and `bash -c` | Pipes and redirection inside the quotes |
+| `>` and `>>` | A file the user may not write. A missing folder, or a folder in place of the file, gives the recorded error in bash, and is not supported in `sh` |
 | `export` inside a container | `-p`, `-n`, a name that has no value yet, `PWD`, `OLDPWD`, `SHLVL`, and a `PATH` that loses a folder |
 | Any shell | A variable for one command only, such as `X=5 env`, and `unset` |
 | `cd` | `cd -` |

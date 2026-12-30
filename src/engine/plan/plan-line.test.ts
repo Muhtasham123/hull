@@ -138,6 +138,27 @@ describe('planLine', () => {
     expect(session.run('echo x > /etc/x').text).toContain('does not support');
   });
 
+  it('refuses to write where bash cannot open the file, as recorded', () => {
+    const [block] = readRecordedBlocks(SHELLS).filter(
+      ({ command }) => command === 'bash --norc -i',
+    );
+    const session = new LineSession();
+    session.run('mkdir notes');
+    session.run('echo hi > list.txt');
+    const played = (block?.lines ?? [])
+      .filter((line) => line.startsWith('bash-5.2$ '))
+      .flatMap((line) => [
+        line,
+        ...session.run(line.replace('bash-5.2$ ', '')).text.trimEnd().split('\n'),
+      ]);
+    expect(played.length).toBeGreaterThan(8);
+    expect(played).toEqual(block?.lines);
+    // The command did not run, and nothing was made.
+    expect(session.run('docker pull alpine > nofolder/a').exitCode).toBe(1);
+    expect(session.run('ls').text.trim().split(/\s+/)).toEqual(['list.txt', 'notes']);
+    expect(Object.keys(session.machine.images)).toEqual([]);
+  });
+
   it('says what it cannot do after a command that keeps running', () => {
     const session = new LineSession();
     session.run('docker pull nginx:alpine');

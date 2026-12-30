@@ -2,7 +2,7 @@ import { planUnsupported } from '../commands/docker/errors';
 import { rememberLines } from '../commands/host/history';
 import { joinLines } from '../commands/shell-output';
 import { addExitCodeStep } from './exit-code-step';
-import { PlanBuilder } from './plan-builder';
+import { createLine, PlanBuilder } from './plan-builder';
 import type { Machine } from '../types/machine';
 import type { Attachment, CommandPlan, OutputLine } from '../types/plan';
 import { expandWords, expandWordToText } from '../shell/expansion';
@@ -149,7 +149,10 @@ class LineRunner {
     const words = expandWords(command.words, this.expansion());
     const routing = this.route(command, sink);
     for (const file of fileDestinations(routing)) {
-      this.writeFile(file, '', file.isAppend);
+      if (!this.writeFile(file, '', file.isAppend)) {
+        this.exitCode = 1;
+        return;
+      }
     }
     if (words.length === 0) {
       this.exitCode = 0;
@@ -268,7 +271,8 @@ class LineRunner {
     }
   }
 
-  private writeFile(file: FileDestination, text: string, isAppend: boolean): void {
+  /** False when the shell cannot open the file. It has said so, and the command must not run. */
+  private writeFile(file: FileDestination, text: string, isAppend: boolean): boolean {
     const result = writeRedirectedFile(
       this.shell().fileContext(this.nowMs + this.builder.elapsedMs),
       {
@@ -280,6 +284,14 @@ class LineRunner {
     if (result.kind === 'unsupported') {
       throw this.unsupported(`writing to ${file.typedPath}`);
     }
+    if (result.kind === 'refused') {
+      this.builder.addStep({
+        title: 'Error',
+        narration: 'The shell cannot open that file, so it does not run the command.',
+        output: [createLine(result.message, 'error', 'stderr')],
+      });
+      return false;
+    }
     if (result.events.length > 0) {
       this.builder.addStep({
         title: `Write ${file.typedPath}`,
@@ -287,6 +299,7 @@ class LineRunner {
         events: result.events,
       });
     }
+    return true;
   }
 
   private expansion(): ExpansionContext {
