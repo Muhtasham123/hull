@@ -15,12 +15,15 @@ export { suggestCompletions } from './suggest/suggest-completions';
 export { getPrompt, getPromptParts } from './shell/prompt';
 export { readUnfinishedLine } from './shell/unfinished-line';
 export { rememberLines } from './commands/host/history';
+export { HOST_KERNEL } from './behaviours/host-kernel';
+export { hostPidOf, listLastingProcesses } from './behaviours/processes';
 export { listCommands } from './commands/command-list';
 export { formatDecimalSize } from './format/size';
 export { assertMachineIsValid } from './testing/assert-machine-is-valid';
 
 export type { Completion } from './suggest/suggest-completions';
 export type { CommandList, DockerCommandReference, OptionReference } from './commands/command-list';
+export type { ContainerProcess } from './behaviours/processes';
 export type { PromptPart } from './shell/prompt';
 export type {
   Attachment,

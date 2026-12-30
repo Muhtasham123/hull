@@ -27,6 +27,7 @@ import { printfCommand } from './printf';
 import { pwdCommand } from './pwd';
 import { rmCommand } from './rm';
 import { touchCommand } from './touch';
+import { unameCommand } from './uname';
 import { whoamiCommand } from './whoami';
 
 /** "true" and "false" print nothing and only set the exit code. */
@@ -60,6 +61,7 @@ export const HOST_COMMANDS: readonly ShellCommand[] = [
   pwdCommand,
   rmCommand,
   touchCommand,
+  unameCommand,
   whoamiCommand,
   grepCommand,
   headCommand,
@@ -119,7 +121,6 @@ export const HOST_UNSIMULATED = new Set([
   'top',
   'tr',
   'type',
-  'uname',
   'unset',
   'vi',
   'vim',
