@@ -147,10 +147,10 @@ This file is the single source for every color, size and font. Components never 
   }
 }
 
-/* A few words over a control, a moment after the pointer or the focus reaches it. */
+/* A few words under a control, a moment after the pointer or the focus reaches it. */
 @utility tooltip-text {
   position: absolute;
-  bottom: calc(100% + 4px);
+  top: calc(100% + 4px);
   left: 0;
   z-index: 10;
   padding: 2px 8px;

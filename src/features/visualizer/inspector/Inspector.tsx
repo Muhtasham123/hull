@@ -37,6 +37,7 @@ export function Inspector({ machine, selectedId, markers, onSelect }: InspectorP
         <IconButton
           icon={X}
           name="Close the details"
+          tooltipAlign="right"
           onPress={() => {
             onSelect(null);
           }}

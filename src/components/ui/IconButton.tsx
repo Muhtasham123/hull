@@ -1,6 +1,7 @@
 import { clsx } from 'clsx';
 import type { LucideIcon } from 'lucide-react';
 import { Tooltip } from './Tooltip';
+import type { TooltipProps } from './Tooltip';
 
 export interface IconButtonProps {
   icon: LucideIcon;
@@ -9,6 +10,7 @@ export interface IconButtonProps {
   shortcut?: string;
   /** An unavailable button keeps the focus, so that the keyboard does not lose its place. */
   isAvailable?: boolean;
+  tooltipAlign?: TooltipProps['align'];
   onPress: () => void;
 }
 
@@ -17,10 +19,11 @@ export function IconButton({
   name,
   shortcut,
   isAvailable = true,
+  tooltipAlign = 'left',
   onPress,
 }: IconButtonProps) {
   return (
-    <Tooltip text={shortcut === undefined ? name : `${name} (${shortcut})`}>
+    <Tooltip text={shortcut === undefined ? name : `${name} (${shortcut})`} align={tooltipAlign}>
       <button
         type="button"
         aria-label={name}
