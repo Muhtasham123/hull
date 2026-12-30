@@ -1,0 +1,47 @@
+/*
+ * The names of objects and lines in a scene. The scene, the motions and the inspector all
+ * use these, so a motion always finds the object it is about.
+ */
+
+export const CLIENT_ID = 'client';
+export const DAEMON_ID = 'daemon';
+export const INTERNET_ID = 'internet';
+
+export function containerNodeId(containerId: string): string {
+  return `container:${containerId}`;
+}
+
+export function imageNodeId(imageId: string): string {
+  return `image:${imageId}`;
+}
+
+export function layerNodeId(digest: string): string {
+  return `layer:${digest}`;
+}
+
+/** The container's own layer on top of the image. */
+export function writableLayerNodeId(containerId: string): string {
+  return `writable-layer:${containerId}`;
+}
+
+export function networkNodeId(networkId: string): string {
+  return `network:${networkId}`;
+}
+
+export function volumeNodeId(volumeName: string): string {
+  return `volume:${volumeName}`;
+}
+
+export function registryNodeId(host: string): string {
+  return `registry:${host}`;
+}
+
+/** The line that plugs a container into a network. */
+export function plugEdgeId(containerId: string, networkId: string): string {
+  return `plug:${containerId}:${networkId}`;
+}
+
+/** The line from the student's computer to a container with a published port. */
+export function portEdgeId(containerId: string): string {
+  return `port:${containerId}`;
+}
