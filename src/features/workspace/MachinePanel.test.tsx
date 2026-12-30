@@ -30,7 +30,11 @@ beforeEach(() => {
   follower = followPlayback({ prefersReducedMotion: () => true });
   render(
     <>
-      <MachinePanel openScene={follower.openScene} selectObject={follower.selectObject} />
+      <MachinePanel
+        inspector="below"
+        openScene={follower.openScene}
+        selectObject={follower.selectObject}
+      />
       <input aria-label="Shell" />
     </>,
   );

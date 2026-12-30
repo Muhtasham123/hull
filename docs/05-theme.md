@@ -195,6 +195,11 @@ This file is the single source for every color, size and font. Components never 
   margin-top: 1.25rem;
 }
 
+/* The meaning of a term opens over the text and stays within the width of its paragraph. */
+.prose > * {
+  position: relative;
+}
+
 .prose :is(h2, h3) {
   font-family: var(--font-mono);
   font-weight: 700;
@@ -399,7 +404,7 @@ Only the 40 px and 44 px heights above are allowed for controls, so touch target
 | Hint | `info` |
 | Cursor | Accent block, steady. No blinking. |
 
-A small "Simulated" label sits in the panel's title bar and links to the About page. Until that page exists (phase 4), it is a plain badge.
+A small "Simulated" label sits in the panel's title bar and links to the About page.
 
 A line under the shell always says how to leave it by keyboard: Esc, then Tab. Tab alone completes a command.
 
@@ -414,7 +419,7 @@ The terminal's 16 ANSI colors map to the tokens: red to `error`, green to `succe
 - Talk to the student as "you". Short sentences, common words.
 - Explain a term the first time it appears.
 - Errors say what happened and what to do next. No apologies, no jokes at the student's expense.
-- Empty areas say how to fill them. An empty machine shows: "Nothing here yet. Pull your first image: `docker pull alpine`".
+- Empty areas say how to fill them. An empty machine shows: "Nothing here yet. Run a command in the shell, and watch here what it does." It names no command, because the page around it often suggests one.
 
 ## 9. Check before calling a screen finished
 

@@ -1,56 +1,76 @@
-import { useEffect, useRef } from 'react';
-import { createMachine } from '@/engine';
-import { playPlans, runClock } from '@/features/playback/play-plans';
-import { TerminalPanel } from '@/features/terminal/TerminalPanel';
-import { followPlayback } from '@/features/visualizer/follow-playback';
-import type { PlaybackFollower } from '@/features/visualizer/follow-playback';
-import { prefersReducedMotion } from '@/features/visualizer/reduced-motion';
+import { useEffect, useRef, useState } from 'react';
+import type { LabDefinition } from '@/labs/lab-types';
+import { useProgressStore } from '@/stores/progress-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
-import { MachinePanel } from './MachinePanel';
+import { HomeWorkspace } from './HomeWorkspace';
+import { openNewMachine, openWorkspace } from './open-workspace';
+import type { WorkspacePurpose } from './open-workspace';
+import { runWorkspace } from './run-workspace';
+import type { RunningWorkspace } from './run-workspace';
+import { TiledWorkspace } from './TiledWorkspace';
 import { WorkspaceProblem } from './WorkspaceProblem';
 
 export interface WorkspaceProps {
-  /** Decides which IDs the machine makes up, so that two labs never look the same. */
-  seed: string;
+  purpose: WorkspacePurpose;
 }
 
-/** Puts the panels together and keeps the simulated machine running. */
-export function Workspace({ seed }: WorkspaceProps) {
+/** Undefined until the lab is loaded, and null when there is none. */
+type LoadedLab = LabDefinition | null | undefined;
+
+/** The one interactive part of a page: shell, machine view and tasks. */
+export function Workspace({ purpose }: WorkspaceProps) {
+  const [lab, setLab] = useState<LoadedLab>(undefined);
+  const [hasLoadFailed, setHasLoadFailed] = useState(false);
   const hasCrashed = useWorkspaceStore((state) => state.hasCrashed);
-  const followerRef = useRef<PlaybackFollower | null>(null);
+  const runningRef = useRef<RunningWorkspace | null>(null);
 
   useEffect(() => {
-    useWorkspaceStore.getState().openMachine(createMachine(seed, Date.now()));
-    const follower = followPlayback({ prefersReducedMotion });
-    followerRef.current = follower;
-    const stopPlaying = playPlans({ measureStepMs: follower.measureStepMs });
-    const stopClock = runClock();
+    let isGone = false;
+    openWorkspace(purpose)
+      .then((openedLab) => {
+        if (!isGone) {
+          runningRef.current = runWorkspace(purpose, openedLab);
+          setLab(openedLab);
+        }
+      })
+      .catch((error: unknown) => {
+        setHasLoadFailed(true);
+        reportError(error);
+      });
     return () => {
-      stopPlaying();
-      stopClock();
-      follower.stop();
+      isGone = true;
+      runningRef.current?.stop();
     };
-  }, [seed]);
+  }, [purpose]);
 
   function handleReset(): void {
-    useWorkspaceStore.getState().openMachine(createMachine(seed, Date.now()));
+    if (purpose.kind === 'lesson') {
+      useProgressStore.getState().clearTasks(purpose.lessonId);
+    }
+    openNewMachine(purpose, lab ?? null);
   }
 
+  if (hasLoadFailed) {
+    return <LoadingNote text="The shell could not be loaded. Reload the page to try again." />;
+  }
+  if (lab === undefined) {
+    return <LoadingNote text="Starting the simulated shell." />;
+  }
   if (hasCrashed) {
     return <WorkspaceProblem onReset={handleReset} />;
   }
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-y-4 lg:grid-cols-[minmax(37.25rem,1fr)_minmax(0,1fr)]">
-      <MachinePanel
-        openScene={(sceneId) => followerRef.current?.openScene(sceneId)}
-        selectObject={(id) => followerRef.current?.selectObject(id)}
-      />
-      {/* The shell measures the room it has, so it must not decide about it. */}
-      <div className="relative h-110 lg:h-auto">
-        <div className="absolute inset-0">
-          <TerminalPanel />
-        </div>
-      </div>
-    </div>
+  const viewActions = {
+    openScene: (...[sceneId]: Parameters<RunningWorkspace['follower']['openScene']>) =>
+      runningRef.current?.follower.openScene(sceneId),
+    selectObject: (id: string | null) => runningRef.current?.follower.selectObject(id),
+  };
+  return purpose.kind === 'home' ? (
+    <HomeWorkspace {...viewActions} firstLine={purpose.firstLine} />
+  ) : (
+    <TiledWorkspace {...viewActions} purpose={purpose} lab={lab} onReset={handleReset} />
   );
+}
+
+function LoadingNote({ text }: { text: string }) {
+  return <p className="h-full border border-line bg-void p-4 text-small text-muted">{text}</p>;
 }

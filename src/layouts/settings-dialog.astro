@@ -1,0 +1,101 @@
+---
+import { TERMINAL_FONT_SIZE } from '@/config/terminal-font-size';
+
+const { smallest, usual, largest } = TERMINAL_FONT_SIZE;
+const fontSizes = Array.from({ length: largest - smallest + 1 }, (_, index) => smallest + index);
+---
+
+<dialog data-settings aria-labelledby="settings-title">
+  <h2 id="settings-title">Settings</h2>
+  <form method="dialog">
+    <label for="setting-font-size">Text size in the shell</label>
+    <select id="setting-font-size" name="font-size">
+      {fontSizes.map((size) => (
+        <option value={size}>
+          {size} pixels{size === usual ? ' (usual)' : ''}
+        </option>
+      ))}
+    </select>
+    <label for="setting-motion">Movement in the machine view</label>
+    <select id="setting-motion" name="motion">
+      <option value="system">Same as my computer</option>
+      <option value="reduced">Less movement</option>
+      <option value="full">Full movement</option>
+    </select>
+    <p>
+      Your settings and progress are kept in this browser only. They are gone when you clear its
+      data, and another browser or device does not have them.
+    </p>
+    <button>Close settings</button>
+  </form>
+</dialog>
+
+<script>
+  import { connectSettings } from '@/features/settings/connect-settings';
+
+  connectSettings(document);
+</script>
+
+<style>
+  dialog {
+    width: min(100% - 2rem, 26rem);
+    margin: auto;
+    padding: 1.5rem;
+    border: 1px solid var(--color-line-strong);
+    background: var(--color-raised);
+    color: var(--color-text);
+  }
+
+  dialog::backdrop {
+    background: var(--color-void);
+    opacity: 0.8;
+  }
+
+  h2 {
+    font-family: var(--font-mono);
+    font-size: var(--text-title);
+    font-weight: 700;
+    line-height: var(--text-title--line-height);
+  }
+
+  form {
+    display: grid;
+  }
+
+  label {
+    margin-top: 1rem;
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+  }
+
+  select,
+  button {
+    height: 44px;
+    margin-top: 0.25rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--color-line-strong);
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    line-height: var(--text-label--line-height);
+  }
+
+  select {
+    background: var(--color-void);
+  }
+
+  p {
+    margin-top: 1.5rem;
+    color: var(--color-muted);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+  }
+
+  button {
+    margin-top: 1.5rem;
+    font-weight: 500;
+  }
+
+  button:hover {
+    background: var(--color-hover);
+  }
+</style>
