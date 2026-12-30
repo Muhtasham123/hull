@@ -37,7 +37,28 @@ import type { PlaybackState } from './playback-state';
  * The clock is read here and passed to the engine, which has none.
  */
 
+/** A line the student ran and how it ended. */
+export interface CommandRecord {
+  line: string;
+  exitCode: number;
+}
+
+/** What a workspace starts with, apart from the machine. Left out for a new machine. */
+export interface OpeningState {
+  commandHistory: readonly string[];
+  /** How far the machine is ahead of the real time. */
+  clockAheadMs: number;
+}
+
 interface WorkspaceState extends PlaybackState {
+  /** Goes up with every opened machine, so that the shell notices a new one. */
+  machineNumber: number;
+  /** True when the machine was saved by an earlier visit. The shell then says so. */
+  isRestored: boolean;
+  /** The finished lines, oldest first, for the few lab tasks that leave no trace. */
+  commandRecords: readonly CommandRecord[];
+  /** The line that is playing or attached now. */
+  runningLine: string | null;
   /** Lines typed into the host's shell, oldest first, as typed. */
   commandHistory: readonly string[];
   /** Lines typed into the open shell of a container. A new shell starts without any. */
@@ -46,7 +67,7 @@ interface WorkspaceState extends PlaybackState {
   /** Set when our own code failed. The page then offers to start again. */
   hasCrashed: boolean;
 
-  openMachine: (machine: Machine) => void;
+  openMachine: (machine: Machine, opening?: OpeningState) => void;
   setTerminalColumns: (columns: number) => void;
   submitLine: (line: string) => void;
   /** The answer to a question such as the one of "docker system prune". */
@@ -81,7 +102,9 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
   /** Makes a change, and notes a bug of ours instead of leaving a shell that hangs. */
   function change(makeNext: (state: WorkspaceState) => Partial<WorkspaceState>): void {
     try {
-      set(makeNext(get()));
+      const before = get();
+      const changed = makeNext(before);
+      set({ ...changed, ...recordFinishedLine({ ...before, ...changed }) });
     } catch (error) {
       set({ hasCrashed: true });
       reportError(error);
@@ -100,18 +123,27 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
 
   return {
     ...createPlaybackState(createMachine(FIRST_SEED, Date.now())),
+    machineNumber: 0,
+    isRestored: false,
+    commandRecords: [],
+    runningLine: null,
     commandHistory: [],
     containerHistory: [],
     terminalColumns: DEFAULT_COLUMNS,
     hasCrashed: false,
 
-    openMachine: (machine) => {
-      set({
+    openMachine: (machine, opening) => {
+      set((state) => ({
         ...createPlaybackState(machine),
-        commandHistory: [],
+        clockAheadMs: opening?.clockAheadMs ?? 0,
+        machineNumber: state.machineNumber + 1,
+        isRestored: opening !== undefined,
+        commandRecords: [],
+        runningLine: null,
+        commandHistory: opening?.commandHistory ?? [],
         containerHistory: [],
         hasCrashed: false,
-      });
+      }));
     },
     setTerminalColumns: (terminalColumns) => {
       set({ terminalColumns });
@@ -211,8 +243,18 @@ export function findAttachment(state: PlaybackState): Attachment | null {
   return state.playbackStatus === 'attached' ? (state.currentPlan?.attachment ?? null) : null;
 }
 
-function readNowMs(state: PlaybackState): number {
+/** The time of the simulated computer. */
+export function readNowMs(state: PlaybackState): number {
   return Date.now() + state.clockAheadMs;
+}
+
+/** Notes the line that has just ended, with the exit code the shell now has. */
+function recordFinishedLine(state: WorkspaceState): Partial<WorkspaceState> {
+  if (state.runningLine === null || state.playbackStatus !== 'idle') {
+    return {};
+  }
+  const record = { line: state.runningLine, exitCode: state.currentPlan?.exitCode ?? 0 };
+  return { commandRecords: [...state.commandRecords, record], runningLine: null };
 }
 
 function runLine(state: WorkspaceState, line: string): Partial<WorkspaceState> {
@@ -227,6 +269,7 @@ function runLine(state: WorkspaceState, line: string): Partial<WorkspaceState> {
   });
   return {
     ...startPlan(caughtUp, plan, nowMs),
+    runningLine: line,
     commandHistory: isOnHost ? [...state.commandHistory, line] : state.commandHistory,
     containerHistory: isOnHost ? [] : [...state.containerHistory, line],
   };

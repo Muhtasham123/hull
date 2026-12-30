@@ -425,13 +425,17 @@ classDiagram
   class ProgressStore {
     +Record lessons
     +string lastLessonId
-    +markTaskDone(lessonId, taskId) void
-    +exportProgress() string
-    +importProgress(text) ImportResult
+    +SaveProblem saveProblem
+    +openLesson(lessonId) void
+    +markTasksDone(lessonId, taskIds, allTaskIds) void
+    +clearTasks(lessonId) void
+    +startAgain() void
   }
   class Storage {
-    +load(key, schema, fallback) Data
-    +save(key, data) void
+    +loadSaved(key, format) LoadResult
+    +save(key, format, data) boolean
+    +removeSaved(key) void
+    +listSavedKeys(start) string[]
   }
   class Workspace {
     <<component>>
