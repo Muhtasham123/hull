@@ -1419,7 +1419,9 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 
 ### Host shell
 
-`ls cd pwd cat echo mkdir touch rm cp mv clear history whoami hostname date env export curl help`, plus `nano`, `vi`, `vim` and `code`, which open the file editor.
+`ls cd pwd cat echo mkdir touch rm cp mv clear history whoami hostname date env export curl help exit`, plus `nano`, `vi`, `vim` and `code`, which open the file editor.
+
+**`exit`** at the host prompt would close a real terminal. Here the shell belongs to the page and stays open, so it prints one line of our own, `hint: this is your main shell, so there is nothing to exit.`, with exit code 0. Inside a container `exit` leaves the shell as before.
 
 ### Inside a container
 

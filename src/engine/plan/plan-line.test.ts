@@ -61,7 +61,8 @@ function replay(
 describe('planLine in the recorded host sessions', () => {
   it('plays the first session: files and folders', () => {
     const session = new LineSession({ nowMs: FIRST_SESSION_MS, terminalColumns: COLUMNS });
-    replay(session, sessionSteps(0), new Set(['exit']));
+    // The last line is "exit", which closes a real bash. See commands/host/exit.test.ts.
+    replay(session, stepsBefore(sessionSteps(0), 'exit'));
   });
 
   it('plays the second session: variables, errors, lists and redirections', () => {
@@ -77,9 +78,8 @@ describe('planLine in the recorded host sessions', () => {
       'sleep 1 &',
       'echo `whoami`',
       '(echo sub)',
-      'exit',
     ]);
-    for (const step of sessionSteps(1)) {
+    for (const step of stepsBefore(sessionSteps(1), 'exit')) {
       // "date -u" ran a second after "date".
       if (step.command === 'date -u') {
         session.wait(1000);

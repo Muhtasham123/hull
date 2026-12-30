@@ -159,7 +159,7 @@ export class SessionShell {
     if (command !== undefined) {
       return { kind: 'planned', plan: command.plan(rest, this.hostContext(session, input)) };
     }
-    if (name === 'exit' || HOST_UNSIMULATED.has(name) || name.includes('/')) {
+    if (HOST_UNSIMULATED.has(name) || name.includes('/')) {
       return { kind: 'unsupported', what: words.join(' ') };
     }
     const plan = new PlanBuilder(this.machine).fail(
