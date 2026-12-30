@@ -15,6 +15,7 @@ import { curlCommand } from './curl';
 import { dateCommand } from './date';
 import { echoCommand } from './echo';
 import { envCommand } from './env';
+import { exitCommand } from './exit';
 import { exportCommand } from './export';
 import { helpCommand } from './help';
 import { historyCommand } from './history';
@@ -47,6 +48,7 @@ export const HOST_COMMANDS: readonly ShellCommand[] = [
   dateCommand,
   echoCommand,
   envCommand,
+  exitCommand,
   exportCommand,
   helpCommand,
   historyCommand,

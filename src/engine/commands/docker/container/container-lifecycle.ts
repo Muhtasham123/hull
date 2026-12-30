@@ -179,12 +179,11 @@ export function addStopSteps(
     endsOnSignal && signal !== 'SIGKILL'
       ? shutDownServer(container, image, { name: signal, target: 'main-process' }, atMs)
       : { logs: [], events: [], endedAtMs: atMs };
+  const end = exitEvents(container, shutdown.endedAtMs, endsOnSignal ? 0 : KILLED_EXIT_CODE);
   builder.addStep({
     title: 'The container stops',
-    events: [
-      ...shutdown.events,
-      ...exitEvents(container, shutdown.endedAtMs, endsOnSignal ? 0 : KILLED_EXIT_CODE),
-    ],
+    narration: describeEnd(container, end),
+    events: [...shutdown.events, ...end],
     durationMs: 300,
   });
 }

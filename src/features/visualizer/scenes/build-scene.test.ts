@@ -1,0 +1,302 @@
+// @vitest-environment node
+import type { Machine } from '@/engine';
+import {
+  addNetwork,
+  addVolumes,
+  findContainer,
+  machineWithContainers,
+} from '../testing/make-machines';
+import { LinePlayer, machineAfter } from '../testing/play-lines';
+import type { Box, SceneGraph, SceneId, SceneNode } from '../visualizer-types';
+import { buildScene, NO_FOCUS } from './build-scene';
+import { measureText, TEXT_SIZE } from './fit-text';
+import { findIncomingImage } from './incoming-image';
+import { listNodeTexts } from './node-texts';
+import { HOST_LABEL } from './overview';
+import { NO_SLOTS, updateSlots } from './slots';
+
+const LONG_NAME = 'a-container-with-a-really-long-name-for-one-box';
+const SCENES: readonly SceneId[] = ['overview', 'layers'];
+
+function crowdedMachine(): Machine {
+  const machine = machineWithContainers(17, (number) => `${LONG_NAME}-${String(number)}`);
+  return addVolumes(
+    addNetwork(addNetwork(addNetwork(machine, 'app'), 'shop'), LONG_NAME),
+    LONG_NAME,
+    'data',
+    'cache',
+    'logs',
+  );
+}
+
+function crowdedImages(): Machine {
+  return machineAfter(
+    'docker pull alpine',
+    'docker pull ubuntu',
+    'docker pull busybox',
+    'docker pull redis',
+    'docker pull hello-world',
+    'docker pull postgres:17-alpine',
+  );
+}
+
+function nodeOf(graph: SceneGraph, label: string): SceneNode {
+  const node = graph.nodes.find((each) => each.label === label);
+  if (node === undefined) {
+    throw new Error(`${label} is not in the scene.`);
+  }
+  return node;
+}
+
+function placeOf({ x, y }: Box): { x: number; y: number } {
+  return { x, y };
+}
+
+function doTouch(first: Box, second: Box): boolean {
+  return (
+    first.x < second.x + second.width &&
+    second.x < first.x + first.width &&
+    first.y < second.y + second.height &&
+    second.y < first.y + first.height
+  );
+}
+
+/** Every text of a scene with the box it fills. */
+function listTexts(graph: SceneGraph): (Box & { text: string })[] {
+  const markers = graph.markers.map((marker) => ({ ...marker, text: marker.label }));
+  const frame = graph.sceneId === 'overview' ? [HOST_LABEL] : [];
+  return [...graph.nodes.flatMap(listNodeTexts), ...markers, ...frame];
+}
+
+function findOverlaps(boxes: readonly (Box & { text: string })[]): string[] {
+  return boxes.flatMap((first, index) =>
+    boxes
+      .slice(index + 1)
+      .filter((second) => doTouch(first, second))
+      .map((second) => `"${first.text}" touches "${second.text}"`),
+  );
+}
+
+describe.each(SCENES)('the %s scene', (sceneId) => {
+  it('gives the same picture for the same machine', () => {
+    const machine = machineAfter('docker run -d -p 8080:80 nginx');
+    const copy = JSON.parse(JSON.stringify(machine)) as Machine;
+
+    expect(buildScene(copy, sceneId)).toEqual(buildScene(machine, sceneId));
+  });
+
+  it.each([
+    ['an empty machine', () => machineAfter()],
+    ['one container', () => machineAfter('docker run -d -p 8080:80 nginx')],
+    ['too many containers with long names', crowdedMachine],
+    ['too many images', crowdedImages],
+  ])('never lets two texts touch: %s', (_name, makeMachine) => {
+    const graph = buildScene(makeMachine(), sceneId);
+
+    expect(findOverlaps(listTexts(graph))).toEqual([]);
+  });
+
+  it('keeps every text inside its object and every object inside the picture', () => {
+    const graph = buildScene(crowdedMachine(), sceneId);
+    for (const node of graph.nodes) {
+      expect(node.x).toBeGreaterThanOrEqual(0);
+      expect(node.y).toBeGreaterThanOrEqual(0);
+      expect(node.x + node.width).toBeLessThanOrEqual(graph.width);
+      expect(node.y + node.height).toBeLessThanOrEqual(graph.height);
+      for (const text of listNodeTexts(node)) {
+        expect(text.x).toBeGreaterThanOrEqual(node.x);
+        expect(text.x + text.width).toBeLessThanOrEqual(node.x + node.width + 0.1);
+        expect(text.y).toBeGreaterThanOrEqual(node.y);
+        expect(text.y + text.height).toBeLessThanOrEqual(node.y + node.height);
+      }
+    }
+    for (const marker of graph.markers) {
+      expect(measureText(marker.label)).toBeLessThanOrEqual(marker.width);
+      expect(marker.height).toBeGreaterThanOrEqual(TEXT_SIZE);
+    }
+  });
+
+  it('gives every object, line and mark its own ID', () => {
+    const { nodes, edges, markers } = buildScene(crowdedMachine(), sceneId);
+    const ids = [...nodes, ...edges, ...markers].map(({ id }) => id);
+
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('the overview', () => {
+  it('shows what docker ps shows', () => {
+    const machine = machineAfter('docker run -d --name web -p 8080:80 nginx');
+    const graph = buildScene(machine, 'overview');
+
+    expect(nodeOf(graph, 'web')).toMatchObject({
+      kind: 'container',
+      status: 'running',
+      tone: 'active',
+      detail: 'port 8080:80',
+    });
+    expect(nodeOf(graph, 'nginx')).toMatchObject({ kind: 'image', detail: 'latest' });
+    expect(graph.summary).toBe('1 container running, 1 image');
+  });
+
+  it('draws an image with one plate for each layer that holds files', () => {
+    const machine = machineAfter('docker pull nginx');
+    expect(nodeOf(buildScene(machine, 'overview'), 'nginx').layerCount).toBe(7);
+  });
+
+  it('shows the end of a container in words and color, and closes its port', () => {
+    const player = new LinePlayer();
+    player.play('docker run -d --name web -p 8080:80 nginx');
+    player.play('docker run --name broken alpine sh -c "exit 3"');
+    player.play('docker stop web');
+    const graph = buildScene(player.machine, 'overview');
+
+    expect(nodeOf(graph, 'web')).toMatchObject({
+      status: 'exited (0)',
+      tone: 'idle',
+      detail: 'nginx',
+    });
+    expect(nodeOf(graph, 'broken')).toMatchObject({ status: 'exited (3)', tone: 'error' });
+    expect(graph.edges.filter(({ id }) => id.startsWith('port:'))).toEqual([]);
+  });
+
+  it('plugs a container into its network and shows its open port', () => {
+    const machine = machineAfter('docker run -d --name web -p 8080:80 nginx');
+    const { id } = findContainer(machine, 'web');
+    const labels = buildScene(machine, 'overview')
+      .edges.filter((edge) => edge.id.includes(id))
+      .map((edge) => edge.label);
+
+    expect(labels).toEqual(['172.17.0.2', '8080:80']);
+  });
+
+  it('shows whole port numbers when a container has more than one', () => {
+    const machine = machineAfter('docker run -d --name web -p 5000:80 -p 5001:80 nginx');
+    const texts = listNodeTexts(nodeOf(buildScene(machine, 'overview'), 'web'));
+
+    expect(texts.at(-1)?.text).toBe('5000:80 +1');
+  });
+
+  it('keeps every container where it is when others go and come', () => {
+    const player = new LinePlayer();
+    for (const name of ['one', 'two', 'three']) {
+      player.play(`docker run -d --name ${name} nginx`);
+    }
+    const slots = updateSlots(NO_SLOTS, player.machine);
+    const before = buildScene(player.machine, 'overview', { ...NO_FOCUS, slots });
+    player.play('docker rm -f one');
+    const slotsAfter = updateSlots(slots, player.machine);
+    const after = buildScene(player.machine, 'overview', { ...NO_FOCUS, slots: slotsAfter });
+
+    expect(placeOf(nodeOf(after, 'two'))).toEqual(placeOf(nodeOf(before, 'two')));
+    expect(placeOf(nodeOf(after, 'three'))).toEqual(placeOf(nodeOf(before, 'three')));
+
+    player.play('docker run -d --name four nginx');
+    const withFour = buildScene(player.machine, 'overview', {
+      ...NO_FOCUS,
+      slots: updateSlots(slotsAfter, player.machine),
+    });
+    expect(placeOf(nodeOf(withFour, 'four'))).toEqual(placeOf(nodeOf(before, 'one')));
+  });
+
+  it('draws twelve containers and collapses the rest', () => {
+    expect(buildScene(machineWithContainers(12), 'overview').markers).toEqual([]);
+
+    const graph = buildScene(machineWithContainers(16), 'overview');
+    expect(graph.nodes.filter(({ kind }) => kind === 'container')).toHaveLength(12);
+    const [marker] = graph.markers;
+    expect(marker?.label).toBe('+4 more');
+    expect(marker?.hiddenNodes.map(({ label }) => label)).toEqual([
+      'web-13',
+      'web-14',
+      'web-15',
+      'web-16',
+    ]);
+  });
+
+  it('lays the layers that came so far where the image will be', () => {
+    const { plan, snapshots } = new LinePlayer().play('docker pull nginx');
+    const stored = plan.steps.findIndex(({ title }) => title === 'Store the image');
+    const incoming = findIncomingImage(plan.steps, stored);
+    const machine = snapshots[stored] ?? machineAfter();
+    const layers = buildScene(machine, 'overview', { ...NO_FOCUS, incoming }).nodes.filter(
+      ({ kind }) => kind === 'layer',
+    );
+    const image = nodeOf(buildScene(machineAfter('docker pull nginx'), 'overview'), 'nginx');
+
+    expect(layers).toHaveLength(7);
+    expect(layers.every(({ status }) => status === 'unpacked')).toBe(true);
+    for (const layer of layers) {
+      expect(layer.x).toBe(image.x);
+      expect(layer.y).toBeGreaterThanOrEqual(image.y);
+      expect(layer.y + layer.height).toBeLessThanOrEqual(image.y + image.height);
+    }
+  });
+});
+
+describe('the layers scene', () => {
+  it('draws the shared layers once and gives each container a thin one of its own', () => {
+    const machine = machineAfter(
+      'docker run -d --name one nginx',
+      'docker run -d --name two nginx',
+    );
+    const graph = buildScene(machine, 'layers');
+    const layers = graph.nodes.filter(({ kind }) => kind === 'layer');
+
+    expect(layers.filter(({ label }) => label === 'writable layer')).toHaveLength(2);
+    expect(layers).toHaveLength(9);
+    expect(graph.summary).toBe('Image nginx:latest: 7 layers, used by 2 containers');
+  });
+
+  it('names the writable layer in full and counts the changes of its container', () => {
+    const graph = buildScene(machineAfter('docker run -d --name web nginx'), 'layers');
+    const layer = nodeOf(graph, 'writable layer');
+
+    expect(listNodeTexts(layer).map(({ text }) => text)).toEqual(['writable layer']);
+    expect(nodeOf(graph, 'web').detail).toBe('10 changes');
+  });
+
+  it('shows the size of each layer', () => {
+    const graph = buildScene(machineAfter('docker pull alpine'), 'layers');
+    const [layer] = graph.nodes.filter(({ kind }) => kind === 'layer');
+
+    expect(layer?.detail).toMatch(/^[\d.]+MB$/);
+  });
+
+  it('shows the chosen image, or else the newest', () => {
+    const machine = machineAfter('docker pull alpine', 'docker pull redis');
+    const [alpine] = Object.values(machine.images);
+
+    expect(buildScene(machine, 'layers').summary).toMatch(/^Image redis:latest/);
+    expect(
+      buildScene(machine, 'layers', { ...NO_FOCUS, imageId: alpine?.id ?? null }).summary,
+    ).toMatch(/^Image alpine:latest/);
+  });
+
+  it('collapses the layers and containers that have no room', () => {
+    const machine = machineWithContainers(6);
+    const [marker] = buildScene(machine, 'layers').markers;
+
+    expect(marker?.label).toBe('+2 more');
+  });
+});
+
+describe('findIncomingImage', () => {
+  it('knows at every step of a pull what came and what will come', () => {
+    const { plan } = new LinePlayer().play('docker pull nginx');
+    const counts = plan.steps.map((_, index) => {
+      const incoming = findIncomingImage(plan.steps, index + 1);
+      return incoming === null
+        ? null
+        : `${String(incoming.layers.length)}/${String(incoming.totalLayers)}`;
+    });
+
+    expect(counts.filter((count) => count !== null).slice(0, 3)).toEqual(['3/7', '6/7', '7/7']);
+    expect(counts.at(-1)).toBeNull();
+  });
+
+  it('counts no layer twice when one line pulls two images', () => {
+    const { plan } = new LinePlayer().play('docker pull alpine && docker pull redis');
+    expect(findIncomingImage(plan.steps, plan.steps.length)).toBeNull();
+  });
+});

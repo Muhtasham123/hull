@@ -1,0 +1,243 @@
+import { formatDecimalSize } from '@/engine';
+import type { Container, Image, ImageLayer, Machine, Mount } from '@/engine';
+import { describeStatus, formatPort, listOpenPorts } from '../scenes/describe-container';
+import {
+  CLIENT_ID,
+  containerNodeId,
+  DAEMON_ID,
+  imageNodeId,
+  INTERNET_ID,
+  layerNodeId,
+  networkNodeId,
+  registryNodeId,
+  volumeNodeId,
+  writableLayerNodeId,
+} from '../scenes/object-ids';
+import { countOf } from '../scenes/summary';
+
+/*
+ * What the inspector says about an object. The facts come from the machine, never from the
+ * picture, which cuts long names.
+ */
+
+export interface Fact {
+  name: string;
+  value: string;
+}
+
+export interface ObjectDetails {
+  /** What it is, such as "Container". */
+  kind: string;
+  name: string;
+  /** One sentence that explains this kind of object. */
+  explanation: string;
+  facts: readonly Fact[];
+}
+
+const SHORT_ID_LENGTH = 12;
+
+/** The details of an object, or null when it is not on the machine any more. */
+export function describeObject(nodeId: string, machine: Machine): ObjectDetails | null {
+  return (
+    describeFixedPart(nodeId) ??
+    describeContainerObject(nodeId, machine) ??
+    describeImageObject(nodeId, machine) ??
+    describeNetwork(nodeId, machine) ??
+    describeVolume(nodeId, machine) ??
+    describeRegistry(nodeId, machine)
+  );
+}
+
+function describeFixedPart(nodeId: string): ObjectDetails | null {
+  switch (nodeId) {
+    case CLIENT_ID:
+      return {
+        kind: 'Command line',
+        name: 'Client',
+        explanation: 'The docker command you type. It only sends requests to the Docker daemon.',
+        facts: [],
+      };
+    case DAEMON_ID:
+      return {
+        kind: 'Program',
+        name: 'Docker daemon',
+        explanation:
+          'It runs in the background and does the work: it downloads images and runs containers.',
+        facts: [],
+      };
+    case INTERNET_ID:
+      return {
+        kind: 'Outside world',
+        name: 'Internet',
+        explanation:
+          'Every other computer. A container can reach it, for example to install programs.',
+        facts: [],
+      };
+    default:
+      return null;
+  }
+}
+
+function describeContainerObject(nodeId: string, machine: Machine): ObjectDetails | null {
+  const containers = Object.values(machine.containers);
+  const container = containers.find(({ id }) => containerNodeId(id) === nodeId);
+  if (container !== undefined) {
+    return describeContainer(container, machine);
+  }
+  const owner = containers.find(({ id }) => writableLayerNodeId(id) === nodeId);
+  if (owner === undefined) {
+    return null;
+  }
+  const changes = countOf(Object.keys(owner.writableLayer).length, 'changed file');
+  return {
+    kind: 'Writable layer',
+    name: owner.name,
+    explanation:
+      'Everything this container writes goes here. It is deleted together with the container.',
+    facts: [{ name: 'Contents', value: changes }],
+  };
+}
+
+function describeContainer(container: Container, machine: Machine): ObjectDetails {
+  const ports = listOpenPorts(container);
+  return {
+    kind: 'Container',
+    name: container.name,
+    explanation: 'A process with its own view of files and network, made from an image.',
+    facts: [
+      { name: 'Status', value: describeStatus(container).status },
+      { name: 'Image', value: container.imageReference },
+      { name: 'Command', value: container.command.join(' ') },
+      ...(ports.length === 0
+        ? []
+        : [
+            {
+              name: 'Ports',
+              value: `${ports.map(formatPort).join(', ')} (this computer:container)`,
+            },
+          ]),
+      ...container.endpoints.map((endpoint) => ({
+        name: `Network ${machine.networks[endpoint.networkId]?.name ?? ''}`,
+        value: endpoint.ipAddress === '' ? 'connected' : endpoint.ipAddress,
+      })),
+      ...container.mounts.map((mount) => ({ name: 'Mount', value: describeMount(mount) })),
+      { name: 'ID', value: container.id.slice(0, SHORT_ID_LENGTH) },
+    ],
+  };
+}
+
+function describeMount(mount: Mount): string {
+  switch (mount.kind) {
+    case 'volume':
+      return `volume ${mount.volumeName} at ${mount.target}`;
+    case 'bind':
+      return `folder ${mount.hostPath} at ${mount.target}`;
+    case 'tmpfs':
+      return `memory at ${mount.target}`;
+  }
+}
+
+function describeImageObject(nodeId: string, machine: Machine): ObjectDetails | null {
+  const images = Object.values(machine.images);
+  const image = images.find(({ id }) => imageNodeId(id) === nodeId);
+  if (image !== undefined) {
+    return describeImage(image, machine);
+  }
+  const holders = images.filter(({ layers }) =>
+    layers.some(({ digest }) => layerNodeId(digest) === nodeId),
+  );
+  const layer = holders[0]?.layers.find(({ digest }) => layerNodeId(digest) === nodeId);
+  return layer === undefined ? null : describeLayer(layer, holders);
+}
+
+function describeImage(image: Image, machine: Machine): ObjectDetails {
+  const users = Object.values(machine.containers).filter(({ imageId }) => imageId === image.id);
+  return {
+    kind: 'Image',
+    name: image.tags[0] ?? '<none>',
+    explanation: 'A read-only template of layers. Containers are made from it.',
+    facts: [
+      ...(image.tags.length > 1 ? [{ name: 'Tags', value: image.tags.join(', ') }] : []),
+      { name: 'Layers', value: String(listFileLayers(image).length) },
+      { name: 'Size on disk', value: formatDecimalSize(image.diskUsageBytes) },
+      { name: 'Used by', value: users.map(({ name }) => name).join(', ') || 'no container' },
+      { name: 'ID', value: shortDigest(image.id) },
+    ],
+  };
+}
+
+function describeLayer(layer: ImageLayer, holders: readonly Image[]): ObjectDetails {
+  return {
+    kind: 'Layer',
+    name: shortDigest(layer.digest),
+    explanation: 'The files that one build step added. It never changes, so images can share it.',
+    facts: [
+      { name: 'Made by', value: layer.createdBy },
+      { name: 'Size', value: formatDecimalSize(layer.sizeBytes) },
+      { name: 'Part of', value: holders.map(({ tags }) => tags[0] ?? '<none>').join(', ') },
+    ],
+  };
+}
+
+function describeNetwork(nodeId: string, machine: Machine): ObjectDetails | null {
+  const network = Object.values(machine.networks).find(({ id }) => networkNodeId(id) === nodeId);
+  if (network === undefined) {
+    return null;
+  }
+  const members = Object.values(machine.containers).filter(({ endpoints }) =>
+    endpoints.some(({ networkId }) => networkId === network.id),
+  );
+  return {
+    kind: 'Network',
+    name: network.name,
+    explanation: 'Containers that are plugged into the same network can reach each other.',
+    facts: [
+      { name: 'Driver', value: network.driver },
+      ...(network.subnet === null ? [] : [{ name: 'Addresses', value: network.subnet }]),
+      ...(network.gateway === null ? [] : [{ name: 'Gateway', value: network.gateway }]),
+      { name: 'Containers', value: members.map(({ name }) => name).join(', ') || 'none' },
+    ],
+  };
+}
+
+function describeVolume(nodeId: string, machine: Machine): ObjectDetails | null {
+  const volume = Object.values(machine.volumes).find(({ name }) => volumeNodeId(name) === nodeId);
+  if (volume === undefined) {
+    return null;
+  }
+  const users = Object.values(machine.containers).filter(({ mounts }) =>
+    mounts.some((mount) => mount.kind === 'volume' && mount.volumeName === volume.name),
+  );
+  return {
+    kind: 'Volume',
+    name: volume.name,
+    explanation: 'Storage that Docker keeps apart from containers, so data outlives them.',
+    facts: [
+      { name: 'Files', value: String(Object.keys(volume.files).length) },
+      { name: 'Used by', value: users.map(({ name }) => name).join(', ') || 'no container' },
+    ],
+  };
+}
+
+function describeRegistry(nodeId: string, machine: Machine): ObjectDetails | null {
+  const registry = Object.values(machine.registries).find(
+    ({ host }) => registryNodeId(host) === nodeId,
+  );
+  if (registry === undefined) {
+    return null;
+  }
+  return {
+    kind: 'Registry',
+    name: registry.host,
+    explanation: 'A server that stores images. Docker downloads from it what is not here yet.',
+    facts: [{ name: 'Signed in', value: registry.isLoggedIn ? 'yes' : 'no' }],
+  };
+}
+
+function listFileLayers(image: Image): ImageLayer[] {
+  return image.layers.filter(({ isMetadataOnly }) => !isMetadataOnly);
+}
+
+function shortDigest(digest: string): string {
+  return digest.replace(/^sha256:/, '').slice(0, SHORT_ID_LENGTH);
+}

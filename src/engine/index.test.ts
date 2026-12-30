@@ -6,6 +6,7 @@ describe('the public functions of the engine', () => {
       'applyEvent',
       'applyEvents',
       'createMachine',
+      'formatDecimalSize',
       'getPrompt',
       'getPromptParts',
       'listCommands',

@@ -16,6 +16,7 @@ export { getPrompt, getPromptParts } from './shell/prompt';
 export { readUnfinishedLine } from './shell/unfinished-line';
 export { rememberLines } from './commands/host/history';
 export { listCommands } from './commands/command-list';
+export { formatDecimalSize } from './format/size';
 
 export type { Completion } from './suggest/suggest-completions';
 export type { CommandList, DockerCommandReference, OptionReference } from './commands/command-list';

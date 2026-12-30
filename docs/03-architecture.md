@@ -107,7 +107,10 @@ Rules:
 - When the interrupt plan has no attachment, the steps that are left are dropped, the interrupt plan plays, and the prompt comes back with its exit code. That is 130 for an ordinary command.
 - When it still has an attachment, the container ignored Ctrl+C: the steps that are left go on, and the new attachment replaces the old one, because it counts the ignored presses.
 - For `docker run` in the foreground Ctrl+C usually stops the container. For `docker logs -f` it only stops following, with exit code 0.
+- A step is applied when it starts, and it lasts as long as its own duration or until everything in the picture has arrived, whichever is longer. `playPlans` asks the machine view for that time through `measureStepMs`, so the two features do not import each other.
 - **Looking back** shows saved snapshots of the last plan. It changes what is displayed, never the machine. Typing a new command returns to the present.
+- **Replay** plays those snapshots again. It prints nothing, because the shell already has the output. It needs a speed other than instant.
+- When the page is hidden, the motions end at once and playback pauses.
 - At instant speed, all steps are applied together and the view jumps to the end state.
 
 ### Time
@@ -157,7 +160,7 @@ React draws the scene as SVG and Motion plays the cues. Details are in [09-anima
 | Kind | Example | What happens |
 |---|---|---|
 | Student mistake | Wrong container name | A normal plan with Docker's error text and exit code. Not a JavaScript error. |
-| Unsupported feature | `docker plugin install` | A normal plan: "This simulator does not support `docker plugin install` yet." plus a link to the command reference. Exit code 1. |
+| Unsupported feature | `docker plugin install` | A normal plan: "This simulator does not support `docker plugin install` yet." plus a hint that names something that works in the open shell. Exit code 1. |
 | Bug in our code | Reducer gets an unknown container ID | The engine throws. The workspace error boundary shows "The simulator hit a bug" with a Reset lab button. The page text keeps working. |
 | Storage blocked | Private browsing | A single notice, then everything runs without saving |
 

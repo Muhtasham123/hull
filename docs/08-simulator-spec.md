@@ -584,7 +584,9 @@ export interface CommandPlan {
 }
 ```
 
-**Durations.** A whole command should feel lively, not realistic: normally 0.6 to 4 seconds at 1x, and never more than 8. A pull that takes 30 seconds in real life takes about 3 here. Steps that only print text take 0.
+**Durations.** A whole command should feel lively, not realistic: normally 0.6 to 4 seconds at 1x, and never more than 8. A pull that takes 30 seconds in real life takes about 3 here. Steps that only print text take 0. The steps of a pull share a fixed time, so an image with many layers takes no longer than one with a few. The machine view can make a step last longer, until everything that travels has arrived.
+
+**Narration.** Every step that changes what the machine view shows has a sentence that explains it.
 
 ## 4. Applying events
 
@@ -1343,6 +1345,8 @@ Failure points: name in use before step 4 (exit 125); port in use after step 4, 
 
 Everything the curriculum uses. **Phase** says when it is built. Anything not listed gives the "not supported" message.
 
+**The "not supported" message** is one line, "This simulator does not support `docker plugin install` yet.", and a hint that names something that works in the open shell: `hint: type docker --help to see the commands Docker has.` on the host, and `hint: simple commands such as ls, env and hostname work here.` inside a container, where there is no `docker`. The hint never says that everything `docker --help` lists works. From phase 4 on it links the command reference page.
+
 ### Docker
 
 | Command | Options | Phase |
@@ -1419,7 +1423,9 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 
 ### Host shell
 
-`ls cd pwd cat echo mkdir touch rm cp mv clear history whoami hostname date env export curl help`, plus `nano`, `vi`, `vim` and `code`, which open the file editor.
+`ls cd pwd cat echo mkdir touch rm cp mv clear history whoami hostname date env export curl help exit`, plus `nano`, `vi`, `vim` and `code`, which open the file editor.
+
+**`exit`** at the host prompt would close a real terminal. Here the shell belongs to the page and stays open, so it prints one line of our own, `hint: this is your main shell, so there is nothing to exit.`, with exit code 0. Inside a container `exit` leaves the shell as before.
 
 ### Inside a container
 
@@ -1524,3 +1530,4 @@ If the version is older, run a migration. If data does not match its schema, ign
 | `getPrompt(machine)` | Prompt text for the active session |
 | `getPromptParts(machine)` | The same text in parts, so the shell can color them |
 | `listCommands()` | Data for the command reference page |
+| `formatDecimalSize(sizeBytes)` | A size as Docker prints it, such as `103MB`, for the machine view |

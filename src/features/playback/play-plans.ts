@@ -1,5 +1,6 @@
+import { countShownSteps, hasExplainedStepLeft } from '@/stores/look-back';
+import type { PlaybackState } from '@/stores/playback-state';
 import { useSettingsStore } from '@/stores/settings-store';
-import { findPlayingStep } from '@/stores/playback-state';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
 /*
@@ -9,41 +10,64 @@ import { useWorkspaceStore } from '@/stores/workspace-store';
  */
 
 const CLOCK_TICK_MS = 1000;
+/** A replay first shows the machine before the command for a moment. */
+const REPLAY_START_MS = 500;
 
-/** Plays every plan the store gets, until the returned function is called. */
-export function playPlans(): () => void {
+export interface PlayOptions {
+  /**
+   * How long the shown step needs at 1x speed. The machine view asks for more than the step
+   * says when something still travels.
+   */
+  measureStepMs: () => number;
+}
+
+/** Plays every plan the store gets, and every replay, until the returned function is called. */
+export function playPlans({ measureStepMs }: PlayOptions): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  function playNext(): void {
-    const { applyAllSteps, applyNextStep } = useWorkspaceStore.getState();
-    if (useSettingsStore.getState().speed === 'instant') {
+  function playOneStep(): void {
+    const { isReplaying, showNextReplayStep, applyAllSteps, applyNextStep } =
+      useWorkspaceStore.getState();
+    if (isReplaying) {
+      showNextReplayStep();
+    } else if (useSettingsStore.getState().speed === 'instant') {
       applyAllSteps();
-      return;
+    } else {
+      applyNextStep();
     }
+  }
+
+  function playNext(): void {
     // Steps that take no time belong to the moment of the step before them.
     do {
-      applyNextStep();
-    } while (isPlayingStepWithoutTime());
+      playOneStep();
+    } while (isMovingOn() && measureShownStep(useWorkspaceStore.getState()) === 0);
   }
 
   function scheduleNext(): void {
     clearTimeout(timer);
     const state = useWorkspaceStore.getState();
-    if (state.playbackStatus !== 'playing') {
-      return;
-    }
     const { speed } = useSettingsStore.getState();
-    const step = findPlayingStep(state);
-    const durationMs = speed === 'instant' ? 0 : (step?.durationMs ?? 0) / speed;
-    timer = setTimeout(playNext, durationMs);
+    if (isMovingOn()) {
+      timer = setTimeout(playNext, speed === 'instant' ? 0 : measureShownStep(state) / speed);
+    }
+  }
+
+  function measureShownStep(state: PlaybackState): number {
+    if (countShownSteps(state) > 0) {
+      return measureStepMs();
+    }
+    return state.isReplaying ? REPLAY_START_MS : 0;
   }
 
   const stopListening = useWorkspaceStore.subscribe((state, previous) => {
-    const isNewPlan = state.currentPlan !== previous.currentPlan;
-    const isNewStep = state.appliedStepCount !== previous.appliedStepCount;
-    const isNewStatus = state.playbackStatus !== previous.playbackStatus;
-    if (isNewStep && !isNewPlan && shouldWaitForStudent()) {
-      state.pause();
+    const isNewPlan = state.planNumber !== previous.planNumber;
+    const isNewStep = countShownSteps(state) !== countShownSteps(previous);
+    const isNewStatus =
+      state.playbackStatus !== previous.playbackStatus ||
+      state.isReplaying !== previous.isReplaying;
+    if (isNewStep && !isNewPlan && shouldWaitForStudent(state)) {
+      stopPlaying();
       return;
     }
     if (isNewPlan || isNewStep || isNewStatus) {
@@ -55,26 +79,48 @@ export function playPlans(): () => void {
       scheduleNext();
     }
   });
+  // Nobody watches a hidden page: the step that plays is over, and the next one waits.
+  const handleVisibility = (): void => {
+    if (document.visibilityState === 'hidden') {
+      stopPlaying();
+    }
+  };
+  document.addEventListener('visibilitychange', handleVisibility);
   scheduleNext();
 
   return () => {
     clearTimeout(timer);
     stopListening();
     stopListeningToSettings();
+    document.removeEventListener('visibilitychange', handleVisibility);
   };
 }
 
-function isPlayingStepWithoutTime(): boolean {
-  const state = useWorkspaceStore.getState();
-  return state.playbackStatus === 'playing' && findPlayingStep(state)?.durationMs === 0;
+function isMovingOn(): boolean {
+  const { playbackStatus, isReplaying } = useWorkspaceStore.getState();
+  return playbackStatus === 'playing' || isReplaying;
 }
 
-/** Step mode stops after each step that has something to explain. */
-function shouldWaitForStudent(): boolean {
-  const state = useWorkspaceStore.getState();
-  const hasNarration = (findPlayingStep(state)?.narration ?? null) !== null;
+/** Pauses the command that plays, or stops a replay where it is. */
+function stopPlaying(): void {
+  const { isReplaying, stopReplay, pause } = useWorkspaceStore.getState();
+  if (isReplaying) {
+    stopReplay();
+  } else {
+    pause();
+  }
+}
+
+/** Step mode stops after each step that has something to explain, except after the last. */
+function shouldWaitForStudent(state: PlaybackState): boolean {
+  const isMoving = state.playbackStatus === 'playing' || state.isReplaying;
+  const step = state.currentPlan?.steps[countShownSteps(state) - 1];
   return (
-    useSettingsStore.getState().isStepMode && state.playbackStatus === 'playing' && hasNarration
+    useSettingsStore.getState().isStepMode &&
+    isMoving &&
+    step !== undefined &&
+    step.narration !== null &&
+    hasExplainedStepLeft(state)
   );
 }
 

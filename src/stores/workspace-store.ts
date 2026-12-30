@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import {
-  applyEvents,
   createMachine,
   planAnswer,
   planElapsedTime,
@@ -12,9 +11,19 @@ import {
 } from '@/engine';
 import type { Attachment, CommandPlan, InterruptTarget, Machine } from '@/engine';
 import {
+  applyExplainedStep,
+  continueReplay,
+  lookBack,
+  lookForward,
+  returnToNow,
+  showNextReplayStep,
+  startReplay,
+} from './look-back';
+import {
   addOutput,
   applyAllSteps,
   applyNextStep,
+  applyPassedTime,
   createPlaybackState,
   findPlayingStep,
   isPlanRunning,
@@ -49,8 +58,18 @@ interface WorkspaceState extends PlaybackState {
   applyAllSteps: () => void;
   pause: () => void;
   resume: () => void;
-  /** Shows the machine after an earlier step. It never changes the machine. */
-  viewStep: (index: number | null) => void;
+  /** Shows an earlier step, after pausing what plays. It never changes the machine. */
+  showPreviousStep: () => void;
+  /** Shows the step after the one looked at. In a paused plan, plays the next one. */
+  showNextStep: () => void;
+  /** Ends looking back and a replay. */
+  returnToNow: () => void;
+  /** Shows the steps of the last plan once more. It never changes the machine. */
+  startReplay: () => void;
+  stopReplay: () => void;
+  /** Plays on from the step that is looked at. */
+  continueReplay: () => void;
+  showNextReplayStep: () => void;
   /** Lets happen what is due by now. Called once a second while the page is visible. */
   passTime: () => void;
 }
@@ -133,10 +152,41 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
       change((state) => (state.playbackStatus === 'playing' ? { playbackStatus: 'paused' } : {}));
     },
     resume: () => {
-      change((state) => (state.playbackStatus === 'paused' ? { playbackStatus: 'playing' } : {}));
+      change((state) =>
+        state.playbackStatus === 'paused'
+          ? { ...returnToNow(state), playbackStatus: 'playing' }
+          : {},
+      );
     },
-    viewStep: (viewedStepIndex) => {
-      change((state) => (state.playbackStatus === 'playing' ? {} : { viewedStepIndex }));
+    showPreviousStep: () => {
+      change((state) =>
+        lookBack(
+          state.playbackStatus === 'playing' ? { ...state, playbackStatus: 'paused' } : state,
+        ),
+      );
+    },
+    showNextStep: () => {
+      change((state) => {
+        if (state.viewedStepIndex !== null) {
+          return lookForward(state);
+        }
+        return state.playbackStatus === 'paused' ? applyExplainedStep(state, Date.now()) : {};
+      });
+    },
+    returnToNow: () => {
+      change(returnToNow);
+    },
+    startReplay: () => {
+      change(startReplay);
+    },
+    stopReplay: () => {
+      change(() => ({ isReplaying: false }));
+    },
+    continueReplay: () => {
+      change(continueReplay);
+    },
+    showNextReplayStep: () => {
+      change(showNextReplayStep);
     },
     passTime: () => {
       change((state) => (isPlanRunning(state) ? {} : letTimePass(state)));
@@ -168,14 +218,15 @@ function readNowMs(state: PlaybackState): number {
 function runLine(state: WorkspaceState, line: string): Partial<WorkspaceState> {
   const nowMs = readNowMs(state);
   // What is due happens before the command, so that the command finds it done.
-  const machine = applyEvents(state.machine, planElapsedTime(state.machine, nowMs));
+  const caughtUp = applyPassedTime(state, planElapsedTime(state.machine, nowMs));
+  const { machine } = caughtUp;
   const isOnHost = machine.sessions.length === 1;
   const plan = planLine(line, machine, nowMs, {
     terminalColumns: state.terminalColumns,
     history: state.commandHistory,
   });
   return {
-    ...startPlan({ ...state, machine }, plan, nowMs),
+    ...startPlan(caughtUp, plan, nowMs),
     commandHistory: isOnHost ? [...state.commandHistory, line] : state.commandHistory,
     containerHistory: isOnHost ? [] : [...state.containerHistory, line],
   };
@@ -191,27 +242,27 @@ function findInterruptTarget(state: PlaybackState): InterruptTarget {
 function letTimePass(state: WorkspaceState): Partial<WorkspaceState> {
   const nowMs = readNowMs(state);
   const events = planElapsedTime(state.machine, nowMs);
+  const passed = applyPassedTime(state, events);
   const attachment = findAttachment(state);
-  const machine = events.length === 0 ? state.machine : applyEvents(state.machine, events);
   if (attachment === null || state.currentPlan === null) {
-    return events.length === 0 ? {} : { machine };
+    return passed;
   }
   const plan = planWhileAttached(attachment, {
-    machine,
+    machine: passed.machine,
     events,
     nowMs,
     terminalColumns: state.terminalColumns,
   });
   if (plan === null) {
-    return events.length === 0 ? {} : { machine };
+    return passed;
   }
   if (plan.attachment === null) {
-    return startPlan({ ...state, machine }, plan, nowMs);
+    return startPlan(passed, plan, nowMs);
   }
   // The command goes on: only what it printed is new.
   const lines = plan.steps.flatMap((step) => step.output);
   return {
-    ...addOutput({ ...state, machine }, lines),
+    ...addOutput(passed, lines),
     currentPlan: { ...state.currentPlan, attachment: plan.attachment },
   };
 }

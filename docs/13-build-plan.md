@@ -77,13 +77,13 @@ Every phase starts on a new branch from an up-to-date `main` and ends with a mer
 
 ## Phase 3. Machine view
 
-- [ ] Scene and cue types, `cuesForEvent`
-- [ ] Overview and Layers scenes with tests
-- [ ] Nodes for every object kind, in the shapes from the theme
-- [ ] The six motions, driven by playback
-- [ ] Control bar, narration, step mode, looking back, replay
-- [ ] Inspector
-- [ ] Reduced motion, hidden list for screen readers, keyboard
+- [x] Scene and cue types, `cuesForEvent`
+- [x] Overview and Layers scenes with tests
+- [x] Nodes for every object kind, in the shapes from the theme
+- [x] The six motions, driven by playback
+- [x] Control bar, narration, step mode, looking back, replay
+- [x] Inspector
+- [x] Reduced motion, hidden list for screen readers, keyboard
 
 **Finished when** `docker run -d -p 8080:80 nginx` can be followed with the sound off and the shell hidden, and someone new can say what happened.
 
@@ -93,6 +93,7 @@ Every phase starts on a new branch from an up-to-date `main` and ends with a mer
 
 - [ ] Content collections, lesson page, layout with movable dividers, phone layout
 - [ ] Home, curriculum, commands, glossary, about, 404
+- [ ] Link the command reference page in the hint under "This simulator does not support ..." (`src/engine/commands/docker/errors.ts`). Until then it names `docker --help`
 - [ ] Content components
 - [ ] Lab loader, task list, hints, reset
 - [ ] Progress and settings, saved safely

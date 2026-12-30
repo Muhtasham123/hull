@@ -183,6 +183,7 @@ function findOrPullImage(
       output: [
         createLine(`Unable to find image '${shortName(reference)}' locally`, 'normal', 'stderr'),
       ],
+      durationMs: 200,
     });
   }
   const pulled = addPullSteps(builder, reference, 'stderr');
@@ -270,6 +271,10 @@ function openShell(
 function removeIfAutoRemoved(builder: PlanBuilder, containerId: string): void {
   const container = builder.machine.containers[containerId];
   if (container?.isAutoRemoved === true) {
-    builder.addStep({ title: 'Remove', events: [{ type: 'container.removed', containerId }] });
+    builder.addStep({
+      title: 'Remove',
+      narration: '--rm removes the container as soon as it has ended.',
+      events: [{ type: 'container.removed', containerId }],
+    });
   }
 }

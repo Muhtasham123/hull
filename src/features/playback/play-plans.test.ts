@@ -1,4 +1,5 @@
 import { createMachine } from '@/engine';
+import { countShownSteps } from '@/stores/look-back';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { playPlans, runClock } from './play-plans';
@@ -10,6 +11,12 @@ let stopPlaying: () => void;
 
 function store() {
   return useWorkspaceStore.getState();
+}
+
+/** As long as the step says, as when nothing travels. */
+function measureStepMs(): number {
+  const { currentPlan } = store();
+  return currentPlan?.steps[countShownSteps(store()) - 1]?.durationMs ?? 0;
 }
 
 function submitAndMeasure(line: string): number {
@@ -25,7 +32,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: NOW_MS });
   useSettingsStore.setState({ speed: 1, isStepMode: false });
   store().openMachine(createMachine('test', NOW_MS));
-  stopPlaying = playPlans();
+  stopPlaying = playPlans({ measureStepMs });
 });
 
 afterEach(() => {
@@ -77,11 +84,63 @@ describe('playPlans', () => {
     expect(store()).toMatchObject({ playbackStatus: 'paused', appliedStepCount: 1 });
   });
 
+  it('goes on by itself after the last explained step in step mode', () => {
+    useSettingsStore.getState().setStepMode(true);
+    store().submitLine('docker pull alpine');
+    for (let presses = 0; presses < 20 && store().playbackStatus !== 'idle'; presses += 1) {
+      vi.advanceTimersByTime(LONGER_THAN_ANY_PULL_MS);
+      store().showNextStep();
+    }
+    expect(store().playbackStatus).toBe('idle');
+    expect(store().viewedStepIndex).toBeNull();
+  });
+
+  it('gives a step as long as the machine view needs for it', () => {
+    stopPlaying();
+    stopPlaying = playPlans({ measureStepMs: () => measureStepMs() + 100 });
+    const takenMs = submitAndMeasure('docker pull alpine');
+    const steps = store().currentPlan?.steps ?? [];
+    const plannedMs = steps.reduce((sum, step) => sum + step.durationMs + 100, 0);
+    expect(takenMs).toBe(plannedMs);
+  });
+
+  it('pauses when the page is hidden', () => {
+    store().submitLine('docker pull alpine');
+    vi.advanceTimersByTime(1);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(store().playbackStatus).toBe('paused');
+    vi.restoreAllMocks();
+  });
+
   it('plays nothing after it was stopped', () => {
     store().submitLine('docker pull alpine');
     stopPlaying();
     vi.advanceTimersByTime(LONGER_THAN_ANY_PULL_MS);
     expect(store().appliedStepCount).toBe(0);
+  });
+});
+
+describe('a replay', () => {
+  it('takes as long as the command did, and ends in the present', () => {
+    const takenMs = submitAndMeasure('docker pull alpine');
+    const { machine } = store();
+    store().startReplay();
+    const startMs = Date.now();
+    while (store().isReplaying) {
+      vi.advanceTimersToNextTimer();
+    }
+    const lastStepMs = store().currentPlan?.steps.at(-1)?.durationMs ?? 0;
+    expect(Date.now() - startMs).toBe(takenMs + 500 - lastStepMs);
+    expect(store()).toMatchObject({ viewedStepIndex: null, playbackStatus: 'idle', machine });
+  });
+
+  it('waits after each explained step in step mode', () => {
+    submitAndMeasure('docker pull alpine');
+    useSettingsStore.getState().setStepMode(true);
+    store().startReplay();
+    vi.advanceTimersByTime(LONGER_THAN_ANY_PULL_MS);
+    expect(store()).toMatchObject({ isReplaying: false, viewedStepIndex: 1 });
   });
 });
 

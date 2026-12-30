@@ -5,7 +5,7 @@ import BaseLayout from '@/layouts/base-layout.astro';
 
 <BaseLayout
   title="Playground"
-  description="An empty simulated machine with a shell. Type Docker commands and see what they print."
+  description="An empty simulated machine with a shell. Type Docker commands and watch what they do inside the machine."
 >
   <div class="playground">
     <h1>Playground</h1>
@@ -27,8 +27,7 @@ import BaseLayout from '@/layouts/base-layout.astro';
   .playground {
     display: flex;
     flex-direction: column;
-    height: calc(100dvh - var(--header-height));
-    min-height: 30rem;
+    min-height: calc(100dvh - var(--header-height));
     padding: 1rem;
   }
 
@@ -49,8 +48,9 @@ import BaseLayout from '@/layouts/base-layout.astro';
   }
 
   .workspace {
+    display: grid;
     flex: 1;
-    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
     margin-top: 0.75rem;
   }
 
