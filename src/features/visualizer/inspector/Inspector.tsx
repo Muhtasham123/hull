@@ -1,0 +1,89 @@
+import { X } from 'lucide-react';
+import { IconButton } from '@/components/ui/IconButton';
+import type { Machine } from '@/engine';
+import type { MoreMarker } from '../visualizer-types';
+import { describeObject } from './describe-object';
+
+export interface InspectorProps {
+  machine: Machine;
+  selectedId: string | null;
+  markers: readonly MoreMarker[];
+  onSelect: (id: string | null) => void;
+}
+
+/** What the picture has no room for: all facts about the selected object. */
+export function Inspector({ machine, selectedId, markers, onSelect }: InspectorProps) {
+  const marker = markers.find(({ id }) => id === selectedId);
+  if (marker !== undefined) {
+    return <HiddenObjects marker={marker} onSelect={onSelect} />;
+  }
+  if (selectedId === null) {
+    return (
+      <p className="p-4 text-small text-muted">Select an object in the picture to inspect it.</p>
+    );
+  }
+  const details = describeObject(selectedId, machine);
+  if (details === null) {
+    return (
+      <p className="p-4 text-small text-muted">The selected object is not here at this step.</p>
+    );
+  }
+  return (
+    <div className="p-4 pt-2">
+      <div className="flex items-center justify-between gap-4">
+        <h3 className="min-w-0 font-mono text-label font-medium break-all">
+          <span className="text-muted">{details.kind}</span> {details.name}
+        </h3>
+        <IconButton
+          icon={X}
+          name="Close the details"
+          onPress={() => {
+            onSelect(null);
+          }}
+        />
+      </div>
+      <p className="text-small text-muted">{details.explanation}</p>
+      <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 font-mono text-label">
+        {details.facts.map(({ name, value }) => (
+          <div key={`${name} ${value}`} className="contents">
+            <dt className="text-muted">{name}</dt>
+            <dd className="break-words">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+/** The list that "+4 more" opens. */
+function HiddenObjects({
+  marker,
+  onSelect,
+}: {
+  marker: MoreMarker;
+  onSelect: InspectorProps['onSelect'];
+}) {
+  return (
+    <div className="p-4 pt-2">
+      <h3 className="flex h-10 items-center font-mono text-label font-medium">
+        {marker.label} without a place in the picture
+      </h3>
+      <ul>
+        {marker.hiddenNodes.map(({ id, label, status }) => (
+          <li key={id}>
+            <button
+              type="button"
+              onClick={() => {
+                onSelect(id);
+              }}
+              className="flex min-h-10 w-full items-center gap-4 px-2 text-left font-mono text-label hover:bg-hover"
+            >
+              <span className="min-w-0 break-all">{label}</span>{' '}
+              {status !== null && <span className="text-muted">{status}</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
