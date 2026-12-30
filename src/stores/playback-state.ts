@@ -1,5 +1,5 @@
 import { applyEvents } from '@/engine';
-import type { CommandPlan, ExecutionStep, Machine, OutputLine } from '@/engine';
+import type { CommandPlan, ExecutionStep, Machine, MachineEvent, OutputLine } from '@/engine';
 
 /*
  * The part of the workspace that plays a plan, as plain data and functions that return
@@ -14,9 +14,17 @@ export interface OutputBatch {
   lines: readonly OutputLine[];
 }
 
+/** What happened by itself while no plan played, such as the end of "sleep 5". */
+export interface PassedTimeEvents {
+  number: number;
+  events: readonly MachineEvent[];
+}
+
 export interface PlaybackState {
   machine: Machine;
   playbackStatus: PlaybackStatus;
+  /** Goes up with every plan, so that the views notice a new one. */
+  planNumber: number;
   /** The plan of the last command. It stays after it finished, for looking back. */
   currentPlan: CommandPlan | null;
   /** The machine before the plan, and then after each applied step. */
@@ -24,6 +32,11 @@ export interface PlaybackState {
   appliedStepCount: number;
   /** Which snapshot is looked at. Null shows the present. */
   viewedStepIndex: number | null;
+  /** True while the snapshots of the last plan are shown one after the other. */
+  isReplaying: boolean;
+  /** True when playing a step led to what is shown, so the machine view moves things there. */
+  isShownByStep: boolean;
+  passedTime: PassedTimeEvents | null;
   /** The simulated time at which the plan started. */
   planStartedAtMs: number;
   /**
@@ -41,10 +54,14 @@ export function createPlaybackState(machine: Machine): PlaybackState {
   return {
     machine,
     playbackStatus: 'idle',
+    planNumber: 0,
     currentPlan: null,
     snapshots: [machine],
     appliedStepCount: 0,
     viewedStepIndex: null,
+    isReplaying: false,
+    isShownByStep: false,
+    passedTime: null,
     planStartedAtMs: 0,
     clockAheadMs: 0,
     outputBatches: [],
@@ -54,11 +71,14 @@ export function createPlaybackState(machine: Machine): PlaybackState {
 export function startPlan(state: PlaybackState, plan: CommandPlan, nowMs: number): PlaybackState {
   return {
     ...state,
+    planNumber: state.planNumber + 1,
     currentPlan: plan,
     playbackStatus: 'playing',
     snapshots: [state.machine],
     appliedStepCount: 0,
     viewedStepIndex: null,
+    isReplaying: false,
+    isShownByStep: false,
     planStartedAtMs: nowMs,
   };
 }
@@ -81,6 +101,7 @@ export function applyNextStep(state: PlaybackState, realNowMs: number): Playback
     machine,
     snapshots: [...state.snapshots, machine],
     appliedStepCount: appliedStepCount + 1,
+    isShownByStep: true,
   };
 }
 
@@ -90,7 +111,19 @@ export function applyAllSteps(state: PlaybackState, realNowMs: number): Playback
   while (isPlanRunning(current)) {
     current = applyNextStep(current, realNowMs);
   }
-  return current;
+  return { ...current, isShownByStep: false };
+}
+
+/** Changes the machine by what is due, and notes it for the machine view. */
+export function applyPassedTime(
+  state: PlaybackState,
+  events: readonly MachineEvent[],
+): PlaybackState {
+  if (events.length === 0) {
+    return state;
+  }
+  const number = (state.passedTime?.number ?? 0) + 1;
+  return { ...state, machine: applyEvents(state.machine, events), passedTime: { number, events } };
 }
 
 export function isPlanRunning({ playbackStatus }: PlaybackState): boolean {

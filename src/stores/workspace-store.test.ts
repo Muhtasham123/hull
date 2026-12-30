@@ -214,7 +214,7 @@ describe('looking back', () => {
   it('shows an earlier machine without changing the present one', () => {
     run('docker pull alpine');
     const { machine } = store();
-    store().viewStep(0);
+    store().startReplay();
     expect(selectShownMachine(store()).images).toEqual({});
     expect(store().machine).toBe(machine);
 
