@@ -42,7 +42,7 @@ Priority: **M** must have for 1.0, **S** should have, **C** could have. Phase nu
 |---|---|---|---|
 | FR-01 | Students can browse a curriculum of nine modules, beginner to advanced | M | 4 |
 | FR-02 | Any lesson can be opened directly by its link, in any order | M | 4 |
-| FR-03 | Every lesson has theory, at least one runnable example and a lab | M | 4 |
+| FR-03 | Every lesson has theory, at least one runnable example and a lab. Exception: `foundations/why-containers` has no command and no lab, as [10-curriculum.md](10-curriculum.md) says | M | 4 |
 | FR-04 | Clicking a command in the theory inserts it at the prompt without running it | M | 4 |
 | FR-05 | Every lesson has a "Try it on your own computer" section | M | 4 |
 | FR-06 | Glossary terms show a short definition on hover, focus and tap | S | 4 |
