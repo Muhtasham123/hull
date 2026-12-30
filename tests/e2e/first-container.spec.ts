@@ -102,9 +102,7 @@ test('shows the hints of a task one after the other', async ({ page }) => {
   await expect(lesson.tasks.getByText(/^Hint 2:/)).toBeVisible();
 });
 
-test('can be done with the keyboard alone', async ({ page, browserName }) => {
-  // Safari skips links on Tab unless the person changes a setting, but not buttons.
-  test.skip(browserName === 'webkit', 'WebKit does not move keyboard focus to links');
+test('can be done with the keyboard alone', async ({ page }) => {
   await lesson.open();
   await tabTo(page, lesson.insertButton(COMMAND));
   await page.keyboard.press('Enter');
