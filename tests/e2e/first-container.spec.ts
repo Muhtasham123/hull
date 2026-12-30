@@ -135,8 +135,9 @@ test('moves the lines between the parts with the mouse and the keys', async ({ p
   await page.mouse.down();
   await page.mouse.move(from.x - 150, from.y, { steps: 5 });
   await page.mouse.up();
+  // The page draws the last step of the drag a moment later. One step is 30 pixels.
+  await expect.poll(widthOf).toBeLessThan(before - 135);
   const narrow = await widthOf();
-  expect(narrow).toBeLessThan(before - 100);
   await expect(line).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect.poll(widthOf).toBeGreaterThan(narrow);
