@@ -8,6 +8,7 @@ import { Inspector } from '@/features/visualizer/inspector/Inspector';
 import { useMachineViewStore } from '@/features/visualizer/machine-view-store';
 import { MachineView, SceneTabs } from '@/features/visualizer/MachineView';
 import { selectShownMachine, useWorkspaceStore } from '@/stores/workspace-store';
+import { useKeptFocus } from './use-kept-focus';
 
 export type MachinePanelProps = Pick<PlaybackFollower, 'openScene' | 'selectObject'>;
 
@@ -18,11 +19,16 @@ export function MachinePanel({ openScene, selectObject }: MachinePanelProps) {
   const selectedId = useMachineViewStore((state) => state.selectedId);
   const markers = useMachineViewStore((state) => state.graph.markers);
   useViewKeys(viewRef);
+  useKeptFocus(viewRef);
 
   return (
     <Panel title="Machine" aside={<SceneTabs onOpen={openScene} />}>
       {/* A click anywhere in the view gives it the focus, and with it the shortcuts. */}
-      <div ref={viewRef} tabIndex={-1} className="flex min-h-0 flex-1 flex-col overflow-x-clip">
+      <div
+        ref={viewRef}
+        tabIndex={-1}
+        className="flex min-h-0 flex-1 flex-col overflow-x-clip -outline-offset-2"
+      >
         <MachineView onSelect={selectObject} />
         <NarrationLine />
         <ControlBar />

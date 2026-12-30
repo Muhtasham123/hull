@@ -147,6 +147,32 @@ describe('the shortcuts', () => {
   });
 });
 
+describe('the focus', () => {
+  it('stays in the view when the focused object or button goes away', async () => {
+    const user = userEvent.setup();
+    run('docker run -d --name web nginx');
+    button(/^container web/).focus();
+    await user.keyboard('r');
+    expect(screen.queryByRole('button', { name: /^container web/ })).not.toBeInTheDocument();
+    await user.keyboard(' ');
+    expect(store().isReplaying).toBe(false);
+
+    button('Back to now').focus();
+    await user.keyboard('{Enter}');
+    await user.keyboard('3');
+    expect(useSettingsStore.getState().speed).toBe(2);
+  });
+
+  it('is not taken from the shell', async () => {
+    const user = userEvent.setup();
+    run('docker run -d --name web nginx');
+    button(/^container web/).focus();
+    await user.click(screen.getByRole('textbox', { name: 'Shell' }));
+    run('docker rm -f web');
+    expect(screen.getByRole('textbox', { name: 'Shell' })).toHaveFocus();
+  });
+});
+
 describe('the inspector', () => {
   it('opens with Enter, follows the machine and closes again', async () => {
     const user = userEvent.setup();
