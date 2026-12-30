@@ -55,7 +55,8 @@ program the container runs:
 
 <CommandBlock command="docker run alpine uname -a" />
 
-The image `alpine` holds the files of a very small Linux system. Watch the picture:
+The image `alpine` holds the files of a very small Linux system. Docker fetches it first. Then watch
+the picture:
 
 1. Docker makes a container. It gets a box of its own, above the same kernel.
 2. The process `uname` starts inside the box and asks the kernel.

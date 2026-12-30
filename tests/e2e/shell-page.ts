@@ -32,8 +32,13 @@ export class ShellPage {
   }
 
   /** Types a line and waits for the next prompt. Returns the rows on the screen. */
-  async run(line: string, prompt = HOST_PROMPT): Promise<string[]> {
+  async run(line: string, prompt: string | RegExp = HOST_PROMPT): Promise<string[]> {
     await this.type(line);
+    return this.runTypedLine(line, prompt);
+  }
+
+  /** Presses Enter once the line stands at the prompt, and waits for the next prompt. */
+  async runTypedLine(line: string, prompt: string | RegExp = HOST_PROMPT): Promise<string[]> {
     // The text for screen readers comes a moment later, and the old prompt must not count.
     await expect.poll(async () => withoutSpaces(await this.readRows())).toMatch(endsWith(line));
     await this.page.keyboard.press('Enter');
@@ -41,10 +46,11 @@ export class ShellPage {
     return this.readRows();
   }
 
-  async waitForPrompt(prompt = HOST_PROMPT): Promise<void> {
-    await expect
-      .poll(async () => (await this.readRows()).at(-1), { timeout: COMMAND_TIMEOUT_MS })
-      .toBe(prompt);
+  async waitForPrompt(prompt: string | RegExp = HOST_PROMPT): Promise<void> {
+    const lastRow = expect.poll(async () => (await this.readRows()).at(-1) ?? '', {
+      timeout: COMMAND_TIMEOUT_MS,
+    });
+    await (typeof prompt === 'string' ? lastRow.toBe(prompt) : lastRow.toMatch(prompt));
   }
 
   async waitForText(text: string | RegExp): Promise<void> {

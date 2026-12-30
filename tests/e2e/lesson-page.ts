@@ -3,6 +3,14 @@ import { MachinePage } from './machine-page';
 import { ShellPage } from './shell-page';
 
 export const LESSON_PATH = '/learn/foundations/first-container';
+/** Every written lesson. */
+export const LESSON_PATHS = [
+  '/learn/foundations/why-containers',
+  LESSON_PATH,
+  '/learn/foundations/containers-vs-vms',
+  '/learn/foundations/architecture',
+  '/learn/foundations/shell-basics',
+];
 
 /** The lesson page with its text, its machine view, its shell and its tasks. */
 export class LessonPage {
@@ -26,7 +34,7 @@ export class LessonPage {
   }
 
   taskSummary(done: number): Locator {
-    return this.tasks.getByRole('button', { name: new RegExp(`^Tasks ${String(done)}/2`) });
+    return this.tasks.getByRole('button', { name: new RegExp(`^Tasks ${String(done)}/`) });
   }
 
   /** A button of the bar at the bottom of a narrow screen. */

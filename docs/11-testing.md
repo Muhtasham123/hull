@@ -108,15 +108,17 @@ For each lab, check that **no task is done at the start** and that **every task 
 13. No requests leave the page while using the shell
 14. Search finds a lesson (phase 10)
 15. Export and import progress (phase 10)
+16. Module 1: all lessons in order, once with the mouse and once with only the keyboard, and each lab on a phone
 
 ```ts title="tests/e2e/accessibility.spec.ts"
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { LESSON_PATHS } from './lesson-page';
 
 const PAGES = [
   '/',
   '/curriculum',
-  '/learn/foundations/first-container',
+  ...LESSON_PATHS,
   '/playground',
   '/commands',
 ];
