@@ -45,7 +45,12 @@ test('outlines the container that holds a port that is taken', async ({ page }) 
     if (outline === null || web === null) {
       return null;
     }
-    const [one, other] = [outline.getBoundingClientRect(), web.getBoundingClientRect()];
+    // Browsers disagree on whether the thickness of a line counts, so the centres are compared.
+    const findCentre = (element: Element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2 };
+    };
+    const [one, other] = [findCentre(outline), findCentre(web)];
     return { pixels: Math.hypot(one.x - other.x, one.y - other.y) };
   });
   expect((await distance.jsonValue())?.pixels).toBeLessThan(8);
@@ -182,14 +187,15 @@ test('plays one step at a time in step mode', async () => {
 test('works with the keyboard alone', async ({ page }) => {
   await shell.run('docker run -d --name web -p 8080:80 nginx:alpine');
   await machine.waitUntilStill();
+  // The view comes before the shell, so the way there is backwards.
   await page.keyboard.press('Escape');
-  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
   const container = machine.container('web');
   for (let presses = 0; presses < 40; presses += 1) {
     if (await container.evaluate((element) => element === document.activeElement)) {
       break;
     }
-    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
   }
   await expect(container).toBeFocused();
   await page.keyboard.press('Enter');
