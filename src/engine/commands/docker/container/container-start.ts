@@ -8,7 +8,14 @@ import { applyEvents } from '../../../state/apply-event';
 import { findFreeIpAddress } from '../../../state/ip-addresses';
 import { findPortHolder } from '../../../state/selectors';
 import type { MachineEvent } from '../../../types/events';
-import type { Container, Image, LogLine, Machine, PlannedExit } from '../../../types/machine';
+import type {
+  Container,
+  Image,
+  LogLine,
+  Machine,
+  PlannedExit,
+  PublishedPort,
+} from '../../../types/machine';
 import type { ForegroundContainer, OutputLine } from '../../../types/plan';
 import { isInteractiveShell, planProgram } from '../../in-container/programs';
 import type { ProgramPlan } from '../../in-container/programs';
@@ -53,7 +60,7 @@ export type StartResult =
       exitCode: number;
     }
   /** The daemon's message, without "Error response from daemon: " in front. */
-  | { kind: 'failed'; daemonMessage: string; exitCode: number }
+  | { kind: 'failed'; daemonMessage: string; exitCode: number; hint?: string }
   | { kind: 'unsupported'; what: string };
 
 /** Starts the container's main process. The container must exist in the builder's machine. */
@@ -129,9 +136,19 @@ function findPortConflict(builder: PlanBuilder, container: Container): StartResu
       kind: 'failed',
       exitCode: 125,
       daemonMessage: `failed to set up container networking: driver failed programming external connectivity on endpoint ${container.name} (${endpointId}): Bind for ${port.hostIp}:${String(port.hostPort)} failed: port is already allocated`,
+      hint: `${holder.name} uses port ${String(port.hostPort)}. Choose another number before the colon, as in -p ${String(findNextFreePort(builder, port))}:${String(port.containerPort)}, or remove ${holder.name} first.`,
     };
   }
   return null;
+}
+
+/** The next number up that a new container could have. */
+function findNextFreePort(builder: PlanBuilder, taken: PublishedPort): number {
+  let hostPort = taken.hostPort + 1;
+  while (findPortHolder(builder.machine, taken.hostIp, hostPort, taken.protocol) !== null) {
+    hostPort += 1;
+  }
+  return hostPort;
 }
 
 function addIsolationSteps(builder: PlanBuilder, container: Container, image: Image): void {

@@ -11,11 +11,10 @@ import type { CommandPlan } from '../../types/plan';
 export const FLAG_ERROR_EXIT_CODE = 125;
 
 /**
- * What to try instead, in the shell that is open now. "docker --help" prints Docker's own
- * list, with commands we do not have, so the hint does not promise that all of them work.
- * Phase 4 links the command reference page here.
+ * What to try instead, in the shell that is open now. The command reference is a page of the
+ * site, so the hint says where to find it. It must not look like something to type.
  */
-const HOST_HINT = 'type docker --help to see the commands Docker has.';
+const HOST_HINT = 'the Commands page, in the menu at the top, lists everything that works here.';
 const CONTAINER_HINT = 'simple commands such as ls, env and hostname work here.';
 
 /**

@@ -61,18 +61,19 @@ class RunErrors {
     private readonly commandPath: string,
   ) {}
 
-  client(message: string, exitCode = 125): CommandPlan {
+  client(message: string, exitCode = 125, hint?: string): CommandPlan {
     if (this.mode === 'create') {
-      return this.builder.fail(message, 1);
+      return this.builder.fail(message, 1, hint);
     }
     return this.builder.fail(
       `docker: ${message}\n\nRun '${this.commandPath} --help' for more information`,
       exitCode,
+      hint,
     );
   }
 
-  daemon(message: string, exitCode = 125): CommandPlan {
-    return this.client(`Error response from daemon: ${message}`, exitCode);
+  daemon(message: string, exitCode = 125, hint?: string): CommandPlan {
+    return this.client(`Error response from daemon: ${message}`, exitCode, hint);
   }
 }
 
@@ -215,7 +216,7 @@ function planStart(
   }
   if (result.kind === 'failed') {
     removeIfAutoRemoved(builder, containerId);
-    return errors.daemon(result.daemonMessage, result.exitCode);
+    return errors.daemon(result.daemonMessage, result.exitCode, result.hint);
   }
   if (!isAttached) {
     return builder.succeed();

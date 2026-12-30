@@ -1,6 +1,6 @@
 import { readRecordedBlocks } from '../../tests/real-output';
 import type { RecordedBlock } from '../../tests/real-output';
-import { wrapAt } from './testing/docker-session';
+import { withoutHints, wrapAt } from './testing/docker-session';
 import { LineSession } from './testing/line-session';
 import { RecordedIds } from './testing/recorded-ids';
 
@@ -51,7 +51,7 @@ class Story {
       .join('');
     this.ids.learnFrom(result.lines.join('\n'), recordedText);
     const lines = wrapAt(
-      result.lines.map((line) => this.ids.apply(line)),
+      withoutHints(result.lines).map((line) => this.ids.apply(line)),
       COLUMNS,
     );
     expect({ command: block.command, lines, exitCode: result.exitCode }).toEqual({

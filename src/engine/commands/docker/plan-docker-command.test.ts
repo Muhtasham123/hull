@@ -226,7 +226,7 @@ describe('planDockerCommand', () => {
 
       expect(readOutput(plan)).toEqual([
         `This simulator does not support \`${what}\` yet.`,
-        'hint: type docker --help to see the commands Docker has.',
+        'hint: the Commands page, in the menu at the top, lists everything that works here.',
       ]);
       expect(plan.exitCode).toBe(1);
     });

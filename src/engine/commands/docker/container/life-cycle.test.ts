@@ -1,6 +1,6 @@
 import { readRecordedBlocks } from '../../../../../tests/real-output';
 import type { RecordedBlock } from '../../../../../tests/real-output';
-import { DockerSession } from '../../../testing/docker-session';
+import { DockerSession, withoutHints } from '../../../testing/docker-session';
 import { RecordedIds } from '../../../testing/recorded-ids';
 
 const CONTAINERS = '08-containers.md';
@@ -11,7 +11,7 @@ function expectBlock(session: DockerSession, ids: RecordedIds, block: RecordedBl
   ids.learnFrom(result.lines.join('\n'), block.lines.join('\n'));
   expect({
     command: block.command,
-    lines: result.lines.map((line) => ids.apply(line)),
+    lines: withoutHints(result.lines).map((line) => ids.apply(line)),
     exitCode: result.exitCode,
   }).toEqual({ command: block.command, lines: block.lines, exitCode: block.exitCode });
 }
