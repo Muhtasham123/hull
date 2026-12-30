@@ -133,7 +133,8 @@ test('asks before pruning and takes the answer', async () => {
 test('keeps docker stats and top going until they are ended', async ({ page }) => {
   await shell.run('docker run -d --name web nginx:alpine');
   await shell.type('docker stats\n');
-  await shell.waitForText(/^CONTAINER ID .*\n.* web /);
+  // The table is wider than the shell next to the machine view, so its rows can be wrapped.
+  await shell.waitForText(/^CONTAINER ID [^]*\n[0-9a-f]{12} +web /);
   await page.keyboard.press('Control+c');
   await shell.waitForPrompt(`^C${HOST_PROMPT}`);
 
