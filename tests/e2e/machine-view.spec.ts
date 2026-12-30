@@ -249,13 +249,20 @@ test('has no accessibility problems that axe can find, in both scenes', async ({
   }
 });
 
-for (const width of [320, 1024, 1440]) {
+for (const width of [320, 1023, 1024, 1440]) {
   test(`fits a page of ${String(width)} pixels`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await shell.run('docker run -d --name web -p 8080:80 nginx:alpine');
     const widths = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
     expect(widths).toEqual([width, width]);
 
+    if (width < 1024) {
+      await expect(machine.container('web')).not.toBeVisible();
+      await page
+        .getByRole('group', { name: 'View' })
+        .getByRole('button', { name: /^Machine/ })
+        .click();
+    }
     await machine.container('web').click();
     const inspector = page.getByRole('heading', { name: 'Container web' }).locator('../../..');
     expect(await inspector.evaluate((part) => part.scrollWidth - part.clientWidth)).toBe(0);

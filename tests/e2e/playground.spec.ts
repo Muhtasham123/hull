@@ -30,11 +30,12 @@ test('pulls nginx, runs it with a port, lists it, stops it and removes it', asyn
   expect(await shell.run('docker ps -aq')).toEqual([`${HOST_PROMPT} docker ps -aq`, HOST_PROMPT]);
 });
 
-test('shows the real error for a port that is taken', async () => {
+test('shows the real error for a port that is taken, and a hint', async () => {
   await shell.run('docker run -d -p 8080:80 nginx');
   await shell.clear();
   const rows = await shell.run('docker run -d -p 8080:80 nginx');
   expect(rows.join('')).toContain('Bind for 0.0.0.0:8080 failed: port is already allocated');
+  expect(rows.join('')).toMatch(/hint: .* uses port 8080\. Choose another number/);
 });
 
 test('stops nginx in the foreground with Ctrl+C', async ({ page }) => {
