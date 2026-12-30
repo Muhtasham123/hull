@@ -584,7 +584,9 @@ export interface CommandPlan {
 }
 ```
 
-**Durations.** A whole command should feel lively, not realistic: normally 0.6 to 4 seconds at 1x, and never more than 8. A pull that takes 30 seconds in real life takes about 3 here. Steps that only print text take 0.
+**Durations.** A whole command should feel lively, not realistic: normally 0.6 to 4 seconds at 1x, and never more than 8. A pull that takes 30 seconds in real life takes about 3 here. Steps that only print text take 0. The steps of a pull share a fixed time, so an image with many layers takes no longer than one with a few. The machine view can make a step last longer, until everything that travels has arrived.
+
+**Narration.** Every step that changes what the machine view shows has a sentence that explains it.
 
 ## 4. Applying events
 
@@ -1528,3 +1530,4 @@ If the version is older, run a migration. If data does not match its schema, ign
 | `getPrompt(machine)` | Prompt text for the active session |
 | `getPromptParts(machine)` | The same text in parts, so the shell can color them |
 | `listCommands()` | Data for the command reference page |
+| `formatDecimalSize(sizeBytes)` | A size as Docker prints it, such as `103MB`, for the machine view |

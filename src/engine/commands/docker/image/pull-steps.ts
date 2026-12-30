@@ -23,6 +23,13 @@ export type PullResult =
 /** Up to three layers download at the same time, as Docker does. */
 const PARALLEL_DOWNLOADS = 3;
 
+/*
+ * An image with many layers does not take longer than one with a few: its steps share this
+ * time, so that no command takes more than 8 seconds (08-simulator-spec.md, "Durations").
+ */
+const DOWNLOAD_MS = { oneStep: 800, altogether: 2400 };
+const UNPACK_MS = { oneStep: 400, altogether: 1400 };
+
 export function addPullSteps(
   builder: PlanBuilder,
   reference: ImageReference,
@@ -137,6 +144,7 @@ function addLayerSteps(builder: PlanBuilder, entry: CatalogueImage, stream: Outp
     durationMs: 200,
   });
   addDownloadSteps(builder, entry, missing, metadata, stream);
+  const unpackMs = shareTime(UNPACK_MS, missing.length);
   for (const blob of missing) {
     const digest = digestOf(entry, blob);
     builder.addStep({
@@ -144,7 +152,7 @@ function addLayerSteps(builder: PlanBuilder, entry: CatalogueImage, stream: Outp
       narration: 'The downloaded layer is unpacked onto the disk.',
       events: [{ type: 'trace.layer-extract', digest }],
       output: [progressLine(blob, 'Pull complete', stream)],
-      durationMs: 400,
+      durationMs: unpackMs,
     });
   }
 }
@@ -160,6 +168,7 @@ function addDownloadSteps(
   if (groups.length === 0) {
     groups.push([]);
   }
+  const downloadMs = shareTime(DOWNLOAD_MS, groups.length);
   groups.forEach((group, index) => {
     const finished = index === 0 ? [...group, ...metadata] : group;
     builder.addStep({
@@ -167,9 +176,13 @@ function addDownloadSteps(
       narration: 'Up to three layers download from Docker Hub at the same time.',
       events: group.map((blob) => downloadEvent(entry, blob)),
       output: finished.map((blob) => progressLine(blob, 'Download complete', stream)),
-      durationMs: 800,
+      durationMs: downloadMs,
     });
   });
+}
+
+function shareTime(time: { oneStep: number; altogether: number }, stepCount: number): number {
+  return Math.min(time.oneStep, Math.floor(time.altogether / Math.max(1, stepCount)));
 }
 
 function downloadEvent(entry: CatalogueImage, blob: PullBlob): MachineEvent {

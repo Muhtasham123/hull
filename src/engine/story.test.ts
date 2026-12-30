@@ -22,10 +22,10 @@ const IMAGES = '07-images.md';
 const COLUMNS = 160;
 /**
  * In file 01 nginx started at 16:32:35 on 27 December 2026, as its logs show. The
- * simulated pull and run take 7.8 seconds before nginx starts, so the story begins
+ * simulated pull and run take 6 seconds before nginx starts, so the story begins
  * that much earlier.
  */
-const RECORDING_MS = Date.UTC(2026, 11, 27, 16, 32, 27, 500);
+const RECORDING_MS = Date.UTC(2026, 11, 27, 16, 32, 29, 300);
 
 function recorded(fileName: string, command: string, index = 0): RecordedBlock {
   const block = readRecordedBlocks(fileName).filter((candidate) => candidate.command === command)[

@@ -39,6 +39,7 @@ function planRmi(parsed: ParsedCommand, context: CommandContext): CommandPlan {
   const builder = new PlanBuilder(context.machine);
   builder.addStep({
     title: 'Ask the daemon',
+    narration: 'The docker command asks the Docker daemon to remove the image.',
     events: [{ type: 'trace.api-request', method: 'DELETE', path: '/images' }],
   });
   let hasFailed = false;
