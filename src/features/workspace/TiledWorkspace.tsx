@@ -11,6 +11,7 @@ import { MachinePanel } from './MachinePanel';
 import type { MachinePanelProps } from './MachinePanel';
 import type { WorkspacePurpose } from './open-workspace';
 import { PlaygroundBar } from './PlaygroundBar';
+import { useIsWide } from './use-is-wide';
 import { ViewSwitcher } from './ViewSwitcher';
 import type { ViewId } from './ViewSwitcher';
 
@@ -52,6 +53,7 @@ export function TiledWorkspace({
   const [view, setView] = useState<ViewId>(isLesson ? 'lesson' : 'shell');
   const [theoryShare, setTheoryShare] = useState(THEORY_SHARE.usual);
   const [machineShare, setMachineShare] = useState(() => chooseMachineShare(isLesson));
+  const isWide = useIsWide();
   const machineNumber = useWorkspaceStore((state) => state.machineNumber);
 
   function findLesson(): HTMLElement | null {
@@ -104,7 +106,7 @@ export function TiledWorkspace({
         >
           <div className={clsx('min-h-0', hiddenUnless('machine'))}>
             <MachinePanel
-              inspector={isLesson ? 'over' : 'below'}
+              inspector={isWide && !isLesson ? 'below' : 'over'}
               openScene={openScene}
               selectObject={selectObject}
             />

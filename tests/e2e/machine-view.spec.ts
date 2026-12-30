@@ -262,6 +262,8 @@ for (const width of [320, 1023, 1024, 1440]) {
         .getByRole('group', { name: 'View' })
         .getByRole('button', { name: /^Machine/ })
         .click();
+      // The picture keeps most of a phone, and nothing empty takes room from it.
+      await expect(page.getByText('Select an object in the picture')).toHaveCount(0);
     }
     await machine.container('web').click();
     const inspector = page.getByRole('heading', { name: 'Container web' }).locator('../../..');
