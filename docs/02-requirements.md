@@ -314,7 +314,12 @@ export default defineConfig({
 ```
 
 ```ts title="tests/setup-ui.ts"
-import '@testing-library/jest-dom/vitest';
+import * as matchers from '@testing-library/jest-dom/matchers';
+import { expect } from 'vitest';
+
+// Added here, for each test file, instead of by importing "jest-dom/vitest": on a busy
+// computer that import left some files without the matchers.
+expect.extend(matchers);
 ```
 
 ```ts title="playwright.config.ts"
