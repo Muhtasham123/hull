@@ -20,7 +20,7 @@ export interface VisibleProcess extends ContainerProcess {
 
 /** In the order of their IDs. Null when a process runs as a user the image does not have. */
 export function listVisibleProcesses(
-  context: ProgramContext,
+  context: Pick<ProgramContext, 'machine' | 'container' | 'nowMs' | 'user' | 'process'>,
   ownWords: readonly string[],
 ): VisibleProcess[] | null {
   const { machine, process, nowMs } = context;

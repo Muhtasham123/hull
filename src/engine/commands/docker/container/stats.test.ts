@@ -163,12 +163,4 @@ describe('docker stats --no-stream', () => {
     expect(cells[2]).toBe('0.00%');
     expect(cells[3]).toBe('640KiB / 8GiB');
   });
-
-  it('says so for the live view without --no-stream', () => {
-    const session = startSession();
-    const result = session.run('docker stats');
-
-    expect(result.exitCode).toBe(1);
-    expect(result.lines[0]).toContain('does not support');
-  });
 });

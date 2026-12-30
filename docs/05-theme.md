@@ -347,7 +347,7 @@ One headline, one sentence, one button, and beside them **a real, working machin
 | **Primary button** | Accent fill, dark mono text, notch, 44 px high | Hover: white fill. Pressed: moves 1 px down. |
 | **Secondary button** | Transparent, 1 px `line-strong` outline | Hover: `hover` fill |
 | **Icon button** | 40 px square, no outline, always has a tooltip and an accessible name | Hover: `hover` fill. On: accent icon with a 2 px accent line below |
-| **Panel** | `base` or `raised`, 1 px `line`, 40 px title bar in Label style | Focus inside: `line-strong` outline |
+| **Panel** | `base` or `raised`, 1 px `line` that also follows the notch, 40 px title bar in Label style | Focus inside: `line-strong` outline |
 | **Tabs** | Text on a shared line | Current: `text` color with a 2 px accent line below |
 | **Command block** | `void` fill, accent `$`, Insert and Copy buttons always visible | Inserted: button reads "Inserted" for 2 s |
 | **Callout** | 3 px line on the left in the meaning's color, icon and word: Note, Careful, Mistake | |
@@ -372,7 +372,11 @@ Only the 40 px and 44 px heights above are allowed for controls, so touch target
 | Hint | `info` |
 | Cursor | Accent block, steady. No blinking. |
 
-A small "Simulated" label sits in the panel's title bar and links to the About page.
+A small "Simulated" label sits in the panel's title bar and links to the About page. Until that page exists (phase 4), it is a plain badge.
+
+A line under the shell always says how to leave it by keyboard: Esc, then Tab. Tab alone completes a command.
+
+Ligatures are off in the shell. A real terminal shows `->` and `--` as the characters that were typed. All parts of the font load with the shell, so a rare character never asks the server for more.
 
 The terminal's 16 ANSI colors map to the tokens: red to `error`, green to `success`, yellow to `warning`, blue to `info`, magenta to `image`, cyan to `container`, white to `text`, bright black to `faint`. xterm.js needs real values, so read them once from the CSS variables with `getComputedStyle` in `features/terminal/terminal-theme.ts`. Do not copy the hex codes.
 

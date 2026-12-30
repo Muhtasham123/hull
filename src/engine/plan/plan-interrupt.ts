@@ -6,7 +6,7 @@ import { planUnsupported } from '../commands/docker/errors';
 import { toolsOf } from '../commands/in-container/container-process';
 import { activeSessionOf } from '../shell/session-shell';
 import type { Machine } from '../types/machine';
-import type { CommandPlan, ForegroundContainer, InterruptTarget } from '../types/plan';
+import type { CommandPlan, ForegroundContainer, InterruptTarget, LiveView } from '../types/plan';
 import { addExitCodeStep } from './exit-code-step';
 import { createLine, PlanBuilder } from './plan-builder';
 
@@ -17,6 +17,8 @@ import { createLine, PlanBuilder } from './plan-builder';
 
 /** A shell reports a command ended by Ctrl+C with 128 + 2, the number of SIGINT. */
 const INTERRUPTED_EXIT_CODE = 130;
+/** "docker logs -f", "docker stats", "top" and the question of prune end without an error. */
+const ENDED_AS_ASKED_EXIT_CODE = 0;
 /** The docker client stops waiting at the third Ctrl+C that the container ignores. */
 const LAST_IGNORED_INTERRUPT = 3;
 
@@ -32,6 +34,10 @@ export function planInterrupt(
       return finish(new PlanBuilder(machine), INTERRUPTED_EXIT_CODE);
     case 'following-logs':
       return planStopFollowing(machine);
+    case 'question':
+      return finish(new PlanBuilder(machine), ENDED_AS_ASKED_EXIT_CODE);
+    case 'live-view':
+      return planEndLiveView(target, machine);
     case 'foreground-container':
       return planInterruptForeground(target, machine, nowMs);
   }
@@ -61,7 +67,16 @@ function planStopFollowing(machine: Machine): CommandPlan {
     title: 'Stop following',
     narration: 'Ctrl+C ends docker logs. The container goes on running.',
   });
-  return finish(builder, INTERRUPTED_EXIT_CODE);
+  return finish(builder, ENDED_AS_ASKED_EXIT_CODE);
+}
+
+/** The prompt comes back below the screen that was drawn. "top" goes to a new line first. */
+export function planEndLiveView(view: LiveView, machine: Machine): CommandPlan {
+  const builder = new PlanBuilder(machine);
+  if (view.program === 'top') {
+    builder.addStep({ title: 'Leave top', output: [createLine('')] });
+  }
+  return finish(builder, ENDED_AS_ASKED_EXIT_CODE);
 }
 
 /**

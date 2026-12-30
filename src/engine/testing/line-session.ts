@@ -3,9 +3,10 @@ import { planLine } from '../plan/plan-line';
 import { applyEvents } from '../state/apply-event';
 import { createMachine } from '../state/create-machine';
 import type { Machine } from '../types/machine';
-import type { CommandPlan, ExecutionStep, InterruptTarget } from '../types/plan';
+import type { Attachment, CommandPlan, ExecutionStep, InterruptTarget } from '../types/plan';
 import { planElapsedTime } from '../plan/plan-elapsed-time';
 import { planInterrupt } from '../plan/plan-interrupt';
+import { planWhileAttached } from '../plan/plan-while-attached';
 import { assertMachineIsValid } from './assert-machine-is-valid';
 import { showOnScreen } from './docker-session';
 import { TEST_NOW_MS, TEST_SEED } from './machine-with';
@@ -131,5 +132,22 @@ export class LineSession {
   wait(durationMs: number): void {
     this.nowMs += durationMs;
     this.play(planElapsedTime(this.machine, this.nowMs));
+  }
+
+  /** Lets time pass while a command holds the terminal. Returns what it does meanwhile. */
+  waitAttached(attachment: Attachment, durationMs: number): CommandPlan | null {
+    this.nowMs += durationMs;
+    const events = planElapsedTime(this.machine, this.nowMs);
+    this.play(events);
+    const { machine, nowMs, terminalColumns } = this;
+    return planWhileAttached(attachment, { machine, events, nowMs, terminalColumns });
+  }
+
+  /** Plays a plan that no typed line made, such as the answer to a question. */
+  playPlan(plan: CommandPlan): void {
+    for (const step of plan.steps) {
+      this.play(step.events);
+      this.nowMs += step.durationMs;
+    }
   }
 }

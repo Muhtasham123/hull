@@ -17,6 +17,9 @@ interface DueChange {
   atMs: number;
 }
 
+/** What "docker exec" ends with when its container ends: its program was killed. */
+export const KILLED_WITH_CONTAINER_EXIT_CODE = 137;
+
 /**
  * The events that are due by nowMs, oldest first. Applying them all leaves a valid
  * machine, and asking again at the same time then returns nothing.
@@ -72,7 +75,10 @@ function exitEvents(machine: Machine, containerId: string): MachineEvent[] {
   );
   const { atMs, exitCode } = container.plannedExit;
   return [
-    ...openShells.map((): MachineEvent => ({ type: 'session.closed' })),
+    ...openShells.flatMap((): MachineEvent[] => [
+      { type: 'session.closed' },
+      { type: 'session.exit-code-set', exitCode: KILLED_WITH_CONTAINER_EXIT_CODE },
+    ]),
     ...ownEndEvents(container, atMs, exitCode),
   ];
 }

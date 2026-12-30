@@ -1,0 +1,63 @@
+---
+import { Workspace } from '@/features/workspace/Workspace';
+import BaseLayout from '@/layouts/base-layout.astro';
+---
+
+<BaseLayout
+  title="Playground"
+  description="An empty simulated machine with a shell. Type Docker commands and see what they print."
+>
+  <div class="playground">
+    <h1>Playground</h1>
+    <p>
+      An empty machine to try things on. Start with <code>docker run hello-world</code>. Nothing is
+      saved: a reload starts again.
+    </p>
+    <div class="workspace">
+      <Workspace client:only="react" seed="playground">
+        <p slot="fallback" class="loading">
+          Starting the simulated shell. It needs JavaScript.
+        </p>
+      </Workspace>
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .playground {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - var(--header-height));
+    min-height: 30rem;
+    padding: 1rem;
+  }
+
+  h1 {
+    font-family: var(--font-mono);
+    font-size: var(--text-title);
+    font-weight: 700;
+    line-height: var(--text-title--line-height);
+  }
+
+  p {
+    color: var(--color-muted);
+  }
+
+  code {
+    color: var(--color-text);
+    font-family: var(--font-mono);
+  }
+
+  .workspace {
+    flex: 1;
+    min-height: 0;
+    margin-top: 0.75rem;
+  }
+
+  .loading {
+    height: 100%;
+    padding: 1rem;
+    border: 1px solid var(--color-line);
+    background: var(--color-void);
+  }
+</style>

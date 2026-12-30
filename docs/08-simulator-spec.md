@@ -493,6 +493,11 @@ export interface OutputLine {
    * the prompt follows on the same line, and a pipe or a file gets no newline.
    */
   hasNewline: boolean;
+  /**
+   * True when the text moves the cursor or clears the screen, as "clear" and "top" do. In
+   * every other line the shell shows control codes to nobody and leaves them out.
+   */
+  controlsScreen?: true;
 }
 
 export interface ExecutionStep {
@@ -508,7 +513,53 @@ export interface ExecutionStep {
   attachment: Attachment | null;
 }
 
-export type Attachment = ForegroundContainer | { kind: 'following-logs'; containerIds: string[] };
+export type Attachment = ForegroundContainer | FollowingLogs | Question | LiveView;
+
+/** "docker logs -f": new lines of the container's log are printed as they come. */
+export interface FollowingLogs {
+  kind: 'following-logs';
+  containerId: string;
+  /** "-t": Docker's own time stands in front of each line. */
+  hasTimestamps: boolean;
+  /** Lines written up to this time are on the screen already. */
+  shownUntilMs: number;
+}
+
+/** "Are you sure you want to continue? [y/N]". The next typed line is the answer. */
+export interface Question {
+  kind: 'question';
+  /** The words of the command that does the work after a yes. */
+  wordsWhenYes: string[];
+}
+
+/** A program that draws its screen again and again, until a key or Ctrl+C ends it. */
+export type LiveView = StatsView | TopView;
+
+interface LiveViewBase {
+  kind: 'live-view';
+  nextFrameAtMs: number;
+}
+
+/** "docker stats" without --no-stream. Only Ctrl+C ends it. */
+export interface StatsView extends LiveViewBase {
+  program: 'stats';
+  /** The containers as typed. Empty for every running one. */
+  typedNames: string[];
+  isAll: boolean;
+  format: string | null;
+}
+
+/** "top" inside a container. "q" ends it too. */
+export interface TopView extends LiveViewBase {
+  program: 'top';
+  containerId: string;
+  user: string;
+  pid: number;
+  parentPid: number;
+  terminal: string;
+  /** How many screens it has drawn. */
+  frameCount: number;
+}
 
 export interface ForegroundContainer {
   kind: 'foreground-container';
@@ -1334,8 +1385,10 @@ The commands above are built, but these parts of them are not. Each one gives th
 | `exec` | `-i` without `-t` when nothing is piped in, `-t` without `-i` for a shell, `-d` together with `-i` or `-t` |
 | `inspect` | Health checks |
 | `top` | Options for `ps` |
+| `stats` | Without `--no-stream` into a pipe or a file |
+| The question of `prune` | More commands after it on the same line |
 | `ps` inside a container | In Ubuntu and Debian: options other than `aux`, `ax`, `-ef`, `-e`, `-A` and `-o pid,comm`. In Alpine and BusyBox: `-o` with other columns |
-| `top` inside a container | `-n` with more than 1, options other than `-b` and `-n`. As the main process, or with `-b`, only with `-n 1` |
+| `top` inside a container | `-n` with more than 1, options other than `-b` and `-n`. As the main process, in `sh -c`, without a keyboard or with `-b`, only with `-n 1` |
 | `ip` inside a container | Everything but showing addresses, links and routes |
 | `apk` inside a container | Everything but `apk update` and `apk add` of `curl`, with or without `--no-cache` |
 | `apt-get` inside a container | Everything but `apt-get update` and `apt-get install -y` of `curl` and `iputils-ping`. So also `apt`, other packages, and `install` without `-y`, which asks a question |
@@ -1378,7 +1431,9 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 
 **Process IDs.** Each container has its own counter, `Container.programs.lastPid`, which starts again when the container starts. The main process is always 1, and the first program after it gets 7, because Docker's own work takes the numbers between. `docker exec` takes the next number and 5 more behind it. A shell gives each program it starts, and each side of a pipe, the next number. A command built into the shell gets none. nginx and postgres keep the numbers their logs name, and the next program comes after them. Programs of `docker exec -d`, and those that a shell of the main process waits for, stay in `Container.programs.started` until they end, so `ps`, `docker top` and `docker stats` see them.
 
-**`ps`, `top` and `ip`** print the layout recorded in `docs/real-output/15-processes-and-addresses.md` for each image. Process IDs, users, start times and addresses come from the machine. Memory, load and the up time are fixed recorded examples. `top` prints one screen and ends.
+**`ps`, `top` and `ip`** print the layout recorded in `docs/real-output/15-processes-and-addresses.md` for each image. Process IDs, users, start times and addresses come from the machine. Memory, load and the up time are fixed recorded examples. `top` in a terminal goes on until `q` or Ctrl+C.
+
+**Screens that keep changing.** `docker stats` and `top` hold the terminal with a `live-view` attachment. The store calls `planWhileAttached` once a second, which returns the next screen when it is due: every 5 seconds for BusyBox `top`, every 3 for Ubuntu's, and every second for `docker stats`, which really draws twice a second. `top` goes through four recorded screens for the CPU and the load. The values of `docker stats` are fixed recorded examples, so only its list of containers changes. Texts, codes and exit codes are in `docs/real-output/19-live-screens.md`.
 
 **`apk` and `apt-get`** install a small fixed list: `curl` with both, and `iputils-ping` with `apt-get`. `Container.packages` holds what one container has, so the program works there and nowhere else, and is gone with the container. As in real life, `apt-get install` finds nothing before `apt-get update`, because the image has no package lists. The output, the versions and the files that `docker diff` shows were recorded for every catalogue image that has a package manager: `docs/real-output/16-packages.md` and `17-package-files.md`, with the data in `src/engine/catalogue/packages/`. Speeds and times are fixed recorded examples. Any other package says it is not simulated.
 
@@ -1422,9 +1477,10 @@ Copy real layer counts and sizes when adding an image, using `docker history` an
 4. **Ages:** "Less than a second ago", "5 seconds ago", "About a minute ago", "3 minutes ago", "About an hour ago", "2 hours ago", "3 days ago", "2 weeks ago".
 5. **Image sizes** use decimal units with three significant digits: `103MB`, `9.49kB`. **Memory** in `stats` uses binary units: `5.121MiB / 15.71GiB`.
 6. **Errors** go to stderr. `docker run` problems start with `docker: Error response from daemon:` and end with a blank line and `Run 'docker run --help' for more information`. Other commands start with `Error response from daemon:`.
-7. **Exit codes:** 0 success, 1 general error, 2 shell syntax error, 125 Docker could not start the container, 126 command not executable, 127 command not found, 130 Ctrl+C, 137 killed or out of memory, 143 stopped by SIGTERM. Otherwise the container's own code.
+7. **Exit codes:** 0 success, 1 general error, 2 shell syntax error, 125 Docker could not start the container, 126 command not executable, 127 command not found, 130 Ctrl+C (but 0 for `logs -f`, `stats`, `top` and the question of `prune`), 137 killed or out of memory, 143 stopped by SIGTERM. Otherwise the container's own code.
 8. **Hints are ours, not Docker's.** They start with `hint:` and use the hint color, so students can tell them apart.
 9. **Simulated host:** 4 CPUs, 8 GiB memory, user `student`, computer name `hull`, Linux x86_64, prompt `student@hull:~$`.
+10. **A container that ends under an open shell** (`exec -it`) puts the host prompt on a new row. A real terminal continues on the row of the old prompt, which is hard to read. This is the one place where we differ on purpose.
 
 ### Values that change on every run
 
@@ -1458,7 +1514,13 @@ If the version is older, run a migration. If data does not match its schema, ign
 | `planLine(line, machine, nowMs, options?)` | Plan for a shell line. `options.terminalColumns` is the width of the terminal, 80 when left out. `options.history` is the lines typed into the host's bash before this one, oldest first, for `history` |
 | `planInterrupt(target, machine, nowMs)` | Plan for Ctrl+C. The target is the attachment of the running step or plan, `{ kind: 'command' }` or `{ kind: 'prompt' }` |
 | `planElapsedTime(machine, nowMs)` | Events that are due by now |
+| `planWhileAttached(attachment, passed)` | What a command that holds the terminal does after those events: new log lines, the next screen, or its end. Null when nothing is new. A plan that still has an attachment goes on, and only its output is new |
+| `planAnswer(question, answer, machine, nowMs)` | Plan after the typed answer to a question, such as the one of `docker system prune` |
+| `planKeyPress(view, key, machine)` | Plan for a key in a screen that keeps changing, such as `q` in `top`. Null when it does nothing |
+| `readUnfinishedLine(line)` | For a line that goes on in the next one, what stands before the next line. Null for a complete line |
+| `rememberLines(lines)` | The lines bash keeps in its history, for Up and Down |
 | `applyEvent(machine, event)`, `applyEvents(machine, events)` | Next machine |
 | `suggestCompletions(textBeforeCursor, machine)` | Tab completion |
 | `getPrompt(machine)` | Prompt text for the active session |
+| `getPromptParts(machine)` | The same text in parts, so the shell can color them |
 | `listCommands()` | Data for the command reference page |

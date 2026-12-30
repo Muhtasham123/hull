@@ -221,19 +221,6 @@ describe('docker system df and the prune commands, from a known start', () => {
       expectLine(session, findRecordedBlock(FLAGS, command));
     }
   });
-
-  it('says that it cannot answer the question prune asks without -f', () => {
-    const session = pulled([], DISK_RECORDING_MS);
-    for (const command of [
-      'docker image prune',
-      'docker container prune',
-      'docker system prune -a',
-    ]) {
-      const result = session.run(command);
-      expect(result.exitCode).toBe(1);
-      expect(result.lines[0]).toContain('does not support');
-    }
-  });
 });
 
 /** Groups the lines of each image, so two orders of the same images compare equal. */

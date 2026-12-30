@@ -40,7 +40,10 @@ describe('PlanBuilder', () => {
 
   it('keeps an attachment when the command goes on running', () => {
     const builder = new PlanBuilder(createMachine('test', TEST_NOW_MS));
-    const attachment: Attachment = { kind: 'following-logs', containerIds: ['abc'] };
+    const attachment: Attachment = {
+      kind: 'question',
+      wordsWhenYes: ['docker', 'image', 'prune', '-f'],
+    };
 
     expect(builder.succeed(attachment).attachment).toEqual(attachment);
   });

@@ -2,6 +2,7 @@ import { createLine, PlanBuilder } from '../../../plan/plan-builder';
 import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
 import type { CommandPlan } from '../../../types/plan';
 import { planUnsupported } from '../errors';
+import { askBeforePruning } from './prune-question';
 import type { PruneOutcome } from './prune-steps';
 import { addContainerRemoval, addImageRemoval, totalLine, unusedNetworkNames } from './prune-steps';
 
@@ -9,8 +10,8 @@ import { addContainerRemoval, addImageRemoval, totalLine, unusedNetworkNames } f
  * "docker container prune", "docker image prune" and "docker system prune". Texts from
  * docs/real-output/12-disk-usage.md, 01, 03, 04, 07 and 08.
  *
- * Without -f, Docker asks "Are you sure you want to continue? [y/N]" and waits for an
- * answer. The simulated shell cannot answer a question, so that is not simulated.
+ * Without -f, Docker asks first. The questions are in 06-help-and-flags.md, and what each
+ * answer does in 19-live-screens.md; plan/plan-answer.ts plans the answer.
  */
 
 const FORCE_OPTION = {
@@ -79,12 +80,6 @@ function planPrune(
   apiPaths: readonly string[],
   removals: Removals,
 ): CommandPlan {
-  if (parsed.options['force'] !== true) {
-    return planUnsupported(
-      context.machine,
-      `${context.commandPath} without -f: it asks a question the shell cannot answer`,
-    );
-  }
   const builder = new PlanBuilder(context.machine);
   let bytes = 0;
   // Containers go first, so "docker system prune -a" also removes the images they used.
@@ -100,7 +95,8 @@ function planPrune(
     events: apiPaths.map((path) => ({ type: 'trace.api-request' as const, method: 'POST', path })),
     output: [createLine(totalLine(bytes))],
   });
-  return builder.succeed();
+  const pruning = builder.succeed();
+  return parsed.options['force'] === true ? pruning : askBeforePruning(parsed, context, pruning);
 }
 
 function planSystemPrune(parsed: ParsedCommand, context: CommandContext): CommandPlan {

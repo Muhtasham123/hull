@@ -54,12 +54,17 @@ function planLogs(parsed: ParsedCommand, context: CommandContext) {
     events: [
       { type: 'trace.api-request', method: 'GET', path: `/containers/${container.id}/logs` },
     ],
-    output: selected.map((line) => toOutput(line, hasTimestamps)),
+    output: selected.map((line) => logLineToOutput(line, hasTimestamps)),
   });
   // Between two runs of a restart policy no process writes, so there is nothing to follow.
   const hasProcess = isContainerUp(container) && container.status !== 'restarting';
   if (parsed.options['follow'] === true && hasProcess) {
-    return builder.succeed({ kind: 'following-logs', containerIds: [container.id] });
+    return builder.succeed({
+      kind: 'following-logs',
+      containerId: container.id,
+      hasTimestamps,
+      shownUntilMs: writtenUntilMs(container, context.nowMs),
+    });
   }
   return builder.succeed();
 }
@@ -69,10 +74,8 @@ function selectLines(
   parsed: ParsedCommand,
   context: CommandContext,
 ): LogLine[] | null {
-  // A server that is still starting has lines that it writes only later. The commands of
-  // one typed line share one time, so a container may have started after it.
-  const writtenUntilMs = Math.max(context.nowMs, container.startedAtMs ?? 0);
-  let lines = container.logs.filter((line) => line.atMs <= writtenUntilMs);
+  const untilMs = writtenUntilMs(container, context.nowMs);
+  let lines = container.logs.filter((line) => line.atMs <= untilMs);
   const since = parsed.options['since'];
   if (typeof since === 'string') {
     const match = /^(\d+)([smh])$/.exec(since);
@@ -93,8 +96,16 @@ function selectLines(
   return lines;
 }
 
+/**
+ * A server that is still starting has lines that it writes only later. The commands of one
+ * typed line share one time, so a container may have started after it.
+ */
+function writtenUntilMs(container: Container, nowMs: number): number {
+  return Math.max(nowMs, container.startedAtMs ?? 0);
+}
+
 /** "-t" puts Docker's own time in front, with nanoseconds: 2026-12-27T20:38:05.502028400Z. */
-function toOutput(line: LogLine, hasTimestamps: boolean): OutputLine {
+export function logLineToOutput(line: LogLine, hasTimestamps: boolean): OutputLine {
   const prefix = hasTimestamps
     ? `${new Date(line.atMs).toISOString().replace('Z', '000000Z')} `
     : '';

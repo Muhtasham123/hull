@@ -382,6 +382,8 @@ classDiagram
     <<union>>
     foreground-container
     following-logs
+    question
+    live-view
   }
 
   CommandDefinition ..> ParsedCommand : reads
