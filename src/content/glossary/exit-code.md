@@ -1,0 +1,4 @@
+---
+term: Exit
+definition: 'code'
+---

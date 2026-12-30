@@ -19,7 +19,7 @@ export default defineConfig({
           name: 'engine',
           globals: true,
           environment: 'node',
-          include: ['src/{engine,labs,lib}/**/*.test.ts'],
+          include: ['src/{config,content,engine,labs,lib}/**/*.test.ts'],
         },
       },
       {

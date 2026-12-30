@@ -271,6 +271,8 @@ package-lock.json
 docs
 CLAUDE.md
 README.md
+# Prettier splits a paragraph where a line starts with <Term>.
+src/content/lessons
 ```
 
 ```ts title="vitest.config.ts"
@@ -295,7 +297,7 @@ export default defineConfig({
           name: 'engine',
           globals: true,
           environment: 'node',
-          include: ['src/{engine,labs,lib}/**/*.test.ts'],
+          include: ['src/{config,content,engine,labs,lib}/**/*.test.ts'],
         },
       },
       {
