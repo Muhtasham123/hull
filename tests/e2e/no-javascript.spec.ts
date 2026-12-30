@@ -19,7 +19,7 @@ for (const width of [360, 1440]) {
     await expect(page.getByRole('button', { name: /^(Insert|Copy|Settings)/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'container', exact: true }).focus();
     await expect(
-      page.getByRole('tooltip').filter({ hasText: 'started from an image' }),
+      page.getByRole('tooltip').filter({ hasText: 'makes from an image' }),
     ).toBeVisible();
   });
 }

@@ -14,7 +14,12 @@ interface LessonParts {
   labId: string | null;
   commands: string[];
   outputs: string[];
+  /** The mistakes of "Break it", each with the output that the lesson shows for it. */
+  mistakes: { command: string; output: string }[];
 }
+
+const COMMAND_THEN_OUTPUT =
+  /<CommandBlock command="([^"]+)" \/>\s*<Output\s+text=\{`([^`]*)`\}\s*\/>/g;
 
 function readLesson(path: string): LessonParts {
   const text = readFileSync(new URL(path, LESSONS_FOLDER), 'utf8');
@@ -27,24 +32,38 @@ function readLesson(path: string): LessonParts {
     outputs: [...text.matchAll(/<Output\s+text=\{`([^`]*)`\}\s*\/>/g)].map(
       (match) => match[1] ?? '',
     ),
+    mistakes: [...readSection(text, 'Break it').matchAll(COMMAND_THEN_OUTPUT)].map(
+      ([, command = '', output = '']) => ({ command, output }),
+    ),
   };
 }
 
-async function printCommands({ labId, commands }: LessonParts): Promise<string> {
+function readSection(text: string, heading: string): string {
+  const [, section = ''] = text.split(`## ${heading}\n`);
+  return section.split('\n## ')[0] ?? '';
+}
+
+interface PrintedCommand {
+  command: string;
+  text: string;
+}
+
+async function printCommands({ labId, commands }: LessonParts): Promise<PrintedCommand[]> {
   if (labId === null) {
-    return '';
+    return [];
   }
   let machine = (await loadLab(labId)).createStartingMachine(NOW_MS);
-  const printed: string[] = [];
+  const printed: PrintedCommand[] = [];
   for (const command of commands) {
     const { steps } = planLine(command, machine, NOW_MS);
     machine = applyEvents(
       machine,
       steps.flatMap((step) => step.events),
     );
-    printed.push(...steps.flatMap((step) => step.output.map(({ text }) => text)));
+    const lines = steps.flatMap((step) => step.output.map(({ text }) => text));
+    printed.push({ command, text: lines.join('\n') });
   }
-  return printed.join('\n');
+  return printed;
 }
 
 const lessonFiles = readdirSync(LESSONS_FOLDER, { recursive: true, encoding: 'utf8' })
@@ -54,10 +73,20 @@ const lessonFiles = readdirSync(LESSONS_FOLDER, { recursive: true, encoding: 'ut
 describe.each(lessonFiles)('%s', (path) => {
   it('shows only output that its commands print', async () => {
     const lesson = readLesson(path);
-    const printed = await printCommands(lesson);
+    const printed = (await printCommands(lesson)).map(({ text }) => text).join('\n');
     for (const output of lesson.outputs) {
       expect(printed).toContain(output);
     }
+  });
+
+  it('shows a mistake with everything it prints', async () => {
+    const lesson = readLesson(path);
+    const printed = await printCommands(lesson);
+    for (const { command, output } of lesson.mistakes) {
+      expect(printed.find((each) => each.command === command)?.text).toBe(output);
+    }
+    // A lesson with commands has at least one mistake to read.
+    expect(lesson.mistakes.length > 0).toBe(lesson.commands.length > 0);
   });
 
   it('writes each <Output> in the form that this test can read', () => {

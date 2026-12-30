@@ -27,14 +27,14 @@ Docker works with two things that people often mix up.
     needs. It does nothing by itself.
   </Fragment>
   <Fragment slot="right">
-    A <Term id="container">container</Term> is that program, started. It runs apart from the other
-    programs on the computer.
+    A <Term id="container">container</Term> is what Docker makes from an image to run the program,
+    apart from the other programs. It can be running or stopped.
   </Fragment>
 </Compare>
 
 Think of a recipe and a cake. From one recipe you can bake many cakes, and from one image you can
-start many containers. The comparison stops there: a cake takes an hour, a container often takes
-less than a second.
+make many containers. The comparison stops there. A recipe is only instructions, but an image
+already holds the program and its files.
 
 You do not have to make an image yourself. Many are ready to use in a
 <Term id="registry">registry</Term>, a store for images on the internet. Docker asks a registry
@@ -90,8 +90,9 @@ This message shows that your installation appears to be working correctly.`}
 This was printed inside the container and sent to your shell. After that, the program had nothing
 left to do, so it ended. **A container runs only as long as its program runs.**
 
-The container is still in the picture, but it is stopped. The number in `exited (0)` is the
-<Term id="exit-code">exit code</Term>. Zero means that the program ended without a problem.
+The container is still in the picture, but it is stopped. A stopped container stays on the computer
+until someone removes it. The number in `exited (0)` is the <Term id="exit-code">exit code</Term>.
+Zero means that the program ended without a problem.
 
 You typed one command, but two programs worked together. The `docker` command only passes on what
 you want. The <Term id="daemon">daemon</Term> does the work in the background: it pulls images and
@@ -105,7 +106,9 @@ An image name must be exact. Here one letter is missing:
 
 <Output
   text={`Unable to find image 'hello-wrld:latest' locally
-docker: Error response from daemon: pull access denied for hello-wrld, repository does not exist or may require 'docker login'`}
+docker: Error response from daemon: pull access denied for hello-wrld, repository does not exist or may require 'docker login'
+
+Run 'docker run --help' for more information`}
 />
 
 Read it one line at a time. The first line you know: the image is not on this computer. The second
@@ -113,6 +116,9 @@ line is the real error. Docker Hub has no public image with this name.
 
 The message also speaks of `docker login`, because the name could belong to a private image. Most
 of the time it is a typing mistake. Check the name first.
+
+The last line is the same after many mistakes. It names a command that lists everything
+`docker run` can do.
 
 No container was made. There was no image to make it from.
 
@@ -150,6 +156,6 @@ wait a moment and try again.
 
 ## Remember
 
-- An image is the package, and a container is the program started from it.
+- An image is the package. A container is what Docker makes from it to run the program.
 - `docker run` pulls the image if it is missing, then makes a new container and starts it.
-- A container stops when its program ends.
+- A container stops when its program ends, and stays until someone removes it.

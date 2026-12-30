@@ -103,7 +103,8 @@ function describeContainer(container: Container, machine: Machine): ObjectDetail
   return {
     kind: 'Container',
     name: container.name,
-    explanation: 'A process with its own view of files and network, made from an image.',
+    explanation:
+      'What Docker makes from an image to run its program, with files and a network of its own.',
     facts: [
       { name: 'Status', value: describeStatus(container).status },
       { name: 'Image', value: container.imageReference },
