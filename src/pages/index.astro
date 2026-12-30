@@ -1,27 +1,62 @@
 ---
-import { MODULES } from '@/config/modules';
+import { getCollection } from 'astro:content';
 import { SITE } from '@/config/site';
+import { listModules } from '@/content/list-lessons';
+import { Workspace } from '@/features/workspace/Workspace';
 import BaseLayout from '@/layouts/base-layout.astro';
 
-/** Module numbers are shown with two digits, as in the lesson folders. */
-function formatModuleNumber(index: number): string {
-  return String(index + 1).padStart(2, '0');
+const lessons = await getCollection('lessons');
+const modules = listModules(lessons.map(({ id }) => id));
+const titles = Object.fromEntries(lessons.map(({ id, data }) => [id, data.title]));
+const firstLesson = modules.flatMap((module) => module.lessons).find(({ href }) => href !== null);
+const firstHref = firstLesson?.href ?? null;
+if (firstHref === null) {
+  throw new Error('The home page needs at least one lesson.');
 }
 ---
 
 <BaseLayout>
-  <section class="intro">
-    <h1>{SITE.tagline}.</h1>
-    <p class="lead">{SITE.description}</p>
-  </section>
+  <div class="intro">
+    <section class="words">
+      <h1>{SITE.tagline}.</h1>
+      <p class="lead">
+        Type real Docker commands in a simulated shell, and see what each one does inside the
+        machine. Free, with nothing to install and no sign-up.
+      </p>
+      <a
+        class="primary notched"
+        href={firstHref}
+        data-start-link
+        data-lessons={JSON.stringify(titles)}
+      >
+        Start with your first container
+      </a>
+      <p class="invitation">
+        Or try it here: click in the shell, where <code>docker run hello-world</code> is typed
+        already, and press Enter.
+      </p>
+    </section>
+    <div class="workspace">
+      <Workspace
+        client:only="react"
+        purpose={{ kind: 'home', firstLine: 'docker run hello-world' }}
+      >
+        <p slot="fallback" class="loading">
+          Starting the simulated shell. It needs JavaScript.
+        </p>
+      </Workspace>
+    </div>
+  </div>
 
   <section class="modules" aria-labelledby="modules-heading">
     <h2 id="modules-heading">Nine modules, from zero to advanced</h2>
     <ol>
-      {MODULES.map((module, index) => (
+      {modules.map((module) => (
         <li>
-          <span class="module-number">{formatModuleNumber(index)}</span>
-          <span class="module-title">{module.title}</span>
+          <span class="module-number">{module.number}</span>
+          <a class="module-title" href={`/curriculum#${module.id}`}>
+            {module.title}
+          </a>
           <span class="module-summary">{module.summary}</span>
         </li>
       ))}
@@ -32,38 +67,106 @@ function formatModuleNumber(index: number): string {
     <h2 id="simulated-heading">What is simulated</h2>
     <p>
       No real containers run. A simulator in your browser prints the output Docker would print, and
-      nothing you type leaves your computer.
+      nothing you type leaves your computer. <a href="/about">Read what that means.</a>
     </p>
   </section>
 </BaseLayout>
 
+<script>
+  import { showContinue } from '@/features/progress/show-progress';
+
+  const link = document.querySelector<HTMLAnchorElement>('[data-start-link]');
+  if (link !== null) {
+    showContinue(link);
+  }
+</script>
+
 <style>
-  section {
-    max-width: var(--reading-width);
+  .intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .words {
     padding: 3rem 1.5rem;
   }
 
-  section + section {
-    padding-top: 0;
-  }
-
   h1 {
+    max-width: 14ch;
     font-family: var(--font-mono);
     font-size: var(--text-display);
     font-weight: 800;
-    line-height: var(--text-display--line-height);
     letter-spacing: -0.02em;
+    line-height: var(--text-display--line-height);
     text-wrap: balance;
   }
 
   .lead {
+    max-width: 34rem;
     margin-top: 1.5rem;
     color: var(--color-muted);
   }
 
+  .primary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 2rem;
+    padding: 0.5rem 2rem 0.5rem 1.25rem;
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    font-family: var(--font-mono);
+    font-size: var(--text-small);
+    font-weight: 700;
+    line-height: var(--text-small--line-height);
+  }
+
+  .primary:hover {
+    background: var(--color-text);
+  }
+
+  .primary:active {
+    transform: translateY(1px);
+  }
+
+  .invitation {
+    max-width: 34rem;
+    margin-top: 1.5rem;
+    color: var(--color-muted);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+  }
+
+  code {
+    color: var(--color-text);
+    font-family: var(--font-mono);
+  }
+
+  .workspace {
+    /* As high as the machine view and the shell, so that nothing jumps when they arrive. */
+    min-height: 57.5rem;
+  }
+
+  .loading {
+    height: 100%;
+    padding: 1rem;
+    border: 1px solid var(--color-line);
+    background: var(--color-void);
+    color: var(--color-muted);
+    font-size: var(--text-small);
+  }
+
+  .modules,
+  .simulated {
+    max-width: calc(var(--reading-width) + 3rem);
+    padding: 3rem 1.5rem 0;
+  }
+
+  .simulated {
+    padding-bottom: 5rem;
+  }
+
   h2 {
-    padding-top: 1.25rem;
-    border-top: 1px solid var(--color-line);
     font-family: var(--font-mono);
     font-size: var(--text-title);
     font-weight: 700;
@@ -72,6 +175,7 @@ function formatModuleNumber(index: number): string {
 
   ol {
     margin-top: 1.5rem;
+    border-top: 1px solid var(--color-line);
   }
 
   li {
@@ -92,8 +196,15 @@ function formatModuleNumber(index: number): string {
   }
 
   .module-title {
+    justify-self: start;
     font-family: var(--font-mono);
     font-weight: 700;
+  }
+
+  .module-title:hover,
+  .simulated a {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
 
   .module-summary {
@@ -104,5 +215,16 @@ function formatModuleNumber(index: number): string {
 
   .simulated p {
     margin-top: 1rem;
+  }
+
+  @media (width >= 64rem) {
+    .intro {
+      grid-template-columns: minmax(0, 42%) minmax(37.25rem, 1fr);
+      border-bottom: 1px solid var(--color-line);
+    }
+
+    .words {
+      padding: 5rem 1.5rem 3rem;
+    }
   }
 </style>

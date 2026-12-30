@@ -1,0 +1,32 @@
+---
+import TextLayout from '@/layouts/text-layout.astro';
+---
+
+<TextLayout title="This page does not exist" description="There is no page at this address.">
+  <p>The address may have a typing mistake, or the lesson is not written yet.</p>
+  <ul>
+    <li>
+      <a href="/curriculum">See all lessons</a>
+    </li>
+    <li>
+      <a href="/playground">Open the playground</a>
+    </li>
+    <li>
+      <a href="/">Go to the home page</a>
+    </li>
+  </ul>
+</TextLayout>
+
+<style>
+  ul {
+    margin-top: 1.5rem;
+  }
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+</style>

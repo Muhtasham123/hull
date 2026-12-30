@@ -8,13 +8,14 @@ import BaseLayout from '@/layouts/base-layout.astro';
   description="An empty simulated machine with a shell. Type Docker commands and watch what they do inside the machine."
 >
   <div class="playground">
-    <h1>Playground</h1>
-    <p>
-      An empty machine to try things on. Start with <code>docker run hello-world</code>. Nothing is
-      saved: a reload starts again.
-    </p>
+    <div class="intro">
+      <h1>Playground</h1>
+      <p>
+        An empty machine to try things on. <a href="/commands">See every command it knows.</a>
+      </p>
+    </div>
     <div class="workspace">
-      <Workspace client:only="react" seed="playground">
+      <Workspace client:only="react" purpose={{ kind: 'playground' }}>
         <p slot="fallback" class="loading">
           Starting the simulated shell. It needs JavaScript.
         </p>
@@ -27,8 +28,17 @@ import BaseLayout from '@/layouts/base-layout.astro';
   .playground {
     display: flex;
     flex-direction: column;
-    min-height: calc(100dvh - var(--header-height));
-    padding: 1rem;
+    height: calc(100dvh - var(--header-height));
+    /* Low windows scroll instead of squeezing the machine view. */
+    min-height: 40rem;
+  }
+
+  .intro {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 1.5rem;
+    padding: 0.5rem 1rem;
   }
 
   h1 {
@@ -40,24 +50,32 @@ import BaseLayout from '@/layouts/base-layout.astro';
 
   p {
     color: var(--color-muted);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
   }
 
-  code {
+  a {
     color: var(--color-text);
-    font-family: var(--font-mono);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
 
   .workspace {
-    display: grid;
     flex: 1;
-    grid-template-columns: minmax(0, 1fr);
-    margin-top: 0.75rem;
+    min-height: 0;
   }
 
   .loading {
     height: 100%;
     padding: 1rem;
-    border: 1px solid var(--color-line);
+    border-top: 1px solid var(--color-line);
     background: var(--color-void);
+  }
+
+  @media (width < 64rem) {
+    .playground {
+      /* Room for the bar that switches between the machine and the shell. */
+      padding-bottom: 44px;
+    }
   }
 </style>

@@ -1,0 +1,58 @@
+---
+import { SITE } from '@/config/site';
+import TextLayout from '@/layouts/text-layout.astro';
+---
+
+<TextLayout
+  title="About"
+  description="What is simulated on this site, how it differs from real Docker, and what happens with your data."
+>
+  <div class="prose">
+    <p>
+      {SITE.name} teaches Docker by letting you type commands and watch what they do. It is free,
+      and there is no account.
+    </p>
+
+    <h2 id="simulated">What is simulated</h2>
+    <p>
+      No real containers run here. The shell is a program in your browser that knows how Docker
+      answers. The same program tells the machine view what to draw, so the text and the picture
+      always agree.
+    </p>
+    <ul>
+      <li>
+        <strong>The output is copied from real Docker.</strong> It was recorded with Docker Engine
+        29. Another version can print something slightly different.
+      </li>
+      <li>
+        <strong>IDs, names, times and speeds are made up.</strong> On a real computer they are
+        different each time.
+      </li>
+      <li>
+        <strong>Only part of Docker is here.</strong> A command or option that is missing says so,
+        and never pretends to work. <a href="/commands">See everything that works.</a>
+      </li>
+      <li>
+        <strong>Nothing you type can harm your computer.</strong> The files and containers exist
+        only in this page.
+      </li>
+    </ul>
+    <p>Every lesson ends with a part about doing the same thing with real Docker.</p>
+
+    <h2 id="your-data">Your data</h2>
+    <p>
+      Your progress, your settings and your last few machines are kept in this browser. They are
+      never sent anywhere. They are gone when you clear the data of this site, and another browser
+      or device does not have them.
+    </p>
+    <p>There is no tracking, and there are no advertisements.</p>
+
+    <h2 id="legal">Legal notice</h2>
+    <p>
+      {SITE.name} is an independent project. It is not affiliated with, sponsored by or endorsed by
+      Docker, Inc. Docker and the Docker logo are trademarks or registered trademarks of Docker,
+      Inc. in the United States and other countries. The name is used here only to say what the
+      lessons teach.
+    </p>
+  </div>
+</TextLayout>
