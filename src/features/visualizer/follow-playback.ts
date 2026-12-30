@@ -10,6 +10,7 @@ import { buildScene } from './scenes/build-scene';
 import { findImageOfEvents, findImageOfObject } from './scenes/image-in-focus';
 import { findIncomingImage } from './scenes/incoming-image';
 import { SlotHistory } from './scenes/slot-history';
+import { BUILT_SCENES } from './visualizer-types';
 import type { SceneGraph, SceneId } from './visualizer-types';
 
 /*
@@ -19,8 +20,6 @@ import type { SceneGraph, SceneId } from './visualizer-types';
  */
 
 type WorkspaceState = ReturnType<typeof useWorkspaceStore.getState>;
-
-const SCENES: readonly SceneId[] = ['overview', 'layers'];
 
 /** What was drawn last, to find out what is new. */
 interface Seen {
@@ -173,7 +172,7 @@ class PictureKeeper {
 
   /** A step that only another scene can show puts a dot on that scene. */
   private pointToOtherScene(happening: Happening, machine: Machine): void {
-    const other = SCENES.find((sceneId) => {
+    const other = BUILT_SCENES.find((sceneId) => {
       if (sceneId === this.sceneId) {
         return false;
       }

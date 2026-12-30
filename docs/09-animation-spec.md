@@ -212,7 +212,7 @@ The narration line has room for two lines of text, four on a phone, so the layou
 - The SVG has `role="img"` and an accessible name from `summary`. Next to it, a list repeats every object and its status in words. Its entries are transparent buttons that lie over the objects, so the pointer, the keyboard and a screen reader all use the same ones.
 - Narration is in an `aria-live="polite"` area. At 2x and instant speed only the last sentence is announced.
 - Objects can be reached with Tab and opened with Enter to show the inspector.
-- **Reduced motion:** `travel` becomes two short highlights, sender then receiver. A highlight is a still outline that does not fade. `appear` and `disappear` become instant. `fill` jumps to full. Durations stay the same so there is time to read. The setting follows the system unless the student changes it. That choice comes with the settings of phase 4.
+- **Reduced motion:** `travel` becomes two short highlights, sender then receiver. A highlight is a still outline that does not fade. `appear` and `disappear` become instant. `fill` jumps to full. Durations stay the same so there is time to read. The setting follows the system unless the student changes it in the settings.
 - Nothing flashes more than three times per second.
 
 ## 8. Performance

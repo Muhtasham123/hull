@@ -4,7 +4,8 @@
  */
 
 /** The scenes that are built. A later phase adds its scene here. */
-export type SceneId = 'overview' | 'layers';
+export const BUILT_SCENES = ['overview', 'layers'] as const;
+export type SceneId = (typeof BUILT_SCENES)[number];
 
 export type NodeKind =
   | 'client'

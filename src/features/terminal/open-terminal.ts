@@ -1,6 +1,9 @@
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
+import { onInsertCommand } from '@/lib/insert-command';
+import { useSettingsStore } from '@/stores/settings-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
+import { linkCommandReference } from './command-reference-link';
 import { TerminalSession } from './terminal-session';
 import { readTerminalLook } from './terminal-theme';
 
@@ -9,8 +12,6 @@ import { readTerminalLook } from './terminal-theme';
  * browser is here, so the rest of the shell can be tested without one.
  */
 
-/** 15 px, from docs/05-theme.md. Phase 4 lets the student choose. */
-const FONT_SIZE_PX = 15;
 const LINE_HEIGHT = 1.3;
 const KEPT_ROWS = 5000;
 /** Pasted text then arrives between two marks, so it can be told from typed text. */
@@ -20,13 +21,17 @@ const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
 interface TerminalOptions {
   /** Called when Esc was pressed, so that the next Tab leaves the shell, and when that is over. */
   onLeavingChange: (isLeaving: boolean) => void;
+  /** Called before a command from the lesson text arrives, so that the shell can be shown. */
+  onInsert: () => void;
+  /** A command that is at the prompt from the start, without the focus. */
+  firstLine: string | null;
 }
 
 /** Without the font, for example when it is blocked, the shell opens with the next one in line. */
 export async function loadTerminalFont(): Promise<void> {
   const { fontFamily } = readTerminalLook(document.documentElement);
   try {
-    await document.fonts.load(`${String(FONT_SIZE_PX)}px ${fontFamily}`);
+    await document.fonts.load(`${String(readFontSize())}px ${fontFamily}`);
   } catch {
     // The browser then draws with a font of the computer.
   }
@@ -49,7 +54,7 @@ export function openTerminal(element: HTMLElement, options: TerminalOptions): ()
   const look = readTerminalLook(element);
   const terminal = new Terminal({
     ...look,
-    fontSize: FONT_SIZE_PX,
+    fontSize: readFontSize(),
     lineHeight: LINE_HEIGHT,
     cursorStyle: 'block',
     cursorBlink: false,
@@ -80,8 +85,17 @@ export function openTerminal(element: HTMLElement, options: TerminalOptions): ()
     session.handleData(data);
   });
   terminal.attachCustomKeyEventHandler(createKeyFilter(terminal, options));
+  linkCommandReference(terminal);
+  if (options.firstLine !== null) {
+    session.insertLine(options.firstLine);
+  }
+  const stopInserting = onInsertCommand((command) => {
+    options.onInsert();
+    terminal.focus();
+    return session.insertLine(command);
+  });
 
-  const observer = new ResizeObserver(() => {
+  function fitToRoom(): void {
     const wanted = fitAddon.proposeDimensions();
     const hasNewSize = wanted?.cols !== terminal.cols || wanted.rows !== terminal.rows;
     if (wanted === undefined || !hasNewSize) {
@@ -91,14 +105,27 @@ export function openTerminal(element: HTMLElement, options: TerminalOptions): ()
       fitAddon.fit();
       useWorkspaceStore.getState().setTerminalColumns(terminal.cols);
     });
-  });
+  }
+  const observer = new ResizeObserver(fitToRoom);
   observer.observe(element);
+  const stopFollowingSettings = useSettingsStore.subscribe(({ terminalFontSize }) => {
+    if (terminal.options.fontSize !== terminalFontSize) {
+      terminal.options.fontSize = terminalFontSize;
+      fitToRoom();
+    }
+  });
 
   return () => {
     observer.disconnect();
+    stopFollowingSettings();
+    stopInserting();
     stopSession();
     terminal.dispose();
   };
+}
+
+function readFontSize(): number {
+  return useSettingsStore.getState().terminalFontSize;
 }
 
 /** Decides which keys xterm gets. False leaves a key to the browser. */
