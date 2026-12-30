@@ -24,8 +24,8 @@ function findLessons(names: readonly string[]) {
 
   <nav aria-label="Commands on this page">
     {groups.map((group) => (
-      <section aria-labelledby={`index-${group.id}`}>
-        <h2 id={`index-${group.id}`}>{group.title}</h2>
+      <div>
+        <h2>{group.title}</h2>
         <ul class="index">
           {group.commands.map(({ name, anchor }) => (
             <li>
@@ -33,10 +33,10 @@ function findLessons(names: readonly string[]) {
             </li>
           ))}
         </ul>
-      </section>
+      </div>
     ))}
-    <section aria-labelledby="index-shell">
-      <h2 id="index-shell">Shell</h2>
+    <div>
+      <h2>Shell</h2>
       <p class="shell-names">
         {list.hostShell.map((name) => (
           <>
@@ -44,7 +44,7 @@ function findLessons(names: readonly string[]) {
           </>
         ))}
       </p>
-    </section>
+    </div>
   </nav>
 
   {groups.map((group) => (

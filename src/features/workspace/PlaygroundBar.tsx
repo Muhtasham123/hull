@@ -10,7 +10,7 @@ export interface PlaygroundBarProps {
 export function PlaygroundBar({ onReset }: PlaygroundBarProps) {
   const [isAsking, setIsAsking] = useState(false);
   return (
-    <section aria-label="Machine" className="shrink-0 border-t border-line bg-raised">
+    <section aria-label="Playground" className="shrink-0 border-t border-line bg-raised">
       {isAsking ? (
         <ResetQuestion
           onReset={() => {
