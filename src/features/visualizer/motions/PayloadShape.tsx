@@ -6,7 +6,7 @@ export function PayloadShape({ payload }: { payload: TravelPayload }) {
     case 'request':
       return <path d="M -13 -11 L 15 0 L -13 11 L -6 0 Z" className="fill-text" />;
     case 'layer':
-      return <path d="M -26 -6 h 52 v 12 h -52 Z" className="fill-image" />;
+      return <path d="M -30 -4 h 60 v 7 h -60 Z" className="fill-image" />;
     case 'packet':
       return <path d="M -9 -9 h 18 v 18 h -18 Z" className="fill-network" />;
     case 'signal':

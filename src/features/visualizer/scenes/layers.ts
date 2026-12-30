@@ -15,15 +15,15 @@ import { countOf } from './summary';
  * drawn once (09-animation-spec.md, section 5).
  */
 
-const CONTAINER_ROW = { x: 24, y: 10, width: 270, height: 84, stepX: 294 };
-const WRITABLE_LAYER = { y: 100, height: 48 };
+const CONTAINER_ROW = { x: 24, y: 6, width: 270, height: 100, stepX: 294 };
+const WRITABLE_LAYER = { y: 110, height: 38 };
 const IMAGE_BOX: Box = { x: 24, y: 188, width: 1152, height: 522 };
 const PLATES_BOX: Box = { x: 40, y: 238, width: 1120, height: 460 };
 /** Wide enough for "+99 more". */
 const MORE_WIDTH = 130;
-const MORE_CONTAINERS_BOX: Box = { x: 1046, y: 153, width: MORE_WIDTH, height: 30 };
+const MORE_CONTAINERS_BOX: Box = { x: 1046, y: 150, width: MORE_WIDTH, height: 36 };
 const PLATE_GAP = 6;
-const HIGHEST_STEP = 56;
+const HIGHEST_STEP = 64;
 /** With more rows, a plate would be too low for its text and for a finger. */
 const MOST_ROWS = 9;
 
@@ -144,11 +144,11 @@ function containerNodes(container: Container, slot: number): SceneNode[] {
     {
       ...blankNode(id, 'container', container.name),
       ...describeStatus(container),
+      detail: changedCount === 0 ? 'no changes' : countOf(changedCount, 'change'),
       ...{ x, y, width, height },
     },
     {
       ...blankNode(writableLayerNodeId(container.id), 'layer', 'writable layer'),
-      status: changedCount === 0 ? 'empty' : `${countOf(changedCount, 'change')}`,
       ...{ x, y: WRITABLE_LAYER.y, width, height: WRITABLE_LAYER.height },
     },
   ];

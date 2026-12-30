@@ -4,6 +4,7 @@ import { MotionLayer } from './motions/MotionLayer';
 import { EdgeView } from './nodes/EdgeView';
 import { NodeView } from './nodes/NodeView';
 import { SceneText } from './nodes/SceneText';
+import { measureText } from './scenes/fit-text';
 import { HOST_FRAME, HOST_LABEL } from './scenes/overview';
 import { findRoute } from './scenes/routes';
 import type { MoreMarker, SceneGraph } from './visualizer-types';
@@ -87,5 +88,6 @@ function HostFrame() {
 }
 
 function Marker({ marker }: { marker: MoreMarker }) {
-  return <SceneText text={marker.label} box={marker} colorClass="fill-text" />;
+  const x = marker.x + (marker.width - measureText(marker.label)) / 2;
+  return <SceneText text={marker.label} box={{ ...marker, x }} colorClass="fill-text" />;
 }

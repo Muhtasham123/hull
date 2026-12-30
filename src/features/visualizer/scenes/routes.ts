@@ -128,20 +128,18 @@ export function pointAlong(route: readonly Point[], part: number): Point {
 }
 
 /**
- * Where the words of something that travels stand: above the first level piece that is long
- * enough, or else in the free place under the line from the client to the daemon.
+ * Where the words of something that travels stand: beside the line to the registry when it
+ * goes there, or else in the free place under the line from the client to the daemon.
  */
 export function placeTravelLabel(route: readonly Point[], text: string): Box {
   const width = measureText(text);
-  const isTopRow = (point: Point): boolean => point.y === REQUEST_Y;
-  for (const { start, end, length } of listPieces(route)) {
-    if (isTopRow(start) && isTopRow(end) && length >= width) {
-      const middle = (start.x + end.x - width) / 2;
-      const isLeavingHost = start.x < HOST_FRAME.cornerX && end.x > HOST_FRAME.cornerX;
-      // The words stay inside the host, because its edge would run through them.
-      const x = isLeavingHost ? Math.min(middle, HOST_FRAME.cornerX - width - GAP_ABOVE) : middle;
-      return { x, y: REQUEST_Y - TEXT_SIZE - 6, width, height: TEXT_SIZE };
-    }
+  const xs = route.map(({ x }) => x);
+  const isToRegistry =
+    route.every(({ y }) => y === REQUEST_Y) && Math.max(...xs) > HOST_FRAME.cornerX;
+  if (isToRegistry) {
+    // The words end inside the host, because its edge would run through them.
+    const x = HOST_FRAME.cornerX - width - GAP_ABOVE;
+    return { x, y: REQUEST_Y - TEXT_SIZE - GAP_ABOVE, width, height: TEXT_SIZE };
   }
   return { x: CAPTION_BOX.x, y: CAPTION_BOX.y, width, height: CAPTION_BOX.height };
 }

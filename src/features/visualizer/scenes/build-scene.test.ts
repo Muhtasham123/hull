@@ -170,6 +170,13 @@ describe('the overview', () => {
     expect(labels).toEqual(['172.17.0.2', '8080:80']);
   });
 
+  it('shows whole port numbers when a container has more than one', () => {
+    const machine = machineAfter('docker run -d --name web -p 5000:80 -p 5001:80 nginx');
+    const texts = listNodeTexts(nodeOf(buildScene(machine, 'overview'), 'web'));
+
+    expect(texts.at(-1)?.text).toBe('5000:80 +1');
+  });
+
   it('keeps every container where it is when others go and come', () => {
     const player = new LinePlayer();
     for (const name of ['one', 'two', 'three']) {
@@ -239,6 +246,14 @@ describe('the layers scene', () => {
     expect(layers.filter(({ label }) => label === 'writable layer')).toHaveLength(2);
     expect(layers).toHaveLength(9);
     expect(graph.summary).toBe('Image nginx:latest: 7 layers, used by 2 containers');
+  });
+
+  it('names the writable layer in full and counts the changes of its container', () => {
+    const graph = buildScene(machineAfter('docker run -d --name web nginx'), 'layers');
+    const layer = nodeOf(graph, 'writable layer');
+
+    expect(listNodeTexts(layer).map(({ text }) => text)).toEqual(['writable layer']);
+    expect(nodeOf(graph, 'web').detail).toBe('10 changes');
   });
 
   it('shows the size of each layer', () => {

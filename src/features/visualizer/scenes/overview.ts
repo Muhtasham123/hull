@@ -50,15 +50,15 @@ export const HOST_FRAME = {
 } as const;
 
 /** The name of the frame, in the free strip over the daemon. */
-export const HOST_LABEL = { text: 'Docker host', x: 176, y: 11, width: 176, height: 28 } as const;
+export const HOST_LABEL = { text: 'Docker host', x: 176, y: 18, width: 176, height: 28 } as const;
 
 /** Where a short text can always stand: under the line from the client to the daemon. */
 export const CAPTION_BOX: Box = { x: 176, y: 96, width: 374, height: 30 };
 
-const CLIENT_BOX: Box = { x: 12, y: 44, width: 138, height: 84 };
+const CLIENT_BOX: Box = { x: 8, y: 44, width: 142, height: 84 };
 const DAEMON_BOX: Box = { x: 560, y: 44, width: 240, height: 84 };
 const REGISTRY_BOX: Box = { x: 990, y: 44, width: 190, height: 90 };
-const INTERNET_BOX: Box = { x: 12, y: 612, width: 138, height: 84 };
+const INTERNET_BOX: Box = { x: 8, y: 612, width: 142, height: 84 };
 
 const CONTAINER_COLUMNS = 3;
 const CONTAINER_GRID = { x: 174, y: 150, width: 238, height: 100, stepX: 260, stepY: 112 };
@@ -67,11 +67,11 @@ const NETWORK_ROWS = { x: 174, y: 598, width: 772, height: 36, stepY: 41 };
 const VOLUME_COLUMN = { x: 956, y: 580, width: 224, height: 40, stepY: 48 };
 
 /** Wide enough for "+99 more". */
-const MORE_SIZE = { width: 130, height: 30 };
-const MORE_CONTAINERS_BOX: Box = { x: 812, y: 98, ...MORE_SIZE };
-const MORE_IMAGES_BOX: Box = { x: 956, y: 534, ...MORE_SIZE };
-const MORE_VOLUMES_BOX: Box = { x: 956, y: 674, ...MORE_SIZE };
-const MORE_NETWORKS_BOX: Box = { x: 174, y: 679, ...MORE_SIZE };
+const MORE_SIZE = { width: 136, height: 38 };
+const MORE_CONTAINERS_BOX: Box = { x: 812, y: 94, ...MORE_SIZE };
+const MORE_IMAGES_BOX: Box = { x: 956, y: 532, ...MORE_SIZE };
+const MORE_VOLUMES_BOX: Box = { x: 956, y: 671, ...MORE_SIZE };
+const MORE_NETWORKS_BOX: Box = { x: 174, y: 677, width: MORE_SIZE.width, height: 33 };
 /** Where layers wait when all places for images are taken. */
 const LAYERS_WITHOUT_PLACE_BOX: Box = { x: 1094, y: 534, width: 86, height: 34 };
 
@@ -145,14 +145,15 @@ function containerNode(container: Container, slot: number): SceneNode {
   };
 }
 
-/** "port 8080:80", or null when no port is open. */
+/** "port 8080:80", or "5000:80 +1" for two ports. Null when no port is open. */
 function describePorts(container: Container): string | null {
   const [first, ...others] = listOpenPorts(container);
   if (first === undefined) {
     return null;
   }
-  const rest = others.length === 0 ? '' : ` +${String(others.length)}`;
-  return `port ${formatPort(first)}${rest}`;
+  return others.length === 0
+    ? `port ${formatPort(first)}`
+    : `${formatPort(first)} +${String(others.length)}`;
 }
 
 function imageNode(image: Image, slot: number): SceneNode {

@@ -16,7 +16,9 @@ export const SIDE_WIDTH = 28;
 const PADDING = 9;
 /** The icon at the left of a rail, of a volume and of the frame around an image. */
 export const ROW_ICON_SIZE = 22;
-const LINE_HEIGHT = 30;
+const LINE_HEIGHT = 28;
+/** The first line of a container ends before its cut corner. */
+const CORNER_ROOM = 14;
 /** The icon of the client, the daemon and the registry stands above their name. */
 export const ICON_SIZE = 30;
 
@@ -72,9 +74,14 @@ function stackLines(node: SceneNode, lines: readonly Line[]): NodeText[] {
   const x = node.x + SIDE_WIDTH + PADDING;
   const room = node.width - SIDE_WIDTH - 2 * PADDING;
   const top = node.y + (node.height - shown.length * LINE_HEIGHT) / 2;
-  return shown.map((line, index) =>
-    placeText(line.role, line.text ?? '', { x, y: top + index * LINE_HEIGHT, room }),
-  );
+  return shown.map((line, index) => {
+    const isAtCorner = node.kind === 'container' && index === 0;
+    return placeText(line.role, line.text ?? '', {
+      x,
+      y: top + index * LINE_HEIGHT,
+      room: isAtCorner ? room - CORNER_ROOM : room,
+    });
+  });
 }
 
 /** The name at the left and one fact at the right, which keeps its whole length. */
