@@ -1,6 +1,13 @@
 import { findNode, findRoute, placeTravelLabel } from '../scenes/routes';
 import type { Point } from '../scenes/routes';
-import type { Box, HighlightTone, SceneGraph, SceneNode, TravelPayload } from '../visualizer-types';
+import type {
+  AnimationCue,
+  Box,
+  HighlightTone,
+  SceneGraph,
+  SceneNode,
+  TravelPayload,
+} from '../visualizer-types';
 import type { ScheduledCue, StepPicture } from './schedule-cues';
 
 /*
@@ -13,6 +20,8 @@ interface MotionBase {
   id: string;
   delayMs: number;
   durationMs: number;
+  /** True until its delay is over: the picture still shows what was before it. */
+  isWaiting: boolean;
 }
 
 export type Motion = MotionBase &
@@ -20,7 +29,7 @@ export type Motion = MotionBase &
     | { kind: 'appear'; nodeId: string }
     | { kind: 'fill'; nodeId: string }
     | { kind: 'change-status'; nodeId: string; previous: SceneNode }
-    | { kind: 'highlight'; node: SceneNode; tone: HighlightTone }
+    | { kind: 'highlight'; node: SceneNode; tone: HighlightTone; isStill: boolean }
     | { kind: 'disappear-node'; node: SceneNode }
     | { kind: 'disappear-line'; route: readonly Point[] }
     | {
@@ -32,27 +41,37 @@ export type Motion = MotionBase &
       }
   );
 
-/** "makeId" gives every motion its own name. "speed" divides all times. */
+export interface MotionOptions {
+  /** Divides all times. */
+  speed: number;
+  /** With reduced motion an outline does not fade in and out. */
+  isReduced: boolean;
+  /** Gives every motion its own name. */
+  makeId: () => string;
+}
+
 export function resolveMotions(
   cues: readonly ScheduledCue[],
   picture: StepPicture,
-  options: { speed: number; makeId: () => string },
+  options: MotionOptions,
 ): Motion[] {
   return cues.flatMap((scheduled) => {
     const base: MotionBase = {
       id: options.makeId(),
       delayMs: scheduled.startMs / options.speed,
       durationMs: scheduled.durationMs / options.speed,
+      isWaiting: scheduled.startMs > 0,
     };
-    const motion = resolveCue(scheduled, base, picture);
+    const motion = resolveCue(scheduled.cue, base, picture, options.isReduced);
     return motion === null ? [] : [motion];
   });
 }
 
 function resolveCue(
-  { cue }: ScheduledCue,
+  cue: AnimationCue,
   base: MotionBase,
   { before, after }: StepPicture,
+  isStill: boolean,
 ): Motion | null {
   switch (cue.kind) {
     case 'appear':
@@ -64,7 +83,7 @@ function resolveCue(
     }
     case 'highlight': {
       const node = findNode(after, cue.nodeId);
-      return node === null ? null : { ...base, kind: cue.kind, node, tone: cue.tone };
+      return node === null ? null : { ...base, kind: cue.kind, node, tone: cue.tone, isStill };
     }
     case 'disappear':
       return resolveDisappear(cue.nodeId, base, before);

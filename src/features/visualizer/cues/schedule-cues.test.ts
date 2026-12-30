@@ -125,12 +125,20 @@ describe('reduceMotion', () => {
     expect(reduced[1]?.startMs).toBe((travel?.durationMs ?? 0) / 2);
     expect(reduced[1]?.durationMs).toBe((travel?.durationMs ?? 0) / 2);
   });
+
+  it('leaves nothing that moves', () => {
+    nginxRun.plan.steps.forEach((step, index) => {
+      const { cues } = scheduleStep(step, pictureOfStep(nginxRun, index));
+      expect(reduceMotion(cues).every(({ cue }) => cue.kind === 'highlight')).toBe(true);
+    });
+  });
 });
 
 describe('resolveMotions', () => {
   let count = 0;
   const options = {
     speed: 2,
+    isReduced: false,
     makeId: () => {
       count += 1;
       return `motion-${String(count)}`;

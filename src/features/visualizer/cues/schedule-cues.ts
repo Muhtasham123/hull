@@ -1,6 +1,6 @@
 import type { ExecutionStep, Machine, MachineEvent } from '@/engine';
 import { findRoute, measureRoute } from '../scenes/routes';
-import type { AnimationCue, SceneGraph } from '../visualizer-types';
+import type { AnimationCue, HighlightTone, SceneGraph } from '../visualizer-types';
 import { cuesForEvent } from './cues-for-event';
 import {
   APPEAR_MS,
@@ -52,7 +52,10 @@ const PARALLEL_EVENTS: ReadonlySet<MachineEvent['type']> = new Set([
   'volume.removed',
 ] as const);
 
-export function scheduleStep(step: ExecutionStep, picture: StepPicture): StepSchedule {
+export function scheduleStep(
+  step: Pick<ExecutionStep, 'events' | 'durationMs'>,
+  picture: StepPicture,
+): StepSchedule {
   const cues: ScheduledCue[] = [];
   let startMs = 0;
   for (const group of groupEvents(step.events)) {
@@ -137,28 +140,27 @@ function endOf({ startMs, durationMs }: ScheduledCue): number {
 }
 
 /**
- * The same steps for someone who asked for less motion. Nothing travels: the sender is
- * outlined, then the receiver. Everything keeps its time, so there is as much time to read.
+ * The same step for someone who asked for less motion. Nothing travels: the sender is
+ * outlined, then the receiver. What appears, leaves, fills or changes does so at once. The
+ * step keeps its time, so there is as much time to read.
  */
 export function reduceMotion(cues: readonly ScheduledCue[]): ScheduledCue[] {
-  return cues.flatMap((scheduled) => {
-    const { cue, startMs, durationMs } = scheduled;
+  return cues.flatMap(({ cue, startMs, durationMs }) => {
+    if (cue.kind === 'highlight') {
+      return [{ cue, startMs, durationMs }];
+    }
     if (cue.kind !== 'travel') {
-      return [scheduled];
+      return [];
     }
     const halfMs = durationMs / 2;
     const tone = cue.arrives ? 'accent' : 'error';
     return [
-      {
-        cue: { kind: 'highlight', nodeId: cue.fromNodeId, tone: 'accent' },
-        startMs,
-        durationMs: halfMs,
-      },
-      {
-        cue: { kind: 'highlight', nodeId: cue.toNodeId, tone },
-        startMs: startMs + halfMs,
-        durationMs: halfMs,
-      },
+      { cue: outline(cue.fromNodeId, 'accent'), startMs, durationMs: halfMs },
+      { cue: outline(cue.toNodeId, tone), startMs: startMs + halfMs, durationMs: halfMs },
     ];
   });
+}
+
+function outline(nodeId: string, tone: HighlightTone): AnimationCue {
+  return { kind: 'highlight', nodeId, tone };
 }
