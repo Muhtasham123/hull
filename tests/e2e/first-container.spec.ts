@@ -31,7 +31,7 @@ test('goes from the home page to a first container, and on to the lesson', async
   await shell.input.focus();
   await page.keyboard.press('Enter');
   await shell.waitForPrompt();
-  await shell.waitForText('Hello from Docker!');
+  await shell.waitForText('For more examples and ideas, visit:');
   await lesson.machine.waitUntilStill();
   await expect(lesson.machine.container(/^container .*exited \(0\)/)).toHaveCount(1);
 
@@ -50,7 +50,7 @@ test('puts a command of the lesson at the prompt without running it', async ({ p
 
   await page.keyboard.press('Enter');
   await lesson.shell.waitForPrompt();
-  await lesson.shell.waitForText('Hello from Docker!');
+  await lesson.shell.waitForText('For more examples and ideas, visit:');
   await lesson.machine.waitUntilStill();
   await expect(lesson.machine.image('hello-world', 'latest')).toBeVisible();
   await expect(lesson.machine.container(/^container .*exited \(0\)/)).toHaveCount(1);

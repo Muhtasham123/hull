@@ -24,11 +24,11 @@ test('plays docker run from start to finish and ends with what docker ps lists',
   await expect(machine.image('nginx', 'latest')).toBeVisible();
 
   await shell.clear();
-  const [, header = '', ...rows] = await shell.run(
-    'docker ps --format "table {{.Names}}\\t{{.Ports}}"',
-  );
-  expect(header).toMatch(/^NAMES +PORTS$/);
-  const [name = '', ports] = (rows[0] ?? '').split(/ {2,}/);
+  const screen = await shell.run('docker ps --format "table {{.Names}}\\t{{.Ports}}"');
+  // The typed line may need two rows, so the table is found by its header.
+  const headerIndex = screen.findIndex((row) => /^NAMES +PORTS$/.test(row));
+  expect(headerIndex).toBeGreaterThan(0);
+  const [name = '', ports] = (screen[headerIndex + 1] ?? '').split(/ {2,}/);
   expect(ports).toContain('0.0.0.0:8080->80/tcp');
   const container = machine.container(name);
   await expect(container).toHaveAccessibleName(/running.*8080:80/);
