@@ -157,7 +157,7 @@ React draws the scene as SVG and Motion plays the cues. Details are in [09-anima
 | Kind | Example | What happens |
 |---|---|---|
 | Student mistake | Wrong container name | A normal plan with Docker's error text and exit code. Not a JavaScript error. |
-| Unsupported feature | `docker plugin install` | A normal plan: "This simulator does not support `docker plugin install` yet." plus a link to the command reference. Exit code 1. |
+| Unsupported feature | `docker plugin install` | A normal plan: "This simulator does not support `docker plugin install` yet." plus a hint that names something that works in the open shell. Exit code 1. |
 | Bug in our code | Reducer gets an unknown container ID | The engine throws. The workspace error boundary shows "The simulator hit a bug" with a Reset lab button. The page text keeps working. |
 | Storage blocked | Private browsing | A single notice, then everything runs without saving |
 

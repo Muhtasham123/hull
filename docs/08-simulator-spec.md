@@ -1343,6 +1343,8 @@ Failure points: name in use before step 4 (exit 125); port in use after step 4, 
 
 Everything the curriculum uses. **Phase** says when it is built. Anything not listed gives the "not supported" message.
 
+**The "not supported" message** is one line, "This simulator does not support `docker plugin install` yet.", and a hint that names something that works in the open shell: `hint: type docker --help to see the commands Docker has.` on the host, and `hint: simple commands such as ls, env and hostname work here.` inside a container, where there is no `docker`. The hint never says that everything `docker --help` lists works. From phase 4 on it links the command reference page.
+
 ### Docker
 
 | Command | Options | Phase |

@@ -93,6 +93,7 @@ Every phase starts on a new branch from an up-to-date `main` and ends with a mer
 
 - [ ] Content collections, lesson page, layout with movable dividers, phone layout
 - [ ] Home, curriculum, commands, glossary, about, 404
+- [ ] Link the command reference page in the hint under "This simulator does not support ..." (`src/engine/commands/docker/errors.ts`). Until then it names `docker --help`
 - [ ] Content components
 - [ ] Lab loader, task list, hints, reset
 - [ ] Progress and settings, saved safely

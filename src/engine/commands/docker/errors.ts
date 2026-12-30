@@ -10,8 +10,13 @@ import type { CommandPlan } from '../../types/plan';
 /** Docker exits with this code when it cannot read the options of a command. */
 export const FLAG_ERROR_EXIT_CODE = 125;
 
-/** Where students can see everything the simulator can do. */
-const COMMAND_REFERENCE_HINT = 'the command reference at /commands lists what works here.';
+/**
+ * What to try instead, in the shell that is open now. "docker --help" prints Docker's own
+ * list, with commands we do not have, so the hint does not promise that all of them work.
+ * Phase 4 links the command reference page here.
+ */
+const HOST_HINT = 'type docker --help to see the commands Docker has.';
+const CONTAINER_HINT = 'simple commands such as ls, env and hostname work here.';
 
 /**
  * A flag problem, such as "unknown flag: --nme", followed by the usage line.
@@ -110,10 +115,12 @@ const UNSUPPORTED_END = '` yet.';
  * have yet. It never pretends the command worked.
  */
 export function planUnsupported(machine: Machine, what: string): CommandPlan {
+  // There is no "docker" inside a container.
+  const isInContainer = machine.sessions.at(-1)?.kind === 'container';
   return new PlanBuilder(machine).fail(
     `${UNSUPPORTED_START}${what}${UNSUPPORTED_END}`,
     1,
-    COMMAND_REFERENCE_HINT,
+    isInContainer ? CONTAINER_HINT : HOST_HINT,
   );
 }
 
