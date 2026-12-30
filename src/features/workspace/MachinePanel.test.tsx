@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createMachine } from '@/engine';
 import { followPlayback } from '@/features/visualizer/follow-playback';
 import type { PlaybackFollower } from '@/features/visualizer/follow-playback';
+import { OVERVIEW_SCENE } from '@/features/visualizer/scenes/overview-scene';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { MachinePanel } from './MachinePanel';
@@ -27,7 +28,7 @@ function button(name: string | RegExp): HTMLElement {
 beforeEach(() => {
   useSettingsStore.setState({ speed: 1, isStepMode: false });
   store().openMachine(createMachine('test', Date.UTC(2027, 0, 1)));
-  follower = followPlayback({ prefersReducedMotion: () => true });
+  follower = followPlayback({ scene: OVERVIEW_SCENE, prefersReducedMotion: () => true });
   render(
     <>
       <MachinePanel
@@ -213,7 +214,9 @@ describe('the scenes', () => {
   it('change with a press', async () => {
     run('docker pull alpine');
     await userEvent.setup().click(button('Layers'));
-    expect(screen.getByRole('img')).toHaveAccessibleName(/^Image alpine:latest: 1 layer/);
+    expect(
+      await screen.findByRole('img', { name: /^Image alpine:latest: 1 layer/ }),
+    ).toBeInTheDocument();
     expect(button('Layers')).toHaveAttribute('aria-pressed', 'true');
   });
 });

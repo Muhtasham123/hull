@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { loadScene } from '@/features/visualizer/scenes/load-scene';
 import type { LabDefinition } from '@/labs/lab-types';
 import { useProgressStore } from '@/stores/progress-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
@@ -26,10 +27,11 @@ export function Workspace({ purpose }: WorkspaceProps) {
 
   useEffect(() => {
     let isGone = false;
-    openWorkspace(purpose)
-      .then((openedLab) => {
+    const sceneId = purpose.kind === 'lesson' ? purpose.sceneId : 'overview';
+    Promise.all([openWorkspace(purpose), loadScene(sceneId)])
+      .then(([openedLab, scene]) => {
         if (!isGone) {
-          runningRef.current = runWorkspace(purpose, openedLab);
+          runningRef.current = runWorkspace(purpose, openedLab, scene);
           setLab(openedLab);
         }
       })

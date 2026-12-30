@@ -2,15 +2,17 @@ import type { ExecutionStep, Machine, MachineEvent } from '@/engine';
 import { countShownSteps } from '@/stores/look-back';
 import { useSettingsStore } from '@/stores/settings-store';
 import { selectShownMachine, useWorkspaceStore } from '@/stores/workspace-store';
+import { findSceneWithNews } from './cues/find-scene-with-news';
 import { resolveMotions } from './cues/resolve-motions';
 import type { Motion } from './cues/resolve-motions';
 import { reduceMotion, scheduleStep } from './cues/schedule-cues';
 import { useMachineViewStore } from './machine-view-store';
 import { buildScene } from './scenes/build-scene';
+import type { Scene } from './scenes/build-scene';
 import { findImageOfEvents, findImageOfObject } from './scenes/image-in-focus';
 import { findIncomingImage } from './scenes/incoming-image';
+import { loadScene } from './scenes/load-scene';
 import { SlotHistory } from './scenes/slot-history';
-import { BUILT_SCENES } from './visualizer-types';
 import type { SceneGraph, SceneId } from './visualizer-types';
 
 /*
@@ -34,14 +36,21 @@ type Happening = Pick<ExecutionStep, 'events' | 'durationMs'>;
 
 export interface PlaybackFollower {
   stop: () => void;
+  /** Shows another scene as soon as it is loaded. */
   openScene: (sceneId: SceneId) => void;
   selectObject: (id: string | null) => void;
   /** How long the shown step needs at 1x speed until everything has arrived. */
   measureStepMs: () => number;
 }
 
-export function followPlayback(options: { prefersReducedMotion: () => boolean }): PlaybackFollower {
-  const keeper = new PictureKeeper(options.prefersReducedMotion);
+export interface FollowOptions {
+  /** The scene to start with. */
+  scene: Scene;
+  prefersReducedMotion: () => boolean;
+}
+
+export function followPlayback(options: FollowOptions): PlaybackFollower {
+  const keeper = new PictureKeeper(options.scene, options.prefersReducedMotion);
   keeper.update();
   const stopListening = useWorkspaceStore.subscribe(() => {
     keeper.update();
@@ -60,7 +69,8 @@ export function followPlayback(options: { prefersReducedMotion: () => boolean })
       keeper.endMotions();
     },
     openScene: (sceneId) => {
-      keeper.openScene(sceneId);
+      // Without a connection the picture stays as it is, and the tab can be pressed again.
+      keeper.openScene(sceneId).catch(reportError);
     },
     selectObject: (id) => {
       keeper.selectObject(id);
@@ -75,14 +85,20 @@ export function followPlayback(options: { prefersReducedMotion: () => boolean })
 
 class PictureKeeper {
   stepHoldMs = 0;
-  private sceneId: SceneId = 'overview';
+  /** The scene that was asked for last, which may still be loading. */
+  private wantedSceneId: SceneId;
   private seen: Seen | null = null;
   private readonly slots = new SlotHistory();
   private imageInFocus: string | null = null;
   private motionCount = 0;
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
 
-  constructor(private readonly prefersReducedMotion: () => boolean) {}
+  constructor(
+    private scene: Scene,
+    private readonly prefersReducedMotion: () => boolean,
+  ) {
+    this.wantedSceneId = scene.id;
+  }
 
   /** Draws what the store shows now. Does nothing when that is on the screen already. */
   update(): void {
@@ -111,10 +127,15 @@ class PictureKeeper {
     this.show(happening);
   }
 
-  openScene(sceneId: SceneId): void {
-    this.sceneId = sceneId;
+  async openScene(sceneId: SceneId): Promise<void> {
+    this.wantedSceneId = sceneId;
+    const scene = await loadScene(sceneId);
+    if (this.wantedSceneId !== sceneId) {
+      return;
+    }
+    this.scene = scene;
     this.endMotions();
-    useMachineViewStore.setState({ graph: this.draw(sceneId), sceneWithNews: null });
+    useMachineViewStore.setState({ graph: this.draw(), sceneWithNews: null });
   }
 
   selectObject(id: string | null): void {
@@ -138,7 +159,7 @@ class PictureKeeper {
   /** Draws the new picture, with the motions that lead to it. */
   private show(happening: Happening | null): void {
     const { graph: before } = useMachineViewStore.getState();
-    const after = this.draw(this.sceneId);
+    const after = this.draw();
     this.stepHoldMs = 0;
     if (happening === null) {
       this.endMotions();
@@ -166,20 +187,14 @@ class PictureKeeper {
       this.playMotion(motion);
     });
     if (cues.length === 0) {
-      this.pointToOtherScene(happening, machine);
+      this.pointToOtherScene(happening.events, machine);
     }
   }
 
   /** A step that only another scene can show puts a dot on that scene. */
-  private pointToOtherScene(happening: Happening, machine: Machine): void {
-    const other = BUILT_SCENES.find((sceneId) => {
-      if (sceneId === this.sceneId) {
-        return false;
-      }
-      const graph = this.draw(sceneId);
-      return scheduleStep(happening, { machine, before: graph, after: graph }).cues.length > 0;
-    });
-    if (other !== undefined) {
+  private pointToOtherScene(events: readonly MachineEvent[], machine: Machine): void {
+    const other = findSceneWithNews(events, machine, this.scene.id);
+    if (other !== null) {
       useMachineViewStore.setState({ sceneWithNews: other });
     }
   }
@@ -209,9 +224,9 @@ class PictureKeeper {
     return `motion-${String(this.motionCount)}`;
   }
 
-  private draw(sceneId: SceneId): SceneGraph {
+  private draw(): SceneGraph {
     const state = useWorkspaceStore.getState();
-    return buildScene(selectShownMachine(state), sceneId, {
+    return buildScene(selectShownMachine(state), this.scene, {
       slots: this.slots.shownBy(state),
       imageId: this.imageInFocus,
       incoming: findIncomingImage(state.currentPlan?.steps ?? [], countShownSteps(state)),

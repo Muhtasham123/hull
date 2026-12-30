@@ -1,6 +1,7 @@
 // @vitest-environment node
 import type { ExecutionStep } from '@/engine';
 import { buildScene, NO_FOCUS } from '../scenes/build-scene';
+import { OVERVIEW_SCENE } from '../scenes/overview-scene';
 import { findIncomingImage } from '../scenes/incoming-image';
 import { NO_SLOTS, updateSlots } from '../scenes/slots';
 import { LinePlayer } from '../testing/play-lines';
@@ -21,8 +22,8 @@ function pictureOfStep({ plan, snapshots }: PlayedLine, index: number): StepPict
   const incomingAfter = findIncomingImage(plan.steps, index + 1);
   return {
     machine: after,
-    before: buildScene(before, 'overview', { ...NO_FOCUS, slots, incoming }),
-    after: buildScene(after, 'overview', {
+    before: buildScene(before, OVERVIEW_SCENE, { ...NO_FOCUS, slots, incoming }),
+    after: buildScene(after, OVERVIEW_SCENE, {
       ...NO_FOCUS,
       slots: slotsAfter,
       incoming: incomingAfter,

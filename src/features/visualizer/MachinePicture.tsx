@@ -5,7 +5,7 @@ import { EdgeView } from './nodes/EdgeView';
 import { NodeView } from './nodes/NodeView';
 import { SceneText } from './nodes/SceneText';
 import { measureText } from './scenes/fit-text';
-import { HOST_FRAME, HOST_LABEL } from './scenes/overview';
+import { HOST_FRAME, HOST_LABEL } from './scenes/host-frame';
 import { findRoute } from './scenes/routes';
 import type { MoreMarker, SceneGraph } from './visualizer-types';
 

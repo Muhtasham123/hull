@@ -20,6 +20,8 @@ hull/
 ├── vitest.config.ts
 ├── playwright.config.ts
 │
+├── scripts/                         Checks of the built site: check-page-size.ts
+│
 ├── public/
 │   ├── _headers                     Response headers for the host
 │   ├── favicon.svg
@@ -133,8 +135,8 @@ hull/
 │   │   ├── visualizer/
 │   │   │   ├── MachineView.tsx      The picture, and ObjectList.tsx: the same objects as words
 │   │   │   ├── follow-playback.ts   Turns the shown step into a picture and its motions
-│   │   │   ├── scenes/              build-scene.ts, overview.ts, layers.ts, slots.ts, routes.ts ...
-│   │   │   ├── cues/                cues-for-event.ts, schedule-cues.ts, motion-settings.ts
+│   │   │   ├── scenes/              overview-scene.ts, layers-scene.ts ..., load-scene.ts, build-scene.ts, slots.ts, routes.ts
+│   │   │   ├── cues/                cues-for-event.ts, schedule-cues.ts, motion-settings.ts, find-scene-with-news.ts
 │   │   │   ├── motions/             What travels, fades and is outlined
 │   │   │   ├── nodes/               NodeView.tsx draws every kind; node-style.ts has the shapes and colors
 │   │   │   ├── inspector/           Details of the selected object

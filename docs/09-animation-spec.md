@@ -12,7 +12,7 @@ How a machine event becomes something a student can see and understand.
 
 ## 2. From event to picture
 
-1. `buildScene(machine, sceneId, focus)` turns the machine into nodes and lines with positions. `focus` has what the machine does not know: the slot of each object, the image that the Layers scene shows, and an image that is still coming in.
+1. `buildScene(machine, scene, focus)` turns the machine into nodes and lines with positions. `focus` has what the machine does not know: the slot of each object, the image that the Layers scene shows, and an image that is still coming in.
 2. `cuesForEvent(event, machine)` turns an event into motions. The machine is needed because some events name only a container, and the motion is about its image or its network.
 3. The view draws the scene **after** the step. What is new waits for its `appear`, and what has left is drawn until its `disappear` is over, so the student sees the picture change from **before** to **after**.
 4. `scheduleStep` puts the motions of one step in order. The next step starts when the step's duration is over and everything has arrived.

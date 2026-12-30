@@ -4,7 +4,8 @@ import { useWorkspaceStore } from '@/stores/workspace-store';
 import { followPlayback } from './follow-playback';
 import type { PlaybackFollower } from './follow-playback';
 import { useMachineViewStore } from './machine-view-store';
-import type { SceneNode } from './visualizer-types';
+import { OVERVIEW_SCENE } from './scenes/overview-scene';
+import type { SceneId, SceneNode } from './visualizer-types';
 
 const NOW_MS = Date.UTC(2027, 0, 1);
 const LONGER_THAN_ANY_MOTION_MS = 10_000;
@@ -42,12 +43,20 @@ function playUntil(title: string): void {
   throw new Error(`The step "${title}" never came.`);
 }
 
+/** Presses the tab of a scene and waits until the scene is loaded. */
+async function openScene(sceneId: SceneId): Promise<void> {
+  follower.openScene(sceneId);
+  await vi.waitFor(() => {
+    expect(view().graph.sceneId).toBe(sceneId);
+  });
+}
+
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW_MS });
   isReduced = false;
   useSettingsStore.setState({ speed: 1, isStepMode: false });
   store().openMachine(createMachine('test', NOW_MS));
-  follower = followPlayback({ prefersReducedMotion: () => isReduced });
+  follower = followPlayback({ scene: OVERVIEW_SCENE, prefersReducedMotion: () => isReduced });
 });
 
 afterEach(() => {
@@ -212,21 +221,28 @@ describe('the time of a step', () => {
 });
 
 describe('the scenes', () => {
-  it('put a dot on the other scene when only that one shows the step', () => {
-    follower.openScene('layers');
+  it('put a dot on the other scene when only that one shows the step', async () => {
+    await openScene('layers');
     store().submitLine('docker pull alpine');
     playUntil('Read the manifest');
     expect(view().sceneWithNews).toBe('overview');
-    follower.openScene('overview');
+    await openScene('overview');
     expect(view().sceneWithNews).toBeNull();
   });
 
-  it('show the image of the selected container', () => {
+  it('show the image of the selected container', async () => {
     run('docker run -d --name web nginx');
     run('docker pull alpine');
     const [container] = Object.keys(store().machine.containers);
     follower.selectObject(`container:${container ?? ''}`);
-    follower.openScene('layers');
+    await openScene('layers');
     expect(view().graph.summary).toMatch(/^Image nginx:latest/);
+  });
+
+  it('show the one that was asked for last, however long each takes to load', async () => {
+    follower.openScene('layers');
+    await openScene('overview');
+    await vi.dynamicImportSettled();
+    expect(view().graph.sceneId).toBe('overview');
   });
 });

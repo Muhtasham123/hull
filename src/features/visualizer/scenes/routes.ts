@@ -1,6 +1,6 @@
 import type { Box, NodeKind, SceneGraph, SceneNode } from '../visualizer-types';
 import { measureText, TEXT_SIZE } from './fit-text';
-import { CAPTION_BOX, HOST_FRAME } from './overview';
+import { CAPTION_BOX, HOST_FRAME } from './host-frame';
 
 /*
  * The way a line or something that travels takes between two objects: straight pieces that

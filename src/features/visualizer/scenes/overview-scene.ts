@@ -7,6 +7,7 @@ import type {
   SceneGraph,
   SceneNode,
 } from '../visualizer-types';
+import type { FullFocus, Scene } from './build-scene';
 import { describeStatus, formatPort, listOpenPorts } from './describe-container';
 import type { IncomingImage } from './incoming-image';
 import {
@@ -39,22 +40,6 @@ import { summarizeMachine } from './summary';
  * object never moves. Requests travel along the top row, layers come down on the right.
  */
 
-/** The outline of the Docker host. The registry stands in its cut-out corner. */
-export const HOST_FRAME = {
-  left: 160,
-  right: 1192,
-  top: 8,
-  bottom: 712,
-  cornerX: 966,
-  cornerY: 142,
-} as const;
-
-/** The name of the frame, in the free strip over the daemon. */
-export const HOST_LABEL = { text: 'Docker host', x: 176, y: 18, width: 176, height: 28 } as const;
-
-/** Where a short text can always stand: under the line from the client to the daemon. */
-export const CAPTION_BOX: Box = { x: 176, y: 96, width: 374, height: 30 };
-
 const CLIENT_BOX: Box = { x: 8, y: 44, width: 142, height: 84 };
 const DAEMON_BOX: Box = { x: 560, y: 44, width: 240, height: 84 };
 const REGISTRY_BOX: Box = { x: 990, y: 44, width: 190, height: 90 };
@@ -78,11 +63,9 @@ const LAYERS_WITHOUT_PLACE_BOX: Box = { x: 1094, y: 534, width: 86, height: 34 }
 const THICKEST_PLATE = 14;
 const DOCKER_HUB = 'docker.io';
 
-export function buildOverview(
-  machine: Machine,
-  slots: Slots,
-  incoming: IncomingImage | null,
-): SceneGraph {
+export const OVERVIEW_SCENE: Scene = { id: 'overview', build: buildOverview };
+
+function buildOverview(machine: Machine, { slots, incoming }: FullFocus): SceneGraph {
   const containers = Object.values(machine.containers);
   const images = Object.values(machine.images);
   const networks = listDrawnNetworks(machine);

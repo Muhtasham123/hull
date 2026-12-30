@@ -1,7 +1,6 @@
 import { create } from 'zustand';
-import { createMachine } from '@/engine';
 import type { Motion } from './cues/resolve-motions';
-import { buildScene } from './scenes/build-scene';
+import { SCENE_HEIGHT, SCENE_WIDTH } from './scenes/scene-parts';
 import type { SceneGraph, SceneId } from './visualizer-types';
 
 /*
@@ -22,8 +21,19 @@ interface MachineViewState {
   removeMotion: (id: string) => void;
 }
 
+/** Before the first scene is loaded. */
+const EMPTY_GRAPH: SceneGraph = {
+  sceneId: 'overview',
+  width: SCENE_WIDTH,
+  height: SCENE_HEIGHT,
+  nodes: [],
+  edges: [],
+  markers: [],
+  summary: '',
+};
+
 export const useMachineViewStore = create<MachineViewState>()((set) => ({
-  graph: buildScene(createMachine('empty', 0), 'overview'),
+  graph: EMPTY_GRAPH,
   motions: [],
   sceneWithNews: null,
   selectedId: null,
