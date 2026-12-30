@@ -1,20 +1,23 @@
 ---
-/** Two things side by side. The texts go into the slots "left" and "right". */
+/**
+ * Two things side by side. The texts go into the slots "left" and "right". The titles need
+ * other names, because in MDX a slot hides the prop with the same name.
+ */
 interface Props {
-  left: string;
-  right: string;
+  leftTitle: string;
+  rightTitle: string;
 }
 
-const { left, right } = Astro.props;
+const { leftTitle, rightTitle } = Astro.props;
 ---
 
 <div class="compare">
-  <section aria-label={left}>
-    <p class="name">{left}</p>
+  <section aria-label={leftTitle}>
+    <p class="name">{leftTitle}</p>
     <slot name="left" />
   </section>
-  <section aria-label={right}>
-    <p class="name">{right}</p>
+  <section aria-label={rightTitle}>
+    <p class="name">{rightTitle}</p>
     <slot name="right" />
   </section>
 </div>

@@ -83,7 +83,8 @@ export function TaskBar({ lab, lessonId, onReset }: TaskBarProps) {
             <span className="shrink-0 font-mono text-label font-medium tabular-nums">
               Tasks {doneCount}/{lab.tasks.length}
             </span>{' '}
-            <span className="min-w-0 truncate text-small text-muted">{summary}</span>
+            {/* A phone has no room for it. There a tap opens the list. */}
+            <span className="min-w-0 truncate text-small text-muted max-sm:sr-only">{summary}</span>
           </button>
           {nextTask !== undefined && !isOpen && (
             <Button

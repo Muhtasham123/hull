@@ -1,5 +1,5 @@
 ---
-/** Sample output to read. The text goes in as a template string, so that every space stays. */
+/** Output to read. The text goes in as a template string, so that every space stays. */
 interface Props {
   text: string;
 }
@@ -7,12 +7,14 @@ interface Props {
 const { text } = Astro.props;
 ---
 
-<pre class="output" tabindex="0" aria-label="Output">{text}</pre>
+<pre class="output" aria-label="Output">{text}</pre>
 
 <style>
   .output {
     padding: 0.75rem 1rem;
-    overflow-x: auto;
+    /* Long lines go on in the next row, as they do in the shell. */
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
     border: 1px solid var(--color-line);
     background: var(--color-void);
     color: var(--color-text);

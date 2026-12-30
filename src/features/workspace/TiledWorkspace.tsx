@@ -42,7 +42,7 @@ export function TiledWorkspace({
   const tilesRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<ViewId>(isLesson ? 'lesson' : 'shell');
   const [theoryShare, setTheoryShare] = useState(THEORY_SHARE.usual);
-  const [machineShare, setMachineShare] = useState(isLesson ? 62 : 55);
+  const [machineShare, setMachineShare] = useState(isLesson ? 64 : 55);
   const machineNumber = useWorkspaceStore((state) => state.machineNumber);
 
   function findLesson(): HTMLElement | null {

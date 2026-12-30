@@ -23,7 +23,7 @@ export function PlaygroundBar({ onReset }: PlaygroundBarProps) {
         />
       ) : (
         <div className="flex min-h-11 items-center gap-3 pr-2 pl-4">
-          <p className="min-w-0 flex-1 text-small text-muted">No tasks here. Try anything.</p>
+          <p className="min-w-0 flex-1 text-small text-muted">Try anything you like.</p>
           <Button
             label="Reset machine"
             onPress={() => {

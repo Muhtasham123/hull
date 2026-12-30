@@ -12,6 +12,9 @@ export interface StepInput {
   attachment?: Attachment | null;
 }
 
+/** Without it the machine view would still explain the step before the error. */
+const ERROR_NARRATION = 'The command stopped with an error. The shell says why.';
+
 /**
  * Collects the steps of one command.
  *
@@ -60,7 +63,7 @@ export class PlanBuilder {
     if (hint !== undefined) {
       output.push(createLine(`hint: ${hint}`, 'hint', 'stderr'));
     }
-    this.addStep({ title: 'Error', narration: hint ?? null, output });
+    this.addStep({ title: 'Error', narration: hint ?? ERROR_NARRATION, output });
     return { steps: this.steps, exitCode, attachment: null };
   }
 }

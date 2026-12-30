@@ -44,10 +44,12 @@ export function MachinePanel({ inspector, openScene, selectObject }: MachinePane
         className="flex min-h-0 flex-1 flex-col overflow-x-clip -outline-offset-2"
       >
         {inspector === 'below' ? (
-          <MachineView onSelect={selectObject} />
+          <div className="min-h-0 flex-1">
+            <MachineView onSelect={selectObject} />
+          </div>
         ) : (
           <div className="relative min-h-0 flex-1">
-            <MachineView onSelect={selectObject} isFitted />
+            <MachineView onSelect={selectObject} />
             {selectedId !== null && (
               <div className="absolute inset-x-0 bottom-0 max-h-3/5 overflow-y-auto border-t border-line-strong bg-raised">
                 {details}
@@ -58,7 +60,7 @@ export function MachinePanel({ inspector, openScene, selectObject }: MachinePane
         <NarrationLine />
         <ControlBar />
         {inspector === 'below' && (
-          <div className="min-h-40 flex-1 basis-0 overflow-y-auto border-t border-line">
+          <div className="h-1/5 min-h-28 shrink-0 overflow-y-auto border-t border-line">
             {details}
           </div>
         )}

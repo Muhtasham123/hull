@@ -71,7 +71,7 @@ describe('PlanBuilder', () => {
     const plan = new PlanBuilder(createMachine('test', TEST_NOW_MS)).fail('broken', 1);
 
     expect(plan.steps[0]?.output.map((line) => line.text)).toEqual(['broken']);
-    expect(plan.steps[0]?.narration).toBeNull();
+    expect(plan.steps[0]?.narration).toBe('The command stopped with an error. The shell says why.');
   });
 });
 

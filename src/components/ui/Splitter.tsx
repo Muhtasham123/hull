@@ -83,7 +83,7 @@ export function Splitter({
       onKeyDown={handleKeyDown}
       className={clsx(
         'group flex shrink-0 touch-none items-center justify-center bg-base select-none hover:bg-hover',
-        isVertical ? 'w-2 cursor-col-resize' : 'h-2 cursor-row-resize',
+        isVertical ? 'w-2 cursor-col-resize' : 'h-2 w-full cursor-row-resize',
       )}
     >
       <div

@@ -1,4 +1,3 @@
-import { clsx } from 'clsx';
 import { ChoiceGroup } from '@/components/ui/ChoiceGroup';
 import { isPlanRunning } from '@/stores/playback-state';
 import { useWorkspaceStore } from '@/stores/workspace-store';
@@ -30,26 +29,22 @@ export function SceneTabs({ onOpen }: SceneTabsProps) {
 
 export interface MachineViewProps {
   onSelect: PlaybackFollower['selectObject'];
-  /** True when the picture must fit the height it is given, not only the width. */
-  isFitted?: boolean;
 }
 
-/** The picture of the machine. On a narrow screen it scrolls, so that its text stays readable. */
-export function MachineView({ onSelect, isFitted = false }: MachineViewProps) {
+/**
+ * The picture of the machine, as large as fits the room it is given. In a small room it
+ * scrolls, so that its text stays readable.
+ */
+export function MachineView({ onSelect }: MachineViewProps) {
   const graph = useMachineViewStore((state) => state.graph);
   const motions = useMachineViewStore((state) => state.motions);
   const selectedId = useMachineViewStore((state) => state.selectedId);
   // While a command plays, the note would tell the student to do what they just did.
   const isBusy = useWorkspaceStore(isPlanRunning);
   return (
-    <div className={isFitted ? '@container-size h-full overflow-auto' : 'overflow-x-auto'}>
-      <div
-        className={clsx(
-          'relative min-w-148.5',
-          // As wide as its height allows: the drawing is 1200 by 720.
-          isFitted && 'mx-auto w-[min(100cqw,100cqh*5/3)]',
-        )}
-      >
+    <div className="@container-size h-full overflow-auto">
+      {/* As wide as its height allows: the drawing is 1200 by 720. */}
+      <div className="relative mx-auto w-[min(100cqw,100cqh*5/3)] min-w-148.5">
         <MachinePicture graph={graph} motions={motions} />
         <ObjectList graph={graph} selectedId={selectedId} onSelect={onSelect} />
         {isEmpty(graph) && !isBusy && <EmptyNote />}
@@ -64,7 +59,8 @@ function isEmpty({ nodes }: SceneGraph): boolean {
 
 function EmptyNote() {
   return (
-    <p className="pointer-events-none absolute inset-x-0 top-1/2 px-8 text-center text-small text-muted">
+    // Inside the box of the host, and on a phone in the part that shows without scrolling.
+    <p className="pointer-events-none absolute top-2/5 left-[17%] w-52 text-small text-balance text-muted sm:right-[4%] sm:w-auto sm:text-center">
       Nothing here yet. Run a command in the shell, and watch here what it does.
     </p>
   );

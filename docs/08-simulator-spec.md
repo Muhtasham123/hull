@@ -1013,7 +1013,7 @@ export class PlanBuilder {
     if (hint !== undefined) {
       output.push(createLine(`hint: ${hint}`, 'hint', 'stderr'));
     }
-    this.addStep({ title: 'Error', narration: hint ?? null, output });
+    this.addStep({ title: 'Error', narration: hint ?? ERROR_NARRATION, output });
     return { steps: this.steps, exitCode, attachment: null };
   }
 }

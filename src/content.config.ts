@@ -43,7 +43,8 @@ const glossary = defineCollection({
   loader: glob({ base: './src/content/glossary', pattern: '*.md' }),
   schema: z.object({
     term: z.string(),
-    definition: z.string().max(200),
+    // One or two whole sentences.
+    definition: z.string().min(20).max(200).endsWith('.'),
   }),
 });
 

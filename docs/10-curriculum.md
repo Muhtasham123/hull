@@ -167,7 +167,7 @@ Components available in every lesson without importing:
 | `<CommandBlock command="..." />` | A command to run. Inserts at the prompt. With `isLocal`, for the student's own computer, it can only be copied. |
 | `<Output text={`...`} />` | Output to discuss. A test checks that the commands of the lesson print it, line for line. |
 | `<Callout kind="note / careful / mistake">` | A short aside. At most two per lesson. |
-| `<Compare left="..." right="...">` | Two things side by side, in the slots `left` and `right` |
+| `<Compare leftTitle="..." rightTitle="...">` | Two things side by side, in the slots `left` and `right` |
 | `<Term id="image">image</Term>` | Glossary definition. Once per term, where it first appears |
 | `<TryLocally>` | The "Try it on your own computer" section |
 
@@ -219,7 +219,8 @@ const glossary = defineCollection({
   loader: glob({ base: './src/content/glossary', pattern: '*.md' }),
   schema: z.object({
     term: z.string(),
-    definition: z.string().max(200),
+    // One or two whole sentences.
+    definition: z.string().min(20).max(200).endsWith('.'),
   }),
 });
 
