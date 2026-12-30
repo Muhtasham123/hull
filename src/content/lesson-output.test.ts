@@ -83,7 +83,9 @@ describe.each(lessonFiles)('%s', (path) => {
     const lesson = readLesson(path);
     const printed = await printCommands(lesson);
     for (const { command, output } of lesson.mistakes) {
-      expect(printed.find((each) => each.command === command)?.text).toBe(output);
+      // The same command may have worked earlier in the lesson.
+      const texts = printed.filter((each) => each.command === command).map(({ text }) => text);
+      expect(texts).toContain(output);
     }
     // A lesson with commands has at least one mistake to read.
     expect(lesson.mistakes.length > 0).toBe(lesson.commands.length > 0);
