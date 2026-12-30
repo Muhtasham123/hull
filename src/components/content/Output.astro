@@ -1,13 +1,16 @@
 ---
-/** Output to read. The text goes in as a template string, so that every space stays. */
+/**
+ * Output to read, one text per line. MDX takes away the spaces at the start of the lines of
+ * a longer text, and Docker's output needs them.
+ */
 interface Props {
-  text: string;
+  lines: readonly string[];
 }
 
-const { text } = Astro.props;
+const { lines } = Astro.props;
 ---
 
-<pre class="output" aria-label="Output">{text}</pre>
+<pre class="output" aria-label="Output">{lines.join('\n')}</pre>
 
 <style>
   .output {

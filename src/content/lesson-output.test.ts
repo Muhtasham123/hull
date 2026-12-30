@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { z } from 'astro/zod';
 import { applyEvents, planLine } from '@/engine';
 import { loadLab } from '@/labs/load-lab';
 
@@ -18,8 +19,20 @@ interface LessonParts {
   mistakes: { command: string; output: string }[];
 }
 
-const COMMAND_THEN_OUTPUT =
-  /<CommandBlock command="([^"]+)" \/>\s*<Output\s+text=\{`([^`]*)`\}\s*\/>/g;
+/** The lines are written as JSON, apart from the comma after the last one. */
+const OUTPUT = /<Output\s+lines=\{(\[[\s\S]*?\])\}\s*\/>/;
+const OUTPUTS = new RegExp(OUTPUT, 'g');
+const COMMAND_THEN_OUTPUT = new RegExp(
+  `<CommandBlock command="([^"]+)" />\\s*${OUTPUT.source}`,
+  'g',
+);
+
+function readOutput(list = '[]'): string {
+  return z
+    .array(z.string())
+    .parse(JSON.parse(list.replace(/,\s*\]$/, ']')))
+    .join('\n');
+}
 
 function readLesson(path: string): LessonParts {
   const text = readFileSync(new URL(path, LESSONS_FOLDER), 'utf8');
@@ -29,11 +42,9 @@ function readLesson(path: string): LessonParts {
     commands: [...text.matchAll(/<CommandBlock command="([^"]+)" \/>/g)].map(
       (match) => match[1] ?? '',
     ),
-    outputs: [...text.matchAll(/<Output\s+text=\{`([^`]*)`\}\s*\/>/g)].map(
-      (match) => match[1] ?? '',
-    ),
+    outputs: [...text.matchAll(OUTPUTS)].map((match) => readOutput(match[1])),
     mistakes: [...readSection(text, 'Break it').matchAll(COMMAND_THEN_OUTPUT)].map(
-      ([, command = '', output = '']) => ({ command, output }),
+      ([, command = '', output]) => ({ command, output: readOutput(output) }),
     ),
   };
 }

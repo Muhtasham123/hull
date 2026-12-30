@@ -167,7 +167,7 @@ Components available in every lesson without importing:
 | Component | Use |
 |---|---|
 | `<CommandBlock command="..." />` | A command to run. Inserts at the prompt. With `isLocal`, for the student's own computer, it can only be copied. |
-| `<Output text={`...`} />` | Output to discuss. A test checks that the commands of the lesson print it, line for line. |
+| `<Output lines={["...", "..."]} />` | Output to discuss, one text in double quotes per line. In a longer text, MDX would take away the spaces at the start of the lines. A test checks that the commands of the lesson print it, line for line. |
 | `<Callout kind="note / careful / mistake">` | A short aside. At most two per lesson. |
 | `<Compare leftTitle="..." rightTitle="...">` | Two things side by side, in the slots `left` and `right` |
 | `<Term id="image">image</Term>` | Glossary definition. Once per term, where it first appears |

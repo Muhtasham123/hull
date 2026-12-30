@@ -24,7 +24,7 @@ The shell shows the folder in the prompt: `student@hull:~$`. The `~` is the shor
 
 <Term id="directory">Directory</Term> is another word for folder. Most messages use it.
 
-| Command | What it does | Comes from |
+| Command | What it does | Short for |
 |---|---|---|
 | `pwd` | Prints the folder you are in | print working directory |
 | `ls` | Lists what is in the folder | list |
@@ -75,7 +75,7 @@ back to your home directory. To see the full path of the folder you are in, type
 
 <CommandBlock command="pwd" />
 
-<Output text={`/home/student/notes`} />
+<Output lines={["/home/student/notes"]} />
 
 ### Add to a file
 
@@ -95,13 +95,13 @@ command on the left prints. `grep` keeps only the lines with a certain word:
 
 <CommandBlock command="cat list.txt | grep milk" />
 
-<Output text={`buy milk`} />
+<Output lines={["buy milk"]} />
 
 And `wc -l` counts the lines:
 
 <CommandBlock command="cat list.txt | wc -l" />
 
-<Output text={`2`} />
+<Output lines={["2"]} />
 
 This helps most when an answer is long. `docker version` prints more than 20 lines. Here are the
 ones with the word `Version`:
@@ -109,11 +109,13 @@ ones with the word `Version`:
 <CommandBlock command="docker version | grep Version" />
 
 <Output
-  text={` Version:           29.10.2
-  Version:          29.10.2
-  Version:          v2.4.3
-  Version:          1.5.3
-  Version:          0.19.0`}
+  lines={[
+    " Version:           29.10.2",
+    "  Version:          29.10.2",
+    "  Version:          v2.4.3",
+    "  Version:          1.5.3",
+    "  Version:          0.19.0",
+  ]}
 />
 
 `Version` and `version` are not the same here. Linux takes small and capital letters as different
@@ -127,7 +129,7 @@ Leave the folder, and then try to read the file again:
 
 <CommandBlock command="cat list.txt" />
 
-<Output text={`cat: list.txt: No such file or directory`} />
+<Output lines={["cat: list.txt: No such file or directory"]} />
 
 The file is not gone, and the name is correct. But you are in another folder now, and `cat` looked
 there. The message starts with the name of the program that is talking, then the name it could not

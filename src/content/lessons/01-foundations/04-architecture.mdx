@@ -51,19 +51,23 @@ The next command needs all three. `docker pull` gets an image and does not make 
 Scroll up to the answer of `docker version`. It has two parts. The first one starts like this:
 
 <Output
-  text={`Client: Docker Engine - Community
- Version:           29.10.2
- API version:       1.57`}
+  lines={[
+    "Client: Docker Engine - Community",
+    " Version:           29.10.2",
+    " API version:       1.57",
+  ]}
 />
 
 The client wrote that part by itself. For the second part it had to ask the daemon. Docker calls
 the daemon **Server** here:
 
 <Output
-  text={`Server: Docker Engine - Community
- Engine:
-  Version:          29.10.2
-  API version:      1.57 (minimum version 1.40)`}
+  lines={[
+    "Server: Docker Engine - Community",
+    " Engine:",
+    "  Version:          29.10.2",
+    "  API version:      1.57 (minimum version 1.40)",
+  ]}
 />
 
 Each part has a version of its own, because they are two programs. They do not have to be equally
@@ -81,19 +85,21 @@ This answer is long. You need only a few lines of it for now. The part `Server` 
 the daemon looks after:
 
 <Output
-  text={`Server:
- Containers: 0
-  Running: 0
-  Paused: 0
-  Stopped: 0
- Images: 1`}
+  lines={[
+    "Server:",
+    " Containers: 0",
+    "  Running: 0",
+    "  Paused: 0",
+    "  Stopped: 0",
+    " Images: 1",
+  ]}
 />
 
 One image: that is the one you pulled. Your numbers can be higher if you have tried more.
 
 Further down stands a line you can recognise:
 
-<Output text={` Kernel Version: 6.18.44-fc-v5796`} />
+<Output lines={[" Kernel Version: 6.18.44-fc-v5796"]} />
 
 It is the kernel from the lesson before. The daemon reports it because every container on this
 Docker host uses it.
@@ -114,9 +120,11 @@ Two letters in the wrong order:
 <CommandBlock command="docker verison" />
 
 <Output
-  text={`docker: unknown command: docker verison
-
-Run 'docker --help' for more information`}
+  lines={[
+    "docker: unknown command: docker verison",
+    "",
+    "Run 'docker --help' for more information",
+  ]}
 />
 
 Look at the picture. No request went to the daemon. The client does not know this command, so it
@@ -126,7 +134,7 @@ Now ask for something that the client knows but the daemon cannot do:
 
 <CommandBlock command="docker rm web" />
 
-<Output text={`Error response from daemon: No such container: web`} />
+<Output lines={["Error response from daemon: No such container: web"]} />
 
 `docker rm` removes a container. The command is correct, so the client sent the request. The daemon
 looked for a container named `web` and found none. The words **Error response from daemon** tell you

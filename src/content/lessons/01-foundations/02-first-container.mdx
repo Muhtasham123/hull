@@ -67,8 +67,10 @@ after each step until you press **Next step**.
 Scroll up in the shell and read the answer from the top. It starts like this:
 
 <Output
-  text={`Unable to find image 'hello-world:latest' locally
-latest: Pulling from library/hello-world`}
+  lines={[
+    "Unable to find image 'hello-world:latest' locally",
+    "latest: Pulling from library/hello-world",
+  ]}
 />
 
 <Callout kind="note">
@@ -83,8 +85,10 @@ called `latest`.
 Then comes the text of the program itself:
 
 <Output
-  text={`Hello from Docker!
-This message shows that your installation appears to be working correctly.`}
+  lines={[
+    "Hello from Docker!",
+    "This message shows that your installation appears to be working correctly.",
+  ]}
 />
 
 This was printed inside the container and sent to your shell. After that, the program had nothing
@@ -105,10 +109,12 @@ An image name must be exact. Here one letter is missing:
 <CommandBlock command="docker run hello-wrld" />
 
 <Output
-  text={`Unable to find image 'hello-wrld:latest' locally
-docker: Error response from daemon: pull access denied for hello-wrld, repository does not exist or may require 'docker login'
-
-Run 'docker run --help' for more information`}
+  lines={[
+    "Unable to find image 'hello-wrld:latest' locally",
+    "docker: Error response from daemon: pull access denied for hello-wrld, repository does not exist or may require 'docker login'",
+    "",
+    "Run 'docker run --help' for more information",
+  ]}
 />
 
 Read it one line at a time. The first line you know: the image is not on this computer. The second
