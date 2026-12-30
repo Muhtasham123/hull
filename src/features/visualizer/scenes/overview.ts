@@ -49,6 +49,9 @@ export const HOST_FRAME = {
   cornerY: 142,
 } as const;
 
+/** The name of the frame, in the free strip over the daemon. */
+export const HOST_LABEL = { text: 'Docker host', x: 176, y: 11, width: 176, height: 28 } as const;
+
 /** Where a short text can always stand: under the line from the client to the daemon. */
 export const CAPTION_BOX: Box = { x: 176, y: 96, width: 374, height: 30 };
 

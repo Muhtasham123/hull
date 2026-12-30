@@ -5,6 +5,7 @@ import { buildScene } from './build-scene';
 import { TEXT_SIZE } from './fit-text';
 import { listNodeTexts } from './node-texts';
 import { CLIENT_ID, containerNodeId, DAEMON_ID, INTERNET_ID, registryNodeId } from './object-ids';
+import { HOST_FRAME, HOST_LABEL } from './overview';
 import { findRoute, measureRoute, placeTravelLabel, pointAlong } from './routes';
 import type { Point } from './routes';
 
@@ -105,17 +106,17 @@ describe('placeTravelLabel', () => {
     ['a packet', CLIENT_ID, containerNodeId(findContainer(machine, 'web-12').id), 'GET /'],
   ])('puts the words of %s where nothing else stands', (_name, from, to, text) => {
     const box = placeTravelLabel(routeBetween(graph, from, to), text);
-    const touched = graph.nodes
-      .flatMap(listNodeTexts)
-      .filter(
-        (other) =>
-          box.x < other.x + other.width &&
-          other.x < box.x + box.width &&
-          box.y < other.y + other.height &&
-          other.y < box.y + box.height,
-      );
+    const touched = [...graph.nodes.flatMap(listNodeTexts), HOST_LABEL].filter(
+      (other) =>
+        box.x < other.x + other.width &&
+        other.x < box.x + box.width &&
+        box.y < other.y + other.height &&
+        other.y < box.y + box.height,
+    );
 
     expect(touched).toEqual([]);
+    const edge = HOST_FRAME.cornerX;
+    expect(box.x < edge && box.x + box.width > edge).toBe(false);
     expect(box.height).toBeGreaterThanOrEqual(TEXT_SIZE);
   });
 });

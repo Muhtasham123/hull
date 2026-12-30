@@ -12,6 +12,7 @@ import { buildScene, NO_FOCUS } from './build-scene';
 import { measureText, TEXT_SIZE } from './fit-text';
 import { findIncomingImage } from './incoming-image';
 import { listNodeTexts } from './node-texts';
+import { HOST_LABEL } from './overview';
 import { NO_SLOTS, updateSlots } from './slots';
 
 const LONG_NAME = 'a-container-with-a-really-long-name-for-one-box';
@@ -63,7 +64,8 @@ function doTouch(first: Box, second: Box): boolean {
 /** Every text of a scene with the box it fills. */
 function listTexts(graph: SceneGraph): (Box & { text: string })[] {
   const markers = graph.markers.map((marker) => ({ ...marker, text: marker.label }));
-  return [...graph.nodes.flatMap(listNodeTexts), ...markers];
+  const frame = graph.sceneId === 'overview' ? [HOST_LABEL] : [];
+  return [...graph.nodes.flatMap(listNodeTexts), ...markers, ...frame];
 }
 
 function findOverlaps(boxes: readonly (Box & { text: string })[]): string[] {

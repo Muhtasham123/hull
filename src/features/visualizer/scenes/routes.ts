@@ -136,7 +136,10 @@ export function placeTravelLabel(route: readonly Point[], text: string): Box {
   const isTopRow = (point: Point): boolean => point.y === REQUEST_Y;
   for (const { start, end, length } of listPieces(route)) {
     if (isTopRow(start) && isTopRow(end) && length >= width) {
-      const x = (start.x + end.x - width) / 2;
+      const middle = (start.x + end.x - width) / 2;
+      const isLeavingHost = start.x < HOST_FRAME.cornerX && end.x > HOST_FRAME.cornerX;
+      // The words stay inside the host, because its edge would run through them.
+      const x = isLeavingHost ? Math.min(middle, HOST_FRAME.cornerX - width - GAP_ABOVE) : middle;
       return { x, y: REQUEST_Y - TEXT_SIZE - 6, width, height: TEXT_SIZE };
     }
   }

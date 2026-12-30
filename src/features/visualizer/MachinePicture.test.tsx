@@ -1,0 +1,95 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MachinePicture } from './MachinePicture';
+import { ObjectList } from './ObjectList';
+import { buildScene } from './scenes/build-scene';
+import { blankNode } from './scenes/scene-parts';
+import { addVolumes, machineWithContainers } from './testing/make-machines';
+import { machineAfter } from './testing/play-lines';
+import type { NodeKind, SceneGraph } from './visualizer-types';
+
+const ALL_KINDS: readonly NodeKind[] = [
+  'client',
+  'daemon',
+  'image',
+  'layer',
+  'container',
+  'network',
+  'volume',
+  'host-folder',
+  'registry',
+  'internet',
+  'cluster-node',
+];
+
+function pictureOf(graph: SceneGraph) {
+  render(<MachinePicture graph={graph} motions={[]} />);
+  return screen.getByRole('img');
+}
+
+describe('MachinePicture', () => {
+  it('says what it shows', () => {
+    const machine = machineAfter('docker run -d --name web -p 8080:80 nginx');
+    expect(pictureOf(buildScene(machine, 'overview'))).toHaveAccessibleName(
+      '1 container running, 1 image',
+    );
+  });
+
+  it('writes the name, the status and the port of a container', () => {
+    const machine = machineAfter('docker run -d --name web -p 8080:80 nginx');
+    const picture = pictureOf(buildScene(machine, 'overview'));
+
+    for (const text of ['web', 'running', 'port 8080:80', 'nginx', 'bridge', 'Docker Hub']) {
+      expect(picture).toHaveTextContent(text);
+    }
+  });
+
+  it.each(ALL_KINDS)('draws a %s with an outline and its name', (kind) => {
+    const node = { ...blankNode('one', kind, 'thing'), x: 10, y: 10, width: 240, height: 90 };
+    const graph = { ...buildScene(machineAfter(), 'layers'), nodes: [node] };
+    const picture = pictureOf(graph);
+
+    expect(picture.querySelector('[data-node="one"] > path')).toHaveAttribute('d');
+    expect(picture).toHaveTextContent('thing');
+  });
+
+  it('draws an image with one plate for each layer', () => {
+    const picture = pictureOf(buildScene(machineAfter('docker pull nginx'), 'overview'));
+    expect(picture.querySelectorAll('[data-node^="image:"] rect')).toHaveLength(7);
+  });
+});
+
+describe('ObjectList', () => {
+  it('repeats every object of the picture in words', () => {
+    const machine = addVolumes(machineWithContainers(14), 'data');
+    const graph = buildScene(machine, 'overview');
+    render(<ObjectList graph={graph} selectedId={null} onSelect={vi.fn()} />);
+    const list = screen.getByRole('list', { name: 'Objects in the picture' });
+
+    expect(within(list).getAllByRole('listitem')).toHaveLength(
+      graph.nodes.length + graph.markers.length,
+    );
+    expect(
+      within(list).getByRole('button', { name: 'container first, running, port 8080:80' }),
+    ).toBeInTheDocument();
+    expect(within(list).getByRole('button', { name: 'volume data' })).toBeInTheDocument();
+    expect(
+      within(list).getByRole('button', { name: '+2 more: web-13, web-14' }),
+    ).toBeInTheDocument();
+  });
+
+  it('selects with the keyboard', async () => {
+    const user = userEvent.setup();
+    const handleSelect = vi.fn();
+    const graph = buildScene(machineAfter(), 'overview');
+    render(<ObjectList graph={graph} selectedId="client" onSelect={handleSelect} />);
+
+    expect(screen.getByRole('button', { pressed: true })).toHaveAccessibleName(
+      'command line Client',
+    );
+    await user.tab();
+    await user.tab();
+    await user.keyboard('{Enter}');
+    expect(handleSelect).toHaveBeenCalledExactlyOnceWith('daemon');
+  });
+});

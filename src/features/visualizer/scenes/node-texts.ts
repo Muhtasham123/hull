@@ -12,14 +12,21 @@ export interface NodeText extends Box {
 }
 
 /** Room at the left for the strip of a container and the plates of an image. */
-export const SIDE_WIDTH = 30;
-const PADDING = 10;
+export const SIDE_WIDTH = 28;
+const PADDING = 9;
+/** The icon at the left of a rail, of a volume and of the frame around an image. */
+export const ROW_ICON_SIZE = 22;
 const LINE_HEIGHT = 30;
 /** The icon of the client, the daemon and the registry stands above their name. */
 export const ICON_SIZE = 30;
 
 /** Higher images are the frame around a stack of layers, and not a tile. */
 const IMAGE_TILE_MOST_HEIGHT = 120;
+export const FRAME_TITLE_HEIGHT = 50;
+
+export function isFrame(node: SceneNode): boolean {
+  return node.kind === 'image' && node.height > IMAGE_TILE_MOST_HEIGHT;
+}
 
 const TEXTS_BY_KIND: Readonly<Record<NodeKind, (node: SceneNode) => NodeText[]>> = {
   container: (node) =>
@@ -29,8 +36,9 @@ const TEXTS_BY_KIND: Readonly<Record<NodeKind, (node: SceneNode) => NodeText[]>>
       { role: 'detail', text: node.detail },
     ]),
   image: (node) => {
-    if (node.height > IMAGE_TILE_MOST_HEIGHT) {
-      return oneRow({ ...node, height: 50 }, node.detail);
+    if (isFrame(node)) {
+      const titleBar = { ...node, height: FRAME_TITLE_HEIGHT };
+      return oneRow(titleBar, node.detail, ROW_ICON_SIZE + PADDING);
     }
     return stackLines(node, [
       { role: 'label', text: node.label },
@@ -39,9 +47,9 @@ const TEXTS_BY_KIND: Readonly<Record<NodeKind, (node: SceneNode) => NodeText[]>>
   },
   // A plate of the Overview is too thin for words. The Layers scene has them.
   layer: (node) => (node.height < TEXT_SIZE ? [] : oneRow(node, node.detail ?? node.status)),
-  network: (node) => oneRow(node, node.detail),
-  volume: (node) => oneRow(node, null),
-  'host-folder': (node) => oneRow(node, null),
+  network: (node) => oneRow(node, node.detail, ROW_ICON_SIZE + PADDING),
+  volume: (node) => oneRow(node, null, ROW_ICON_SIZE + PADDING),
+  'host-folder': (node) => oneRow(node, null, ROW_ICON_SIZE + PADDING),
   client: nameAtBottom,
   daemon: nameAtBottom,
   registry: nameAtBottom,
@@ -70,14 +78,14 @@ function stackLines(node: SceneNode, lines: readonly Line[]): NodeText[] {
 }
 
 /** The name at the left and one fact at the right, which keeps its whole length. */
-function oneRow(node: SceneNode, fact: string | null): NodeText[] {
+function oneRow(node: SceneNode, fact: string | null, iconRoom = 0): NodeText[] {
   const y = node.y + (node.height - LINE_HEIGHT) / 2;
   const padding = 2 * PADDING;
   const role = node.detail === null ? 'status' : 'detail';
   const factWidth = fact === null ? 0 : measureText(fact);
   const factRoom = fact === null ? 0 : factWidth + padding;
-  const room = node.width - 2 * padding - factRoom;
-  const label = placeText('label', node.label, { x: node.x + padding, y, room });
+  const room = node.width - 2 * padding - iconRoom - factRoom;
+  const label = placeText('label', node.label, { x: node.x + padding + iconRoom, y, room });
   if (fact === null) {
     return [label];
   }
