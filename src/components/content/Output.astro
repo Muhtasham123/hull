@@ -1,0 +1,24 @@
+---
+/** Sample output to read. The text goes in as a template string, so that every space stays. */
+interface Props {
+  text: string;
+}
+
+const { text } = Astro.props;
+---
+
+<pre class="output" tabindex="0" aria-label="Output">{text}</pre>
+
+<style>
+  .output {
+    padding: 0.75rem 1rem;
+    overflow-x: auto;
+    border: 1px solid var(--color-line);
+    background: var(--color-void);
+    color: var(--color-text);
+    font-family: var(--font-mono);
+    font-size: var(--text-small);
+    font-variant-ligatures: none;
+    line-height: var(--text-small--line-height);
+  }
+</style>

@@ -1,0 +1,41 @@
+---
+/** Two things side by side. The texts go into the slots "left" and "right". */
+interface Props {
+  left: string;
+  right: string;
+}
+
+const { left, right } = Astro.props;
+---
+
+<div class="compare">
+  <section aria-label={left}>
+    <p class="name">{left}</p>
+    <slot name="left" />
+  </section>
+  <section aria-label={right}>
+    <p class="name">{right}</p>
+    <slot name="right" />
+  </section>
+</div>
+
+<style>
+  .compare {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 1px;
+    border: 1px solid var(--color-line);
+    background: var(--color-line);
+  }
+
+  section {
+    padding: 1rem;
+    background: var(--color-base);
+  }
+
+  .name {
+    margin-bottom: 0.5rem;
+    font-family: var(--font-mono);
+    font-weight: 700;
+  }
+</style>

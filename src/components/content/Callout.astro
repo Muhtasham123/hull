@@ -1,0 +1,58 @@
+---
+import { CircleX, Info, TriangleAlert } from 'lucide-react';
+
+interface Props {
+  kind: 'note' | 'careful' | 'mistake';
+}
+
+const KINDS = {
+  note: { word: 'Note', icon: Info },
+  careful: { word: 'Careful', icon: TriangleAlert },
+  mistake: { word: 'Mistake', icon: CircleX },
+};
+
+const { kind } = Astro.props;
+const { word, icon: Icon } = KINDS[kind];
+---
+
+<aside class:list={['callout', kind]} aria-label={word}>
+  <p class="word">
+    <Icon aria-hidden="true" size={18} />
+    {word}
+  </p>
+  <slot />
+</aside>
+
+<style>
+  .callout {
+    padding: 0.25rem 0 0.25rem 1rem;
+    border-left: 3px solid var(--meaning);
+  }
+
+  .note {
+    --meaning: var(--color-info);
+  }
+
+  .careful {
+    --meaning: var(--color-warning);
+  }
+
+  .mistake {
+    --meaning: var(--color-error);
+  }
+
+  .word {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--meaning);
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    font-weight: 500;
+    line-height: var(--text-label--line-height);
+  }
+
+  .callout > :global(p + p) {
+    margin-top: 0.5rem;
+  }
+</style>

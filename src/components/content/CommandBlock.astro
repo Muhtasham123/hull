@@ -1,0 +1,82 @@
+---
+interface Props {
+  command: string;
+  /** True for a command that is meant for the student's own computer, not for the simulator. */
+  isLocal?: boolean;
+}
+
+const { command, isLocal = false } = Astro.props;
+---
+
+<div class="command-block" data-command={command}>
+  {/* A long command scrolls sideways, so it can take the focus. */}
+  <pre
+    tabindex="0"
+    aria-label="Command"
+  ><span class="sign" aria-hidden="true">$ </span><code>{command}</code></pre>
+  {/* The buttons need JavaScript, so they stay away without it. */}
+  <div class="actions" hidden>
+    {!isLocal && (
+      <button type="button" data-action="insert" aria-label={`Insert command: ${command}`}>
+        Insert
+      </button>
+    )}
+    <button type="button" data-action="copy" aria-label={`Copy command: ${command}`}>
+      Copy
+    </button>
+  </div>
+</div>
+
+<script>
+  import { connectCommandBlocks } from './connect-command-blocks';
+
+  connectCommandBlocks(document);
+</script>
+
+<style>
+  .command-block {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    border: 1px solid var(--color-line);
+    background: var(--color-void);
+  }
+
+  .command-block pre {
+    flex: 1 1 16rem;
+    min-width: 0;
+    padding: 0.75rem 1rem;
+    overflow-x: auto;
+    border: 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+  }
+
+  .sign {
+    color: var(--color-accent);
+    user-select: none;
+  }
+
+  .actions:not([hidden]) {
+    display: flex;
+    gap: 0.5rem;
+    margin-left: auto;
+    padding: 0.5rem;
+  }
+
+  button {
+    height: 40px;
+    min-width: 5rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--color-line-strong);
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    font-weight: 500;
+    line-height: var(--text-label--line-height);
+  }
+
+  button:hover {
+    background: var(--color-hover);
+  }
+</style>
