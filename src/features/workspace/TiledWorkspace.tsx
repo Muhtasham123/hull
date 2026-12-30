@@ -25,6 +25,15 @@ const LESSON_SELECTOR = '[data-lesson]';
 /** From docs/05-theme.md, section 5. The lesson page starts with the same width. */
 const THEORY_SHARE = { usual: 42, smallest: 25, largest: 60 };
 const MACHINE_SHARE = { smallest: 25, largest: 80 };
+/** Under this height, as on many laptops, the shell would have too few rows. */
+const TALL_WINDOW = '(min-height: 48rem)';
+
+function chooseMachineShare(isLesson: boolean): number {
+  if (!isLesson) {
+    return 55;
+  }
+  return window.matchMedia(TALL_WINDOW).matches ? 64 : 56;
+}
 
 /**
  * The parts of the workspace side by side like tiled windows, with lines between them that
@@ -42,7 +51,7 @@ export function TiledWorkspace({
   const tilesRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<ViewId>(isLesson ? 'lesson' : 'shell');
   const [theoryShare, setTheoryShare] = useState(THEORY_SHARE.usual);
-  const [machineShare, setMachineShare] = useState(isLesson ? 64 : 55);
+  const [machineShare, setMachineShare] = useState(() => chooseMachineShare(isLesson));
   const machineNumber = useWorkspaceStore((state) => state.machineNumber);
 
   function findLesson(): HTMLElement | null {

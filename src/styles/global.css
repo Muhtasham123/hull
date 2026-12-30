@@ -4,6 +4,9 @@
 @import './tokens.css';
 @import './prose.css';
 
+/* A window with room to spare. Many laptops have less, and the shell needs the rows. */
+@custom-variant tall (@media (min-height: 48rem));
+
 @layer base {
   html {
     color-scheme: dark;

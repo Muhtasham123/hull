@@ -12,7 +12,8 @@ import { readTerminalLook } from './terminal-theme';
  * browser is here, so the rest of the shell can be tested without one.
  */
 
-const LINE_HEIGHT = 1.3;
+/** Times the height of the font itself, which is already a third more than its size. */
+const LINE_HEIGHT = 1.1;
 const KEPT_ROWS = 5000;
 /** Pasted text then arrives between two marks, so it can be told from typed text. */
 const MARK_PASTED_TEXT = '\u001b[?2004h';

@@ -110,6 +110,9 @@ This file is the single source for every color, size and font. Components never 
 @import './tokens.css';
 @import './prose.css';
 
+/* A window with room to spare. Many laptops have less, and the shell needs the rows. */
+@custom-variant tall (@media (min-height: 48rem));
+
 @layer base {
   html {
     color-scheme: dark;
@@ -365,6 +368,7 @@ Spacing follows Tailwind's 4 px steps. Use 8, 12, 16, 24, 32, 48 and 80 px. Pane
 
 - The theory scrolls. The workspace stays in place and fills the height under the header.
 - Default split: 42% theory, 58% workspace. The dividers can be dragged, and moved with the arrow keys.
+- The machine view gets 64% of the height, and 56% in a window lower than 768 px. There the lines around the shell are tighter too, so that at least five rows are left for it.
 - Below 1024 px the page becomes one column, and a bar at the bottom switches between Lesson, Machine and Shell.
 - The playground uses the full width for the workspace.
 

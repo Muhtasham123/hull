@@ -46,7 +46,7 @@ export function TerminalPanel({ firstLine, onInsert }: TerminalPanelProps) {
       <div className="min-h-0 flex-1 bg-void py-2 pl-4 font-mono [font-variant-ligatures:none]">
         <div ref={elementRef} className="h-full" />
       </div>
-      <p className="border-t border-line px-4 py-2 text-small text-muted">
+      <p className="border-t border-line px-4 py-1 text-small text-muted tall:py-2">
         <Kbd name="Tab" /> completes a command. To leave the shell, press <Kbd name="Esc" />, then{' '}
         <Kbd name="Tab" />.
         <span aria-live="polite" className="text-text">

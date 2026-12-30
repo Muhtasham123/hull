@@ -16,8 +16,8 @@ export function NarrationLine() {
   const position = number === null ? null : `step ${String(number)} of ${String(total)}`;
 
   return (
-    // Room for three lines, or more on a phone, so that nothing below ever jumps.
-    <div className="flex min-h-36 flex-wrap content-start border-t border-line sm:min-h-18 sm:flex-nowrap">
+    // Room for three lines, two in a low window, or more on a phone, so that nothing jumps.
+    <div className="flex min-h-36 flex-wrap content-start border-t border-line sm:min-h-12 sm:flex-nowrap tall:sm:min-h-18">
       <p className="flex h-10 flex-1 items-center pl-4 font-mono text-label font-medium text-muted tabular-nums sm:h-9 sm:flex-none">
         {describePosition(position, isLookingBack && !isReplaying, isReplaying)}
       </p>
