@@ -1,0 +1,178 @@
+---
+title: Listing and reading images
+summary: Read the list of your images, and ask an image what is inside before you run it.
+module: images
+order: 3
+minutes: 12
+level: beginner
+scene: layers
+labId: images/listing
+commands: ['docker images', 'docker inspect']
+---
+
+Your disk is nearly full, and you suspect Docker. Or a guide shows a table that looks nothing like
+yours, and you wonder whether you made a mistake.
+
+Both questions start with the same command: the one that lists your images.
+
+## The idea
+
+Two commands tell you about the <Term id="image">images</Term> on this computer:
+
+- `docker images` gives **one line for each name**. It answers: what do I have, and how big is it?
+- `docker inspect` gives **everything about one image**. It answers: how does this image work?
+
+Neither of them downloads or changes anything.
+
+## See it
+
+First get something to list. redis is a program that keeps data in memory:
+
+<CommandBlock command="docker pull redis:alpine" />
+
+Add a second image, and a <Term id="container">container</Term> with it:
+
+<CommandBlock command="docker run hello-world" />
+
+Now ask for the list:
+
+<CommandBlock command="docker images" />
+
+<Output
+  isTable
+  lines={[
+    "IMAGE                ID             DISK USAGE   CONTENT SIZE   EXTRA",
+    "hello-world:latest   8c1bdbe92e92       25.9kB         9.49kB    U",
+    "redis:alpine         7c001f908c1f        183MB         45.9MB",
+  ]}
+/>
+
+In a narrow shell, Docker leaves out the columns on the right. On a phone you see only `IMAGE` and
+`ID`, so use the table above.
+
+The picture shows one image as a stack, and the others at the side. Click an image at the side to
+see its <Term id="layer">layers</Term>.
+
+## How it works
+
+### The columns
+
+| Column | What it says |
+|---|---|
+| IMAGE | The name and the <Term id="tag">tag</Term> |
+| ID | The start of the image's ID. Two lines with the same ID are one image with two names |
+| DISK USAGE | All the space the image takes on this computer |
+| CONTENT SIZE | The part of it that was downloaded, still packed |
+| EXTRA | A `U` when a container uses the image |
+
+Why are there two sizes? Layers travel in a packed form, so that the download is small. To run the
+image, Docker unpacks them, and it keeps the packed form too. `DISK USAGE` counts both.
+
+A layer that two images share is counted in both lines. So the lines together can show more than
+the disk really holds.
+
+### The mark U
+
+Above the table, on the right, stands what the mark means: `U  In Use`. The image `hello-world` has
+it, although no program is running. Its container has stopped, but it still exists, and it still
+needs its image. You will meet this again when you remove images.
+
+### The table in older guides
+
+Older Docker versions print the same list in another way. Many guides on the internet still show
+it:
+
+<Output
+  olderDocker
+  lines={[
+    "REPOSITORY    TAG       IMAGE ID       CREATED        SIZE",
+    "redis         alpine    7c001f908c1f   3 weeks ago    183MB",
+    "hello-world   latest    8c1bdbe92e92   9 months ago   25.9kB",
+  ]}
+/>
+
+- `REPOSITORY` and `TAG` are the two halves of the name that now stands under `IMAGE`.
+- `CREATED` is when the image was made, not when you pulled it.
+- `SIZE` is one number. Older versions most often count only the unpacked files there, so theirs is
+  smaller.
+
+There is no `U` in this table. If your own Docker prints it, nothing is wrong. You have an older
+version.
+
+### Ask one image
+
+<CommandBlock command="docker inspect redis:alpine" />
+
+The answer is long. It is written in <Term id="json">JSON</Term>: a name, a colon and a value, with
+brackets around what belongs together. You never read all of it. You look for one thing.
+
+One useful thing is here:
+
+<Output
+  lines={[
+    "            \"ExposedPorts\": {",
+    "                \"6379/tcp\": {}",
+    "            },",
+  ]}
+/>
+
+A <Term id="port">port</Term> is a number that tells a computer which program a message from the
+network is for. The makers of this image say: the program in here waits on port 6379. The word `tcp`
+is the kind of connection.
+
+You know a faster way to find a line. Send the answer through a <Term id="pipe">pipe</Term> to
+`grep`:
+
+<CommandBlock command="docker inspect redis:alpine | grep tcp" />
+
+<Callout kind="careful">
+  An exposed port is only a note on the image. It is **not open to your computer** yet, so a browser
+  cannot reach it. The next module shows how to open a port.
+</Callout>
+
+## Break it
+
+Ask for an image that you do not have:
+
+<CommandBlock command="docker inspect nginx" />
+
+<Output lines={["[]", "error: no such object: nginx"]} />
+
+The two square brackets are an empty list: nothing was found. The message says `object` and not
+`image`, because `docker inspect` can also read containers and other things.
+
+There are two usual reasons. The image is not on this computer, or it has another tag. Run
+`docker images` and copy the name from there.
+
+## Lab
+
+nginx is a web server. Find out which port it waits on, without starting it. Then write the number
+into a file, as you did in "Shell basics you need".
+
+<TryLocally>
+
+Look at your own images:
+
+<CommandBlock command="docker images" isLocal />
+
+If the table has the columns `REPOSITORY` and `TAG`, you have an older Docker version. The section
+"The table in older guides" explains it.
+
+Then read one image:
+
+<CommandBlock command="docker pull redis:alpine" isLocal />
+
+<CommandBlock command="docker inspect redis:alpine" isLocal />
+
+The answer can have more lines than here, and they can come in another order. In PowerShell on
+Windows there is no `grep`. Use `Select-String tcp` in its place:
+
+<CommandBlock command="docker inspect redis:alpine | Select-String tcp" isLocal />
+
+</TryLocally>
+
+## Remember
+
+- `docker images` lists what you have. `U` marks an image that a container uses, even a stopped one.
+- `DISK USAGE` is all the space an image takes. `CONTENT SIZE` is the packed part of it.
+- `docker inspect` shows how one image works, such as its exposed port. Exposed does not mean open.
