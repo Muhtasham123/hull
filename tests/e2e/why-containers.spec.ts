@@ -23,6 +23,8 @@ for (const javaScriptEnabled of [true, false]) {
 }
 
 test('is done after reading to the end, and leads to the next lesson', async ({ page }) => {
+  // It opens five pages, and test computers are slow.
+  test.slow();
   const mark = page
     .getByRole('listitem')
     .filter({ hasText: 'Why containers exist' })
