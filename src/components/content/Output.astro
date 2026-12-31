@@ -43,6 +43,10 @@ const keepsColumns = isTable || olderDocker;
   }
 
   .output.table {
+    /* Small enough for the list of images to fit beside the workspace at 1440 px. */
+    padding-inline: 0.5rem;
+    font-size: var(--text-label);
+    line-height: var(--text-label--line-height);
     overflow-x: auto;
     overflow-wrap: normal;
     white-space: pre;
