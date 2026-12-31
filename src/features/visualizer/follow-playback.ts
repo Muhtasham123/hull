@@ -119,8 +119,9 @@ class PictureKeeper {
     }
     this.slots.follow(state);
     const happening = findHappening(state, seen);
-    this.imageInFocus =
-      findImageOfEvents(happening?.events ?? [], now.machine) ?? this.imageInFocus;
+    // A jump to the end of a command has no motions, but the picture is about its image too.
+    const newEvents = happening?.events ?? listNewSteps(state, seen).flatMap((step) => step.events);
+    this.imageInFocus = findImageOfEvents(newEvents, now.machine) ?? this.imageInFocus;
     if (seen !== null && now.planNumber !== seen.planNumber) {
       useMachineViewStore.setState({ sceneWithNews: null });
     }
@@ -140,8 +141,13 @@ class PictureKeeper {
 
   selectObject(id: string | null): void {
     const machine = selectShownMachine(useWorkspaceStore.getState());
-    this.imageInFocus = findImageOfObject(id ?? '', machine) ?? this.imageInFocus;
+    const image = findImageOfObject(id ?? '', machine) ?? this.imageInFocus;
     useMachineViewStore.setState({ selectedId: id });
+    if (image !== this.imageInFocus) {
+      this.imageInFocus = image;
+      this.endMotions();
+      useMachineViewStore.setState({ graph: this.draw() });
+    }
   }
 
   endMotions(): void {
@@ -248,7 +254,7 @@ function findHappening(state: WorkspaceState, seen: Seen | null): Happening | nu
   if (seen === null) {
     return null;
   }
-  const steps = listNewSteps(state, seen);
+  const steps = state.isShownByStep ? listNewSteps(state, seen) : [];
   const passed: readonly MachineEvent[] =
     state.passedTime !== null && state.passedTime !== seen.passedTime
       ? state.passedTime.events
@@ -265,10 +271,11 @@ function findHappening(state: WorkspaceState, seen: Seen | null): Happening | nu
   };
 }
 
-function listNewSteps(state: WorkspaceState, seen: Seen): ExecutionStep[] {
-  if (!state.isShownByStep || state.currentPlan === null) {
+/** The steps since the last picture, also those that were jumped over. */
+function listNewSteps(state: WorkspaceState, seen: Seen | null): ExecutionStep[] {
+  if (state.currentPlan === null) {
     return [];
   }
-  const seenCount = state.planNumber === seen.planNumber ? seen.stepCount : 0;
+  const seenCount = state.planNumber === seen?.planNumber ? seen.stepCount : 0;
   return state.currentPlan.steps.slice(seenCount, countShownSteps(state));
 }

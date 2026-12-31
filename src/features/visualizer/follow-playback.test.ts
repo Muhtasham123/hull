@@ -239,6 +239,27 @@ describe('the scenes', () => {
     expect(view().graph.summary).toMatch(/^Image nginx:latest/);
   });
 
+  it('show another image as soon as it is selected', async () => {
+    run('docker pull nginx');
+    run('docker pull alpine');
+    await openScene('layers');
+    expect(view().graph.summary).toMatch(/^Image alpine:latest/);
+    follower.selectObject(findDrawn('nginx')?.id ?? null);
+    expect(view().graph.summary).toMatch(/^Image nginx:latest/);
+    expect(view().selectedId).toMatch(/^image:/);
+  });
+
+  it('show the image that gets or loses a name', async () => {
+    run('docker pull nginx');
+    run('docker pull alpine');
+    await openScene('layers');
+    run('docker tag nginx my-web:v1');
+    expect(view().graph.summary).toMatch(/^Image nginx:latest, my-web:v1/);
+    run('docker pull busybox');
+    run('docker rmi my-web:v1');
+    expect(view().graph.summary).toMatch(/^Image nginx:latest: /);
+  });
+
   it('show the one that was asked for last, however long each takes to load', async () => {
     follower.openScene('layers');
     await openScene('overview');

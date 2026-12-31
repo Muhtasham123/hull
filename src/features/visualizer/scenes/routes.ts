@@ -24,6 +24,8 @@ const UNDER_DAEMON_Y = 139;
 const GAP_BESIDE = 11;
 const GAP_ABOVE = 6;
 const HEXAGON_WIDTH = 110;
+/** From the images at the right of the Layers scene to the line in the gap beside them. */
+const OTHER_IMAGE_GAP = 20;
 /** The free row between the containers and the network rails. */
 const ABOVE_RAILS_Y = 592;
 
@@ -66,10 +68,13 @@ const ROUTES: Partial<Record<NodeKind, Partial<Record<NodeKind, Route>>>> = {
     ],
   },
   layer: {
-    image: (layer, image) => [
-      { x: middleX(layer), y: bottom(layer) },
-      { x: middleX(layer), y: image.y },
-    ],
+    image: (layer, image) =>
+      image.x > right(layer)
+        ? routeToOtherImage(layer, image)
+        : [
+            { x: middleX(layer), y: bottom(layer) },
+            { x: middleX(layer), y: image.y },
+          ],
   },
 };
 
@@ -201,6 +206,17 @@ function routeSignal(daemon: SceneNode, container: SceneNode): Point[] {
     { x: gapX, y: UNDER_DAEMON_Y },
     { x: gapX, y: middleY(container) },
     { x: right(container), y: middleY(container) },
+  ];
+}
+
+/** From a layer in the stack to an image beside it. All these lines run in the same gap. */
+function routeToOtherImage(layer: SceneNode, image: SceneNode): Point[] {
+  const gapX = image.x - OTHER_IMAGE_GAP;
+  return [
+    { x: right(layer), y: middleY(layer) },
+    { x: gapX, y: middleY(layer) },
+    { x: gapX, y: middleY(image) },
+    { x: image.x, y: middleY(image) },
   ];
 }
 

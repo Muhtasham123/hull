@@ -52,7 +52,7 @@ export interface SceneEdge {
   id: string;
   fromNodeId: string;
   toNodeId: string;
-  kind: 'api' | 'network' | 'mount' | 'uses-image' | 'depends-on';
+  kind: 'api' | 'network' | 'mount' | 'uses-image' | 'shares-layer' | 'depends-on';
   label: string | null;
 }
 

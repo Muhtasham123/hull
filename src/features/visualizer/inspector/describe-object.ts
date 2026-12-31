@@ -1,6 +1,7 @@
 import { formatDecimalSize, HOST_KERNEL, hostPidOf, listLastingProcesses } from '@/engine';
 import type { Container, Image, ImageLayer, Machine, Mount } from '@/engine';
 import { describeStatus, formatPort, listOpenPorts } from '../scenes/describe-container';
+import { NO_NAME } from '../scenes/image-tile';
 import {
   CLIENT_ID,
   containerNodeId,
@@ -205,7 +206,7 @@ function describeImage(image: Image, machine: Machine): ObjectDetails {
   const users = Object.values(machine.containers).filter(({ imageId }) => imageId === image.id);
   return {
     kind: 'Image',
-    name: image.tags[0] ?? '<none>',
+    name: image.tags[0] ?? NO_NAME,
     explanation: 'A read-only template of layers. Containers are made from it.',
     facts: [
       ...(image.tags.length > 1 ? [{ name: 'Tags', value: image.tags.join(', ') }] : []),
@@ -225,7 +226,7 @@ function describeLayer(layer: ImageLayer, holders: readonly Image[]): ObjectDeta
     facts: [
       { name: 'Made by', value: layer.createdBy },
       { name: 'Size', value: formatDecimalSize(layer.sizeBytes) },
-      { name: 'Part of', value: holders.map(({ tags }) => tags[0] ?? '<none>').join(', ') },
+      { name: 'Part of', value: holders.map(({ tags }) => tags[0] ?? NO_NAME).join(', ') },
     ],
   };
 }

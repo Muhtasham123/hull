@@ -68,7 +68,7 @@ export interface SceneEdge {
   id: string;
   fromNodeId: string;
   toNodeId: string;
-  kind: 'api' | 'network' | 'mount' | 'uses-image' | 'depends-on';
+  kind: 'api' | 'network' | 'mount' | 'uses-image' | 'shares-layer' | 'depends-on';
   label: string | null;
 }
 
@@ -176,7 +176,7 @@ All scenes use a drawing area of 1200 by 720 units that scales to the panel.
 | Scene | Shows | Used in modules |
 |---|---|---|
 | **Overview** | Client on the left. The Docker host in the middle: daemon, images, containers, networks and volumes. Registry on the right. | 1 to 3, playground |
-| **Layers** | One image as a stack with sizes. Its containers show a thin writable layer on top. Shared layers are drawn once. | 2, 3, 5 |
+| **Layers** | One image as a stack with sizes, and with all of its names. Its containers show a thin writable layer on top. The other images are at the right. | 2, 3, 5 |
 | **Build** | Dockerfile lines on the left, resulting layers on the right, cache marks between them. One column per stage. | 4 |
 | **Storage** | Containers above; volumes, bind-mounted folders and tmpfs below | 5 |
 | **Network** | Networks as horizontal rails, containers plugged in with their IP addresses, host ports on the left edge | 6 |
@@ -186,6 +186,14 @@ All scenes use a drawing area of 1200 by 720 units that scales to the panel.
 | **Swarm** | Three machines with service tasks spread over them | 9 |
 
 **Choosing a scene.** A lesson sets the starting scene in its header. The view does not switch by itself while a student is watching, unless a step can only be seen in another scene; then the tab for that scene shows a dot. Only scenes that are built have a tab.
+
+### The Layers scene
+
+- One image fills the frame: the one the last command was about, or the one the student selects. Its layers lie on each other, the oldest at the bottom. The title lists every name the image has, and `<untagged>` when it has none, which is what `docker images -a` prints.
+- Up to three containers of the image stand above it, each on a thin writable layer. More collapse into "+2 more".
+- The other images are at the right, each in the place it has in the Overview. The place of the image in the frame stays empty. More than four images collapse.
+- A layer that another image has too says "shared", and a line leads from the lowest layer to each image that has it. Images share layers from the bottom up, so one line is enough for each.
+- During a pull each layer lies at its final height from the start. A layer that is on the computer already says "already here" and keeps its line. The order comes from the `image.added` event at the end of the plan.
 
 ### The Kernel scene, simple version
 

@@ -282,7 +282,82 @@ describe('the layers scene', () => {
     const machine = machineWithContainers(6);
     const [marker] = buildScene(machine, LAYERS_SCENE).markers;
 
-    expect(marker?.label).toBe('+2 more');
+    expect(marker?.label).toBe('+3 more');
+  });
+
+  it('marks a layer that two images share, and leads to the other image', () => {
+    const machine = machineAfter('docker pull alpine:3.24', 'docker pull nginx:alpine');
+    const graph = buildScene(machine, LAYERS_SCENE);
+    const plates = graph.nodes.filter(({ kind }) => kind === 'layer');
+    const [lowest, ...above] = plates;
+    const other = nodeOf(graph, 'alpine');
+
+    expect(lowest?.detail).toBe('shared, 9.09MB');
+    expect(above.filter(({ detail }) => detail?.includes('shared'))).toEqual([]);
+    expect(other).toMatchObject({ kind: 'image', detail: '3.24', layerCount: 1 });
+    expect(graph.edges).toMatchObject([
+      { kind: 'shares-layer', fromNodeId: lowest?.id, toNodeId: other.id },
+    ]);
+    expect(graph.summary).toBe(
+      'Image nginx:alpine: 8 layers, used by 0 containers, shares layers with alpine:3.24',
+    );
+  });
+
+  it('draws no line between images that only have similar names', () => {
+    const machine = machineAfter('docker pull alpine', 'docker pull nginx:alpine');
+    const graph = buildScene(machine, LAYERS_SCENE);
+
+    expect(nodeOf(graph, 'alpine').kind).toBe('image');
+    expect(graph.edges).toEqual([]);
+    expect(graph.nodes.filter(({ detail }) => detail?.includes('shared'))).toEqual([]);
+  });
+
+  it('shows every name of an image, and says when it has none', () => {
+    const player = new LinePlayer();
+    player.play('docker pull alpine');
+    player.play('docker tag alpine base:stable');
+    const graph = buildScene(player.machine, LAYERS_SCENE);
+    const frame = nodeOf(graph, 'alpine:latest, base:stable');
+    expect(listNodeTexts(frame)[0]?.text).toBe('alpine:latest, base:stable');
+    expect(graph.nodes.filter(({ kind }) => kind === 'image')).toHaveLength(1);
+
+    player.play('docker rmi alpine');
+    player.play('docker pull busybox');
+    player.play('docker tag busybox base:stable');
+    expect(nodeOf(buildScene(player.machine, LAYERS_SCENE), '<untagged>')).toMatchObject({
+      kind: 'image',
+      detail: 'no tag',
+    });
+  });
+
+  it('collapses the other images that have no room', () => {
+    const graph = buildScene(crowdedImages(), LAYERS_SCENE);
+    const marker = graph.markers.find(({ id }) => id === 'more:images');
+
+    expect(graph.nodes.filter(({ kind }) => kind === 'image')).toHaveLength(5);
+    expect(marker?.hiddenNodes.map(({ label }) => label)).toEqual(['hello-world:latest']);
+  });
+
+  it('shows during a pull which layer was here already, each at its final height', () => {
+    const player = new LinePlayer();
+    player.play('docker pull alpine:3.24');
+    const { plan, snapshots } = player.play('docker pull nginx:alpine');
+    const first = plan.steps.findIndex(({ title }) => title === 'Download layers') + 1;
+    const incoming = findIncomingImage(plan.steps, first);
+    const before = snapshots[first] ?? machineAfter();
+    const graph = buildScene(before, LAYERS_SCENE, { ...NO_FOCUS, incoming });
+    const after = buildScene(player.machine, LAYERS_SCENE);
+    const plates = graph.nodes.filter(({ kind }) => kind === 'layer');
+
+    expect(plates.filter(({ detail }) => detail === 'already here')).toHaveLength(1);
+    expect(plates).toHaveLength(4);
+    expect(findOverlaps(listTexts(graph))).toEqual([]);
+    for (const plate of plates) {
+      const { x, y, width, height } = plate;
+      expect(after.nodes.find(({ id }) => id === plate.id)).toMatchObject({ x, y, width, height });
+    }
+    expect(graph.edges).toMatchObject([{ kind: 'shares-layer' }]);
+    expect(graph.summary).toContain('3 layers of 8 downloaded, 1 already here');
   });
 });
 
@@ -298,6 +373,18 @@ describe('findIncomingImage', () => {
 
     expect(counts.filter((count) => count !== null).slice(0, 3)).toEqual(['3/7', '6/7', '7/7']);
     expect(counts.at(-1)).toBeNull();
+  });
+
+  it('knows the place of a layer in the stack, whenever it comes', () => {
+    const { plan, snapshots } = new LinePlayer().play('docker pull nginx');
+    const image = Object.values(snapshots.at(-1)?.images ?? {})[0];
+    const digests = image?.layers.filter((layer) => !layer.isMetadataOnly) ?? [];
+    const first = plan.steps.findIndex(({ title }) => title === 'Download layers') + 1;
+    const layers = findIncomingImage(plan.steps, first)?.layers ?? [];
+
+    expect(layers.map(({ row }) => digests[row]?.digest)).toEqual(
+      layers.map(({ digest }) => digest),
+    );
   });
 
   it('counts no layer twice when one line pulls two images', () => {

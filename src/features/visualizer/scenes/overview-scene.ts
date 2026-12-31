@@ -9,6 +9,7 @@ import type {
 } from '../visualizer-types';
 import type { FullFocus, Scene } from './build-scene';
 import { describeStatus, formatPort, listOpenPorts } from './describe-container';
+import { imageTile, NO_NAME } from './image-tile';
 import type { IncomingImage } from './incoming-image';
 import {
   CLIENT_ID,
@@ -141,26 +142,9 @@ function describePorts(container: Container): string | null {
 
 function imageNode(image: Image, slot: number): SceneNode {
   return {
-    ...blankNode(imageNodeId(image.id), 'image', nameOfImage(image)),
+    ...imageTile(image),
     ...placeInColumn(IMAGE_COLUMN, slot),
-    detail: describeTags(image),
-    layerCount: image.layers.filter((layer) => !layer.isMetadataOnly).length,
   };
-}
-
-/** The repository: "nginx" of "nginx:alpine". An image without a tag shows "<none>". */
-function nameOfImage(image: Image): string {
-  const [tag] = image.tags;
-  return tag === undefined ? '<none>' : tag.slice(0, tag.lastIndexOf(':'));
-}
-
-function describeTags(image: Image): string {
-  const [tag, ...others] = image.tags;
-  if (tag === undefined) {
-    return 'no tag';
-  }
-  const rest = others.length === 0 ? '' : ` +${String(others.length)}`;
-  return `${tag.slice(tag.lastIndexOf(':') + 1)}${rest}`;
 }
 
 /** The layers that already came lie as thin plates where the image will be. */
@@ -176,13 +160,13 @@ function incomingLayerNodes(incoming: IncomingImage | null, imageSlots: SlotMap)
     freeSlot === undefined ? LAYERS_WITHOUT_PLACE_BOX : placeInColumn(IMAGE_COLUMN, freeSlot);
   const step = Math.min(THICKEST_PLATE, box.height / incoming.totalLayers);
   const gap = step / 4;
-  return incoming.layers.map((layer, index) => ({
+  return incoming.layers.map((layer) => ({
     ...blankNode(layerNodeId(layer.digest), 'layer', `layer ${shortDigest(layer.digest)}`),
     x: box.x,
-    y: box.y + box.height - (index + 1) * step + gap,
+    y: box.y + box.height - (layer.row + 1) * step + gap,
     width: box.width,
     height: step - gap,
-    status: layer.isUnpacked ? 'unpacked' : 'downloaded',
+    status: layer.state === 'reused' ? 'already here' : layer.state,
   }));
 }
 
@@ -266,7 +250,7 @@ function listMarkers(machine: Machine, slots: Slots): MoreMarker[] {
     .filter((image) => !hasPlace(slots.images, image.id, IMAGE_CAPACITY))
     .map((image) => ({
       id: imageNodeId(image.id),
-      label: image.tags[0] ?? '<none>',
+      label: image.tags[0] ?? NO_NAME,
       status: null,
     }));
   const networks = listDrawnNetworks(machine)
