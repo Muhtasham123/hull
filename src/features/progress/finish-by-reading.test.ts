@@ -38,4 +38,12 @@ describe('finishByReading', () => {
     );
     expect(observer?.disconnect).toHaveBeenCalled();
   });
+
+  it('completes the lesson when a link at the end is pressed before the browser reports it', () => {
+    const end = document.createElement('nav');
+    const next = end.appendChild(document.createElement('a'));
+    finishByReading('a/reading', end);
+    next.click();
+    expect(localStorage.getItem('hull:progress')).toContain('"completedAtMs":1');
+  });
 });
