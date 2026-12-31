@@ -181,7 +181,8 @@ This file is the single source for every color, size and font. Components never 
   *,
   ::before,
   ::after {
-    transition-duration: 0.01ms !important;
+    /* Not a tiny time: what a transition makes visible cannot take the focus until it ends. */
+    transition-duration: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
