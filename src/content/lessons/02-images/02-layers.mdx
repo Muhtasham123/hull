@@ -1,0 +1,168 @@
+---
+title: Layers
+summary: See what an image is made of, and why a second download can be smaller.
+module: images
+order: 2
+minutes: 11
+level: beginner
+scene: layers
+labId: images/layers
+commands: ['docker history', 'docker pull']
+---
+
+Many images contain the same small Linux system. If each of them brought its own copy, ten images
+would store the same files ten times. You would also wait ten times for the same download.
+
+Docker avoids that. It does not store an image as one big file.
+
+## The idea
+
+An <Term id="image">image</Term> is a stack of layers. A <Term id="layer">layer</Term> holds the
+files that one step of making the image added or changed. The first step lies at the bottom, and
+each later step lies on top.
+
+Think of clear plastic sheets with a drawing on each. Lay them on each other and look from above,
+and you see one picture. In the same way, a container sees all layers together as one set of files.
+The comparison stops there: you cannot pull a sheet out of the middle of an image.
+
+A layer never changes. So two images can use the same one, and Docker stores it once.
+
+## See it
+
+The picture on this page now shows one image at a time, as a stack of plates. Pull a small one:
+
+<CommandBlock command="docker pull alpine:3.24" />
+
+It has one layer, so there is one plate. The part `:3.24` is the <Term id="tag">tag</Term>. It
+picks a version of Alpine.
+
+Now pull a second image. nginx is a web server, a program that sends web pages to browsers. The
+image `nginx:alpine` is built on top of this same Alpine:
+
+<CommandBlock command="docker pull nginx:alpine" />
+
+Watch the plate at the bottom. It says `already here` from the start, and the new layers come on
+top of it. When the image is complete, that plate says `shared`. A line leads from it to the other
+image that uses it, `alpine:3.24`.
+
+## How it works
+
+### Read the download
+
+Scroll up in the shell to the answer of the second pull. In the middle stands this line:
+
+<Output lines={["881fc932939e: Already exists"]} />
+
+The number is the start of the layer's <Term id="digest">digest</Term>. Docker works the digest out
+from the content of the layer. The same content always gives the same digest, so Docker knows that
+it has this layer.
+
+You can check it. Scroll further up to the first pull, and you find the same number:
+
+<Output lines={["881fc932939e: Pull complete"]} />
+
+The other lines are layers that were new, and a few small files that describe the image. They do
+not come in the order of the stack.
+
+### Read the steps
+
+`docker history` shows the steps that made an image. The newest is at the top, so read it from the
+bottom up:
+
+<CommandBlock command="docker history alpine:3.24" />
+
+<Output
+  isTable
+  lines={[
+    "IMAGE          CREATED       CREATED BY                                      SIZE      COMMENT",
+    "f59abe656b69   8 weeks ago   CMD [\"/bin/sh\"]                                 0B        buildkit.dockerfile.v0",
+    "<missing>      8 weeks ago   ADD alpine-minirootfs-3.24.4-x86_64.tar.gz /…   9.09MB    buildkit.dockerfile.v0",
+  ]}
+/>
+
+- **CREATED BY** is the step. `ADD` put the files of Alpine into the image. A long step is cut, and
+  ends with `…`.
+- **SIZE** is what the step added. `CMD` says which program to start. That is only a setting, so it
+  adds no files and has `0B`. The picture leaves such steps out.
+- **`<missing>`** looks like an error, but it is not one. The step was made on another computer, so
+  there is no image for it here.
+
+Now the other image:
+
+<CommandBlock command="docker history nginx:alpine" />
+
+This answer is longer. Here are only its last two lines:
+
+<Output
+  isTable
+  lines={[
+    "<missing>      8 weeks ago   CMD [\"/bin/sh\"]                                 0B        buildkit.dockerfile.v0",
+    "<missing>      8 weeks ago   ADD alpine-minirootfs-3.24.4-x86_64.tar.gz /…   9.09MB    buildkit.dockerfile.v0",
+  ]}
+/>
+
+They are the two steps of `alpine:3.24`. Everything above them was added to make a web server.
+
+### A similar name is not enough
+
+You might expect that `alpine:latest` shares a layer with `nginx:alpine` too. It does not. It is a
+newer version of Alpine, so its files are different, and so is its digest. Only the content counts,
+not the name.
+
+### What a container adds
+
+A <Term id="container">container</Term> uses the layers of its image and does not copy them. On top
+it gets one thin layer of its own, the <Term id="writable-layer">writable layer</Term>:
+
+<CommandBlock command="docker run --name sheet alpine:3.24 touch /note.txt" />
+
+In the picture, the container `sheet` now stands on its image. It shows `1 change`: the file that
+`touch` made is in its writable layer. The plate below did not change.
+
+## Break it
+
+Leave the tag out, and ask for the history of `nginx`:
+
+<CommandBlock command="docker history nginx" />
+
+<Output lines={["Error response from daemon: No such image: nginx:latest"]} />
+
+You did pull an nginx image. But without a tag, Docker takes `latest`, and yours is called
+`nginx:alpine`. The end of the message shows the full name that Docker looked for. Compare it with
+the name you pulled.
+
+`docker history` does not get a missing image from the
+<Term id="registry">registry</Term>, as `docker run` does. It reads only what is on this computer.
+
+## Lab
+
+For the first task you need two images that share a layer. You have them already if you ran the
+commands on this page.
+
+The second task needs two other images. Pull the first one, then the second. Look for the line that
+ends with `Already exists`.
+
+<TryLocally>
+
+Pull the same two images with your own Docker:
+
+<CommandBlock command="docker pull alpine:3.24" isLocal />
+
+<CommandBlock command="docker pull nginx:alpine" isLocal />
+
+<CommandBlock command="docker history nginx:alpine" isLocal />
+
+What you see depends on the day:
+
+- **The numbers and versions** are other ones, because the makers of these images update them often.
+- **The two images may share nothing.** `nginx:alpine` moves to a newer Alpine from time to time.
+  The last line of its history shows which version it is built on. Pull `alpine` with that version,
+  and look for `Already exists`.
+
+</TryLocally>
+
+## Remember
+
+- An image is a stack of layers, and a layer never changes.
+- Images that are built on the same layers share them. Docker downloads and stores a shared layer once.
+- A container adds only a thin writable layer of its own on top.
