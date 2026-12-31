@@ -251,7 +251,8 @@ function containerNodes(container: Container, slot: number): SceneNode[] {
   const x = CONTAINER_ROW.x + slot * CONTAINER_ROW.stepX;
   const { y, width, height } = CONTAINER_ROW;
   const id = containerNodeId(container.id);
-  const changedCount = Object.keys(container.writableLayer).length;
+  // The top directory changes with every file in it, and "docker diff" does not list it.
+  const changedCount = Object.keys(container.writableLayer).filter((path) => path !== '/').length;
   return [
     {
       ...blankNode(id, 'container', container.name),

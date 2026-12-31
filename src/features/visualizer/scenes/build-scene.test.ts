@@ -261,6 +261,12 @@ describe('the layers scene', () => {
     expect(nodeOf(graph, 'web').detail).toBe('10 changes');
   });
 
+  it('counts one new file as one change, as docker diff does', () => {
+    const machine = machineAfter('docker run --name sheet alpine touch /note.txt');
+
+    expect(nodeOf(buildScene(machine, LAYERS_SCENE), 'sheet').detail).toBe('1 change');
+  });
+
   it('shows the size of each layer', () => {
     const graph = buildScene(machineAfter('docker pull alpine'), LAYERS_SCENE);
     const [layer] = graph.nodes.filter(({ kind }) => kind === 'layer');
