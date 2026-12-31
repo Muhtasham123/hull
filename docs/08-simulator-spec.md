@@ -1401,7 +1401,9 @@ The commands above are built, but these parts of them are not. Each one gives th
 | `curl` inside a container | Addresses outside the machine, servers other than nginx on port 80, and options other than `-s`, `-I`, `-o`, `-w` and `--version` in their recorded forms |
 | `ping` inside a container | A run without `-c`, a count other than 1 or 2, and addresses that no container has |
 | `which` inside a container | All of it |
+| `uname` | `-p`, `-i`, long options such as `--all`, and wrong options |
 | `sh -c` and `bash -c` | Pipes and redirection inside the quotes |
+| `>` and `>>` | A file the user may not write. A missing folder, or a folder in place of the file, gives the recorded error in bash, and is not supported in `sh` |
 | `export` inside a container | `-p`, `-n`, a name that has no value yet, `PWD`, `OLDPWD`, `SHLVL`, and a `PATH` that loses a folder |
 | Any shell | A variable for one command only, such as `X=5 env`, and `unset` |
 | `cd` | `cd -` |
@@ -1423,13 +1425,15 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 
 ### Host shell
 
-`ls cd pwd cat echo mkdir touch rm cp mv clear history whoami hostname date env export curl help exit`, plus `nano`, `vi`, `vim` and `code`, which open the file editor.
+`ls cd pwd cat echo mkdir touch rm cp mv clear history whoami hostname uname date env export curl help exit`, plus `nano`, `vi`, `vim` and `code`, which open the file editor.
+
+**`uname`** takes `-a -s -n -r -v -m -o`, alone or together, on the computer and in every image. Both report the release that `docker info` shows, `HOST_KERNEL` in `src/engine/behaviours/host-kernel.ts`, because a container uses the kernel of its computer. The texts are in `docs/real-output/20-uname.md`.
 
 **`exit`** at the host prompt would close a real terminal. Here the shell belongs to the page and stays open, so it prints one line of our own, `hint: this is your main shell, so there is nothing to exit.`, with exit code 0. Inside a container `exit` leaves the shell as before.
 
 ### Inside a container
 
-`ls cd pwd cat echo mkdir touch rm env export whoami hostname id ps top ping curl wget nslookup ip apt-get apk sleep exit`, plus `psql`, `redis-cli`, `node` and `python` with a few fixed answers in images that have them. A command missing from the image fails, because `curl: not found` in a slim image is a lesson in itself.
+`ls cd pwd cat echo mkdir touch rm env export whoami hostname uname id ps top ping curl wget nslookup ip apt-get apk sleep exit`, plus `psql`, `redis-cli`, `node` and `python` with a few fixed answers in images that have them. A command missing from the image fails, because `curl: not found` in a slim image is a lesson in itself.
 
 **Variables.** A shell adds `PWD`, `SHLVL` and, after the first `cd`, `OLDPWD` to the variables Docker gave it, and prints them in the order of its own table. `NAME=value`, `export` and `cd` work in a typed shell and inside `sh -c`. They last as long as that shell. The texts are in `docs/real-output/18-container-shells.md`.
 
@@ -1508,6 +1512,8 @@ All keys start with `hull:`. Every value is wrapped as `{ "version": 1, "data": 
 | `hull:settings` | `{ speed: 0.5 \| 1 \| 2 \| "instant", isStepMode, terminalFontSize, motion: "system" \| "reduced" \| "full" }` |
 | `hull:lab:<labId>` | `{ machine, commandHistory, savedAtMs }`. The five most recently used labs are kept. A lesson without a lab uses its lesson ID, the playground uses `playground`, and the home page saves nothing. `savedAtMs` is the time of the simulated computer, so that it never runs backwards. |
 
+A lesson is complete once every task of its lab is done. A lesson without a lab is complete once the student has come to the end of its text.
+
 If the version is older, run a migration. Settings and labs that do not match their schema, or a machine that breaks a rule of section 1, are ignored and replaced. Damaged progress is not replaced, because it may be the only trace of the student's work: the site works, says that progress will not be saved, and offers to start again with no progress. Changing the shape of `Machine` means raising the version of `hull:lab` and dropping old copies; labs are short, so no migration is needed.
 
 ## 13. Public functions
@@ -1531,4 +1537,7 @@ If the version is older, run a migration. Settings and labs that do not match th
 | `getPrompt(machine)` | Prompt text for the active session |
 | `getPromptParts(machine)` | The same text in parts, so the shell can color them |
 | `listCommands()` | Data for the command reference page |
+| `HOST_KERNEL` | Name, release and build of the kernel that the computer and all its containers use |
+| `listLastingProcesses(machine, container)` | The processes of a running container, without those that end by themselves, for the machine view |
+| `hostPidOf(container, process)` | The number a process of a container has on the computer |
 | `formatDecimalSize(sizeBytes)` | A size as Docker prints it, such as `103MB`, for the machine view |

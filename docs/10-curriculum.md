@@ -15,6 +15,8 @@ Every lesson takes 8 to 15 minutes and follows the same path:
 7. **Try it on your own computer.** The same thing with real Docker, and any difference from the simulator.
 8. **Remember.** Three sentences at most.
 
+A lesson without a command and a lab, such as `foundations/why-containers`, leaves out steps 3, 5 and 6. It is complete once the student has come to the end of the text.
+
 A new command always comes after the problem it solves, never as a list to memorise.
 
 ## 2. Modules and lessons
@@ -165,7 +167,7 @@ Components available in every lesson without importing:
 | Component | Use |
 |---|---|
 | `<CommandBlock command="..." />` | A command to run. Inserts at the prompt. With `isLocal`, for the student's own computer, it can only be copied. |
-| `<Output text={`...`} />` | Output to discuss. A test checks that the commands of the lesson print it, line for line. |
+| `<Output lines={["...", "..."]} />` | Output to discuss, one text in double quotes per line. In a longer text, MDX would take away the spaces at the start of the lines. A test checks that the commands of the lesson print it, line for line. |
 | `<Callout kind="note / careful / mistake">` | A short aside. At most two per lesson. |
 | `<Compare leftTitle="..." rightTitle="...">` | Two things side by side, in the slots `left` and `right` |
 | `<Term id="image">image</Term>` | Glossary definition. Once per term, where it first appears |
@@ -314,6 +316,8 @@ export interface LabProgress {
 export interface CommandRecord {
   line: string;
   exitCode: number;
+  /** False when it was typed into a shell inside a container. */
+  isOnHost: boolean;
 }
 ```
 

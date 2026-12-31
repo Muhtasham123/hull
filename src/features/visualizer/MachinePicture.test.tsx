@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { MachinePicture } from './MachinePicture';
 import { ObjectList } from './ObjectList';
 import { buildScene } from './scenes/build-scene';
+import { LAYERS_SCENE } from './scenes/layers-scene';
+import { OVERVIEW_SCENE } from './scenes/overview-scene';
 import { blankNode } from './scenes/scene-parts';
 import { addVolumes, machineWithContainers } from './testing/make-machines';
 import { machineAfter } from './testing/play-lines';
@@ -30,14 +32,14 @@ function pictureOf(graph: SceneGraph) {
 describe('MachinePicture', () => {
   it('says what it shows', () => {
     const machine = machineAfter('docker run -d --name web -p 8080:80 nginx');
-    expect(pictureOf(buildScene(machine, 'overview'))).toHaveAccessibleName(
+    expect(pictureOf(buildScene(machine, OVERVIEW_SCENE))).toHaveAccessibleName(
       '1 container running, 1 image',
     );
   });
 
   it('writes the name, the status and the port of a container', () => {
     const machine = machineAfter('docker run -d --name web -p 8080:80 nginx');
-    const picture = pictureOf(buildScene(machine, 'overview'));
+    const picture = pictureOf(buildScene(machine, OVERVIEW_SCENE));
 
     for (const text of ['web', 'running', 'port 8080:80', 'nginx', 'bridge', 'Docker Hub']) {
       expect(picture).toHaveTextContent(text);
@@ -46,7 +48,7 @@ describe('MachinePicture', () => {
 
   it.each(ALL_KINDS)('draws a %s with an outline and its name', (kind) => {
     const node = { ...blankNode('one', kind, 'thing'), x: 10, y: 10, width: 240, height: 90 };
-    const graph = { ...buildScene(machineAfter(), 'layers'), nodes: [node] };
+    const graph = { ...buildScene(machineAfter(), LAYERS_SCENE), nodes: [node] };
     const picture = pictureOf(graph);
 
     expect(picture.querySelector('[data-node="one"] > path')).toHaveAttribute('d');
@@ -54,7 +56,7 @@ describe('MachinePicture', () => {
   });
 
   it('draws an image with one plate for each layer', () => {
-    const picture = pictureOf(buildScene(machineAfter('docker pull nginx'), 'overview'));
+    const picture = pictureOf(buildScene(machineAfter('docker pull nginx'), OVERVIEW_SCENE));
     expect(picture.querySelectorAll('[data-node^="image:"] rect')).toHaveLength(7);
   });
 });
@@ -62,7 +64,7 @@ describe('MachinePicture', () => {
 describe('ObjectList', () => {
   it('repeats every object of the picture in words', () => {
     const machine = addVolumes(machineWithContainers(14), 'data');
-    const graph = buildScene(machine, 'overview');
+    const graph = buildScene(machine, OVERVIEW_SCENE);
     render(<ObjectList graph={graph} selectedId={null} onSelect={vi.fn()} />);
     const list = screen.getByRole('list', { name: 'Objects in the picture' });
 
@@ -81,7 +83,7 @@ describe('ObjectList', () => {
   it('selects with the keyboard', async () => {
     const user = userEvent.setup();
     const handleSelect = vi.fn();
-    const graph = buildScene(machineAfter(), 'overview');
+    const graph = buildScene(machineAfter(), OVERVIEW_SCENE);
     render(<ObjectList graph={graph} selectedId="client" onSelect={handleSelect} />);
 
     expect(screen.getByRole('button', { pressed: true })).toHaveAccessibleName(

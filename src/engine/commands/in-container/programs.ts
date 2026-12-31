@@ -1,3 +1,4 @@
+import { catalogueNameOf } from '../../catalogue/catalogue';
 import { nextProcessId } from '../../behaviours/processes';
 import { containerLacks, isInImage } from '../../behaviours/program-presence';
 import { PlanBuilder } from '../../plan/plan-builder';
@@ -23,6 +24,8 @@ import { mvCommand } from '../host/mv';
 import { pwdCommand } from '../host/pwd';
 import { rmCommand } from '../host/rm';
 import { touchCommand } from '../host/touch';
+import { ALPINE_UNAME, DEBIAN_UNAME, planUname, UBUNTU_UNAME } from '../host/uname';
+import type { UnameStyle } from '../host/uname';
 import { whoamiCommand } from '../host/whoami';
 import { applyEvents } from '../../state/apply-event';
 import type { StartedProgram } from '../../types/machine';
@@ -40,6 +43,7 @@ import { planIp } from './ip';
 import { planApk } from './apk';
 import { planAptGet } from './apt-get';
 import { planContainerCurl } from './container-curl';
+import { busyBoxBuildOf } from './busybox-builds';
 import { planNslookup, planPing, planWget } from './network-programs';
 import { planPs } from './ps';
 import { planPsql, planRedisCli } from './service-clients';
@@ -140,6 +144,7 @@ export function listProgramNames(machine: Machine, container: Container): string
     'sh',
     'sleep',
     'true',
+    'uname',
   ];
   if (toolsOf(machine, container) === 'gnu') {
     names.push('bash');
@@ -188,11 +193,22 @@ function planShared(
   if (command.name === 'tail' && words.join(' ') === '-f /dev/null') {
     return planEndlessTail(context);
   }
-  const plan = command.plan(words, context);
+  return ranOrUnsupported(command.plan(words, context));
+}
+
+function ranOrUnsupported(plan: CommandPlan): ProgramPlan {
   const unsupported = unsupportedPartOf(plan);
   return unsupported === null
     ? { kind: 'ran', plan, runsForMs: 0 }
     : { kind: 'unsupported', what: unsupported };
+}
+
+function unameStyleOf(container: Container): UnameStyle {
+  const build = busyBoxBuildOf(container);
+  if (build !== null) {
+    return build.isPlainBusyBox ? DEBIAN_UNAME : ALPINE_UNAME;
+  }
+  return catalogueNameOf(container).startsWith('ubuntu:') ? UBUNTU_UNAME : DEBIAN_UNAME;
 }
 
 /** "tail -f /dev/null" waits for lines that never come: a way to keep a container running. */
@@ -292,6 +308,10 @@ const IMAGE_PROGRAMS: Readonly<
   psql: planPsql,
   'redis-cli': planRedisCli,
   top: planTopProgram,
+  uname: (words, context) =>
+    ranOrUnsupported(
+      planUname(words, createShellContext(context), unameStyleOf(context.container)),
+    ),
   wget: planWget,
 };
 

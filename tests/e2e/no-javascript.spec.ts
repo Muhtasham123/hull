@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { LESSON_PATH } from './lesson-page';
+import { LESSON_PATH, LESSON_PATHS } from './lesson-page';
 
 test.use({ javaScriptEnabled: false });
 
@@ -19,10 +19,18 @@ for (const width of [360, 1440]) {
     await expect(page.getByRole('button', { name: /^(Insert|Copy|Settings)/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'container', exact: true }).focus();
     await expect(
-      page.getByRole('tooltip').filter({ hasText: 'started from an image' }),
+      page.getByRole('tooltip').filter({ hasText: 'makes from an image' }),
     ).toBeVisible();
   });
 }
+
+test('every lesson can be read to the end without JavaScript', async ({ page }) => {
+  for (const path of LESSON_PATHS) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 2, name: 'The idea' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Remember' })).toBeVisible();
+  }
+});
 
 test('the lists can be read without JavaScript', async ({ page }) => {
   await page.goto('/curriculum');

@@ -96,10 +96,13 @@ describe('findLessonProblems', () => {
     ]);
   });
 
-  it('lets a lesson that only explains go without a lab', () => {
-    const body = BODY.replace('## Lab\n', '').replace(/<CommandBlock.*\n/, '');
+  it('lets a lesson that only explains go without a lab and the parts with a command', () => {
+    const body = BODY.replace(/## (See it|Break it|Lab)\n/g, '').replace(/<CommandBlock.*\n/, '');
     const lesson = { id: 'containers/thoughts', title: 'Thoughts', order: 3, labId: null, body };
     expect(problemsOf(lesson)).toEqual([]);
+    expect(problemsOf({ ...lesson, body: body.replace('## How it works', '') })).toEqual([
+      'the section "## How it works" is missing',
+    ]);
   });
 
   it('checks the terms and the number of callouts', () => {

@@ -1,12 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { LESSON_PATH, LessonPage } from './lesson-page';
+import { LESSON_PATHS, LessonPage } from './lesson-page';
 
 const PAGES = [
   '/',
   '/curriculum',
-  LESSON_PATH,
+  ...LESSON_PATHS,
   '/playground',
   '/commands',
   '/glossary',
@@ -26,7 +26,7 @@ for (const width of [1440, 360]) {
       test.slow();
       await page.setViewportSize({ width, height: 800 });
       await page.goto(path);
-      if (['/', LESSON_PATH, '/playground'].includes(path)) {
+      if (['/', ...LESSON_PATHS, '/playground'].includes(path)) {
         await expect(page.locator('.xterm-screen')).toBeAttached();
       }
       expect(await findProblems(page)).toEqual([]);

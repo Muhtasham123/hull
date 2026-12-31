@@ -15,6 +15,8 @@ export const OUTLINE_CLASS: Readonly<Record<NodeKind, string>> = {
   client: 'stroke-line-strong',
   daemon: 'stroke-line-strong',
   internet: 'stroke-line-strong',
+  process: 'stroke-line-strong',
+  kernel: 'stroke-muted',
   'host-folder': 'stroke-line-strong',
   'cluster-node': 'stroke-line-strong',
 };
@@ -30,6 +32,8 @@ export const SOLID_CLASS: Readonly<Record<NodeKind, string>> = {
   client: 'fill-line-strong',
   daemon: 'fill-line-strong',
   internet: 'fill-line-strong',
+  process: 'fill-line-strong',
+  kernel: 'fill-muted',
   'host-folder': 'fill-line-strong',
   'cluster-node': 'fill-line-strong',
 };

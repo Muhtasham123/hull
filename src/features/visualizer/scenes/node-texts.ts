@@ -22,21 +22,23 @@ const CORNER_ROOM = 14;
 /** The icon of the client, the daemon and the registry stands above their name. */
 export const ICON_SIZE = 30;
 
-/** Higher images are the frame around a stack of layers, and not a tile. */
-const IMAGE_TILE_MOST_HEIGHT = 120;
+/** A higher image or container is a frame around other objects, and not a tile. */
+const TILE_MOST_HEIGHT = 120;
 export const FRAME_TITLE_HEIGHT = 50;
 
 export function isFrame(node: SceneNode): boolean {
-  return node.kind === 'image' && node.height > IMAGE_TILE_MOST_HEIGHT;
+  return (node.kind === 'image' || node.kind === 'container') && node.height > TILE_MOST_HEIGHT;
 }
 
 const TEXTS_BY_KIND: Readonly<Record<NodeKind, (node: SceneNode) => NodeText[]>> = {
   container: (node) =>
-    stackLines(node, [
-      { role: 'label', text: node.label },
-      { role: 'status', text: node.status },
-      { role: 'detail', text: node.detail },
-    ]),
+    isFrame(node)
+      ? containerFrameTexts(node)
+      : stackLines(node, [
+          { role: 'label', text: node.label },
+          { role: 'status', text: node.status },
+          { role: 'detail', text: node.detail },
+        ]),
   image: (node) => {
     if (isFrame(node)) {
       const titleBar = { ...node, height: FRAME_TITLE_HEIGHT };
@@ -56,6 +58,8 @@ const TEXTS_BY_KIND: Readonly<Record<NodeKind, (node: SceneNode) => NodeText[]>>
   daemon: nameAtBottom,
   registry: nameAtBottom,
   internet: nameAtBottom,
+  process: (node) => oneRow(node, null, ROW_ICON_SIZE + PADDING),
+  kernel: (node) => oneRow(node, node.detail, ROW_ICON_SIZE + PADDING),
   'cluster-node': nameAtBottom,
 };
 
@@ -98,6 +102,20 @@ function oneRow(node: SceneNode, fact: string | null, iconRoom = 0): NodeText[] 
   }
   const factX = node.x + node.width - padding - factWidth;
   return [label, placeText(role, fact, { x: factX, y, room: factWidth })];
+}
+
+/** The name and the status in the title, and below it what there is to say instead of objects. */
+function containerFrameTexts(node: SceneNode): NodeText[] {
+  const inside = { ...node, x: node.x + SIDE_WIDTH, width: node.width - SIDE_WIDTH - CORNER_ROOM };
+  const title = oneRow({ ...inside, detail: null, height: FRAME_TITLE_HEIGHT }, node.status);
+  if (node.detail === null) {
+    return title;
+  }
+  const place = { x: inside.x + 2 * PADDING, y: node.y + FRAME_TITLE_HEIGHT + PADDING };
+  return [
+    ...title,
+    placeText('detail', node.detail, { ...place, room: inside.width - 2 * PADDING }),
+  ];
 }
 
 /** The name in the middle, under the icon. */

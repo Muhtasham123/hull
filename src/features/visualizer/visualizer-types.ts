@@ -4,7 +4,7 @@
  */
 
 /** The scenes that are built. A later phase adds its scene here. */
-export const BUILT_SCENES = ['overview', 'layers'] as const;
+export const BUILT_SCENES = ['overview', 'layers', 'kernel'] as const;
 export type SceneId = (typeof BUILT_SCENES)[number];
 
 export type NodeKind =
@@ -18,6 +18,8 @@ export type NodeKind =
   | 'host-folder'
   | 'registry'
   | 'internet'
+  | 'process'
+  | 'kernel'
   | 'cluster-node';
 
 /** The color of the status strip. The word next to it says the same. */

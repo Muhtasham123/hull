@@ -136,7 +136,7 @@ A restart policy works the same way. When the main process ends by itself, `cont
 
 The view never decides what happened. It answers two questions, each with a pure function:
 
-1. **What is there?** `buildScene(machine, sceneId, focus)` returns nodes and lines with positions.
+1. **What is there?** `buildScene(machine, scene, focus)` returns nodes and lines with positions.
 2. **What just moved?** `cuesForEvent(event)` returns a list of motions, such as "a packet travels from A to B".
 
 React draws the scene as SVG and Motion plays the cues. Details are in [09-animation-spec.md](09-animation-spec.md).
@@ -152,9 +152,10 @@ React draws the scene as SVG and Motion plays the cues. Details are in [09-anima
 
 - Theory HTML arrives first. The workspace uses `client:only="react"`, with a same-sized placeholder so nothing jumps.
 - The file editor is loaded the first time a file is opened.
-- Each lab is its own chunk.
+- Each lab is its own chunk, and so is each scene of the machine view. A page loads the scene its lesson opens with, and another one when its tab is pressed. The dot on a tab therefore comes from a list of what each scene draws (`cues/find-scene-with-news.ts`), not from the scene itself.
+- Data that several simulated images share is written once. Compression only finds repeats that are close together, so the second copy of a long list costs as much as the first.
 - The two fonts are preloaded and limited to the Latin character set.
-- Budget for a lesson page: under 100 KB of JavaScript before the workspace, under 450 KB compressed in total. Check with the build report; if a budget has to change, record it in [14-decisions.md](14-decisions.md).
+- Budget for a lesson page: under 100 KB of JavaScript before the workspace, under 450 KB compressed in total. `npm run build` ends with `npm run check:size`, which measures every built lesson page: its scripts, everything they import, and the lab and the scene of that lesson. It fails above 450 KB (1 KB is 1000 bytes). `npm run check:size -- --files` lists what a page loads. If a budget has to change, record it in [14-decisions.md](14-decisions.md).
 
 ## 11. Errors
 
@@ -182,5 +183,5 @@ The site has no secrets, no accounts and no server, which removes most risks. Wh
 | A command | Capture real output, add a definition and handler, register it, write tests. Only add an event if no existing one fits. |
 | A simulated image | Add an entry to `engine/catalogue` and choose a behaviour |
 | A lesson | Add an MDX file and a lab file. No other code changes. |
-| A scene | Add a scene builder and register it. Reuse existing motions. |
+| A scene | Add `scenes/<name>-scene.ts`, and its name in `BUILT_SCENES`, `load-scene.ts` and `find-scene-with-news.ts`. Reuse existing motions. |
 | Another tool, such as `kubectl` | Add a folder under `engine/commands` with its own events. Shell, playback and labs stay as they are. |

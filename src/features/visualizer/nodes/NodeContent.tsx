@@ -101,6 +101,8 @@ const MARK_BY_KIND: Readonly<Record<NodeKind, MarkKind>> = {
   daemon: 'top-icon',
   registry: 'top-icon',
   internet: 'top-icon',
+  process: 'row-icon',
+  kernel: 'row-icon',
   'cluster-node': 'top-icon',
 };
 
@@ -129,7 +131,7 @@ function RowIcon({ node, y }: { node: SceneNode; y: number }) {
       y={y}
       size={ROW_ICON_SIZE}
       strokeWidth={ICON_STROKE}
-      className={OUTLINE_CLASS[node.kind]}
+      className={node.kind === 'process' ? 'stroke-muted' : OUTLINE_CLASS[node.kind]}
     />
   );
 }

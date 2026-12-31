@@ -1,0 +1,177 @@
+---
+title: Shell basics you need
+summary: Move between folders, make and read files, and join commands. Later lessons use all of it.
+module: foundations
+order: 5
+minutes: 14
+level: beginner
+scene: overview
+labId: foundations/shell-basics
+commands: ['ls', 'cd', 'pwd', 'cat', 'mkdir', 'echo', 'grep', 'wc']
+---
+
+A guide says: "Go to the folder of your project and read the file". In a shell there is no folder
+to click on. If you do not know how to get there, the best Docker guide does not help you.
+
+You need only a few commands for that. They also work inside most containers, because the images
+hold the files of a Linux system.
+
+## The idea
+
+A shell is always **in** one folder. What you type happens there, unless you name another place.
+The shell shows the folder in the prompt: `student@hull:~$`. The `~` is the short name of your
+<Term id="home-directory">home directory</Term>, the folder that belongs to you.
+
+<Term id="directory">Directory</Term> is another word for folder. Most messages use it.
+
+| Command | What it does | Short for |
+|---|---|---|
+| `pwd` | Prints the folder you are in | print working directory |
+| `ls` | Lists what is in the folder | list |
+| `cd` | Goes to another folder | change directory |
+| `mkdir` | Makes a folder | make directory |
+| `echo` | Prints the text behind it | |
+| `cat` | Prints what is in a file | concatenate, which means join |
+
+## See it
+
+Make a folder, and look whether it is there:
+
+<CommandBlock command="mkdir notes" />
+
+<CommandBlock command="ls" />
+
+`mkdir` printed nothing. That is normal: many commands say something only when there is a problem.
+Now go into the folder:
+
+<CommandBlock command="cd notes" />
+
+Look at the prompt. It changed from `~` to `~/notes`, so you can always see where you are. Next, put
+a line of text into a file, and read the file:
+
+<CommandBlock command="echo 'buy milk' > list.txt" />
+
+<CommandBlock command="cat list.txt" />
+
+`echo` prints text. The `>` sends that text into a file, not to the screen. If the file does not
+exist yet, the shell makes it.
+
+The picture of the machine stays still all the time. These commands are about files. Docker has no
+part in them.
+
+## How it works
+
+### Paths
+
+The way to a file is its <Term id="path">path</Term>, with a slash between the names. There are two
+kinds:
+
+- **From where you are:** `list.txt`, or `notes/list.txt` when you are one folder higher.
+- **From the top:** `/home/student/notes/list.txt`. It starts with a slash, and it works from
+  everywhere. `/` alone is the top folder, which holds all the others.
+
+Two dots mean one folder higher. So `cd ..` takes you out of the folder, and `cd` alone takes you
+back to your home directory. To see the full path of the folder you are in, type this:
+
+<CommandBlock command="pwd" />
+
+<Output lines={["/home/student/notes"]} />
+
+### Add to a file
+
+One `>` starts the file again. Two of them, `>>`, add a line at the end:
+
+<CommandBlock command="echo 'call Sam' >> list.txt" />
+
+<Callout kind="careful">
+  `>` empties a file that is already there, and it does not ask you first. Look at the name before you
+  press Enter.
+</Callout>
+
+### Join commands with a pipe
+
+The sign `|` is called a <Term id="pipe">pipe</Term>. The command on the right reads what the
+command on the left prints. `grep` keeps only the lines with a certain word:
+
+<CommandBlock command="cat list.txt | grep milk" />
+
+<Output lines={["buy milk"]} />
+
+And `wc -l` counts the lines:
+
+<CommandBlock command="cat list.txt | wc -l" />
+
+<Output lines={["2"]} />
+
+This helps most when an answer is long. `docker version` prints more than 20 lines. Here are the
+ones with the word `Version`:
+
+<CommandBlock command="docker version | grep Version" />
+
+<Output
+  lines={[
+    " Version:           29.10.2",
+    "  Version:          29.10.2",
+    "  Version:          v2.4.3",
+    "  Version:          1.5.3",
+    "  Version:          0.19.0",
+  ]}
+/>
+
+`Version` and `version` are not the same here. Linux takes small and capital letters as different
+letters, in file names too.
+
+## Break it
+
+Leave the folder, and then try to read the file again:
+
+<CommandBlock command="cd .." />
+
+<CommandBlock command="cat list.txt" />
+
+<Output lines={["cat: list.txt: No such file or directory"]} />
+
+The file is not gone, and the name is correct. But you are in another folder now, and `cat` looked
+there. The message starts with the name of the program that is talking, then the name it could not
+find.
+
+When you see `No such file or directory`, check two things: the spelling, and the folder in the
+prompt. Here the path `notes/list.txt` works, or you go back with `cd notes`.
+
+## Lab
+
+You will make a folder for a project, with two files in it. The names matter, so type them as the
+tasks show them.
+
+For the last task, build the line piece by piece. Let `docker version` print something first, then
+add the pipe, and add the file at the end. The Up arrow key brings your last line back.
+
+<TryLocally>
+
+On **Linux** and on a **Mac** (in Terminal), everything on this page works in the same way. Only the
+prompt looks different.
+
+On **Windows**, PowerShell knows many of the same names, but behind them are other commands:
+
+| You type | In PowerShell |
+|---|---|
+| `pwd`, `cd`, `mkdir`, `ls`, `cat` | They work, but the answers look different. `mkdir` prints the new folder. |
+| `echo 'buy milk' > list.txt` | It works. Without the quotes, each word gets a line of its own. |
+| `ls -l`, `ls -a` | They end with an error, because `-l` and `-a` are options of the Linux command. |
+| <code>&#124; grep milk</code> | There is no `grep`. Type <code>&#124; Select-String milk</code> |
+| <code>&#124; wc -l</code> | There is no `wc`. Type <code>&#124; Measure-Object -Line</code> |
+
+There is a bigger difference that you cannot see. A pipe in Linux passes on text. A pipe in
+PowerShell passes on objects, which are pieces of data with named parts.
+
+The `docker` commands themselves are the same in every shell. Try this one:
+
+<CommandBlock command="docker version" isLocal />
+
+</TryLocally>
+
+## Remember
+
+- A shell is always in one folder, and the prompt shows which one.
+- `>` writes what a command prints into a file, and `|` hands it to the next command.
+- `No such file or directory` often means that you are in another folder than you think.

@@ -92,6 +92,20 @@ export function listProcesses(
   return { kind: 'listed', processes };
 }
 
+/**
+ * The processes of a container that stay until it stops, for the machine view: a picture
+ * has no clock, so a program that ends by itself is left out. None when it does not run.
+ */
+export function listLastingProcesses(machine: Machine, container: Container): ContainerProcess[] {
+  const image = machine.images[container.imageId];
+  const isUp = container.status === 'running' || container.status === 'paused';
+  if (!isUp || image === undefined) {
+    return [];
+  }
+  const list = listProcesses(machine, container, image, Number.MAX_SAFE_INTEGER);
+  return list.kind === 'listed' ? list.processes : [];
+}
+
 function isRunningAt(program: StartedProgram, nowMs: number): boolean {
   return program.startsAtMs <= nowMs && (program.endsAtMs === null || nowMs < program.endsAtMs);
 }

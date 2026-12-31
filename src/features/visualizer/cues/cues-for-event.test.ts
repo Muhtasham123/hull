@@ -116,17 +116,21 @@ const TABLE: [MachineEvent, string[]][] = [
       plannedExit: null,
       startedBy: 'student',
     },
-    [`change-status ${box}`, `appear port:${containerId}`],
+    [
+      `change-status ${box}`,
+      `appear port:${containerId}`,
+      ...[1, 20, 21, 22, 23].map((pid) => `appear process:${containerId}:${String(pid)}`),
+    ],
   ],
   [{ type: 'container.paused', containerId }, [`change-status ${box}`]],
   [{ type: 'container.unpaused', containerId }, [`change-status ${box}`]],
   [
     { type: 'container.exited', containerId, atMs: TEST_NOW_MS, exitCode: 0 },
-    [`change-status ${box}`],
+    [`disappear process:${containerId}:1`, `change-status ${box}`],
   ],
   [
     { type: 'container.exited', containerId, atMs: TEST_NOW_MS, exitCode: 137 },
-    [`change-status ${box}`, `highlight ${box} error`],
+    [`disappear process:${containerId}:1`, `change-status ${box}`, `highlight ${box} error`],
   ],
   [{ type: 'container.health-changed', containerId, health: 'healthy' }, [`change-status ${box}`]],
   [{ type: 'container.logged', containerId, lines: [] }, []],
@@ -188,6 +192,11 @@ describe('cuesForEvent', () => {
         tone: 'accent',
       },
     ]);
+    const opened = { ...containerSession, isMainProcess: false, pid: 7 };
+    expect(cuesForEvent({ type: 'session.opened', session: opened }, inside)).toContainEqual({
+      kind: 'appear',
+      nodeId: `process:${findContainer(inside, 'box').id}:7`,
+    });
     expect(cuesForEvent({ type: 'session.opened', session: hostSession }, inside)).toEqual([]);
   });
 

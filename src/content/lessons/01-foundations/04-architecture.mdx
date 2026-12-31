@@ -1,0 +1,177 @@
+---
+title: How Docker is built
+summary: Meet the three parts of Docker, and learn to tell which one is talking to you.
+module: foundations
+order: 4
+minutes: 10
+level: beginner
+scene: overview
+labId: foundations/architecture
+commands: ['docker version', 'docker info', 'docker pull']
+---
+
+One command fails with `Error response from daemon`. Another one fails with `unknown command`. Both
+look like "Docker does not work", but they come from two different programs.
+
+If you do not know which part is talking, you look for the mistake in the wrong place.
+
+## The idea
+
+You have met all the parts already. Here is what each one does, and where it is:
+
+| Part | What it does | Where it is |
+|---|---|---|
+| <Term id="client">Client</Term> | Takes the command you type, sends a request to the daemon and prints the answer | Where you type |
+| <Term id="daemon">Daemon</Term> | Pulls images, and makes, starts and stops containers | On the <Term id="docker-host">Docker host</Term> |
+| <Term id="registry">Registry</Term> | Stores images, so that others can pull them | On another computer, most often on the internet |
+
+The client never touches a container, and it never talks to the registry about an image you want to
+run. It asks the daemon, and the daemon does it.
+
+## See it
+
+The three parts are in the picture: the client on the left, the daemon in the Docker host, and
+Docker Hub on the right. On a small screen, move the picture sideways to see all of it. Ask the
+client and the daemon for their versions:
+
+<CommandBlock command="docker version" />
+
+Watch the line between the client and the daemon. A request goes along it, and an answer comes
+back. Docker Hub has no part in this.
+
+The next command needs all three. `docker pull` gets an image and does not make a container:
+
+<CommandBlock command="docker pull hello-world" />
+
+1. The client asks the daemon for the image.
+2. The daemon asks Docker Hub, and the image comes in.
+3. The image stays on the Docker host. The client only prints how far the daemon is.
+
+## How it works
+
+Scroll up to the answer of `docker version`. It has two parts. The first one starts like this:
+
+<Output
+  lines={[
+    "Client: Docker Engine - Community",
+    " Version:           29.10.2",
+    " API version:       1.57",
+  ]}
+/>
+
+The client wrote that part by itself. For the second part it had to ask the daemon. Docker calls
+the daemon **Server** here:
+
+<Output
+  lines={[
+    "Server: Docker Engine - Community",
+    " Engine:",
+    "  Version:          29.10.2",
+    "  API version:      1.57 (minimum version 1.40)",
+  ]}
+/>
+
+Each part has a version of its own, because they are two programs. They do not have to be equally
+new. What counts is the <Term id="api">API</Term>, the set of requests that both understand.
+`minimum version 1.40` tells you how old a client may be for this daemon.
+
+The names further down, such as `containerd` and `runc`, are helpers of the daemon. You do not need
+them for a long time.
+
+### Ask the daemon about itself
+
+<CommandBlock command="docker info" />
+
+This answer is long. You need only a few lines of it for now. The part `Server` starts with what
+the daemon looks after:
+
+<Output
+  lines={[
+    "Server:",
+    " Containers: 0",
+    "  Running: 0",
+    "  Paused: 0",
+    "  Stopped: 0",
+    " Images: 1",
+  ]}
+/>
+
+One image: that is the one you pulled. Your numbers can be higher if you have tried more.
+
+Further down stands a line you can recognise:
+
+<Output lines={[" Kernel Version: 6.18.44-fc-v5796"]} />
+
+It is the kernel from the lesson before. The daemon reports it because every container on this
+Docker host uses it.
+
+### The parts can be far apart
+
+The client and the daemon only send messages to each other. So they do not have to be on the same
+computer. A client on your laptop can work with a daemon on a server in another country. The
+containers then run on that server, not on your laptop.
+
+With Docker Desktop on Windows or a Mac, it is a short distance. The client runs on Windows or
+macOS, and the daemon runs inside the small Linux virtual machine.
+
+## Break it
+
+Two letters in the wrong order:
+
+<CommandBlock command="docker verison" />
+
+<Output
+  lines={[
+    "docker: unknown command: docker verison",
+    "",
+    "Run 'docker --help' for more information",
+  ]}
+/>
+
+Look at the picture. No request went to the daemon. The client does not know this command, so it
+said so by itself.
+
+Now ask for something that the client knows but the daemon cannot do:
+
+<CommandBlock command="docker rm web" />
+
+<Output lines={["Error response from daemon: No such container: web"]} />
+
+`docker rm` removes a container. The command is correct, so the client sent the request. The daemon
+looked for a container named `web` and found none. The words **Error response from daemon** tell you
+who is talking.
+
+- **Without these words**, look at what you typed first.
+- **With these words**, the request arrived. Look at the names of the images and containers.
+
+## Lab
+
+There are two tasks. If you ran `docker version` on this page, the first one is done already. For
+the second one, watch which parts of the picture are at work.
+
+<TryLocally>
+
+Run the same command with your own Docker:
+
+<CommandBlock command="docker version" isLocal />
+
+Three things can differ:
+
+- **The versions** are newer or older than here.
+- **The line `OS/Arch`** says for which system each part was made. With Docker Desktop, the client
+  shows `windows` or `darwin`, which is the core of macOS. The server shows `linux`, because the
+  daemon runs in the Linux virtual machine.
+- **The part `Server` is missing**, and a message says `failed to connect to the docker API`. Then
+  the client works, but it cannot reach the daemon. Start Docker Desktop, wait a moment and try
+  again.
+
+`docker info` works too. Its answer describes your own computer, so read it before you show it to
+others.
+
+</TryLocally>
+
+## Remember
+
+- The client takes your command. The daemon does the work. The registry stores the images.
+- `docker version` shows the client and the daemon, and `docker info` shows what the daemon has.
+- `Error response from daemon` means that your request arrived, but the daemon could not do it.

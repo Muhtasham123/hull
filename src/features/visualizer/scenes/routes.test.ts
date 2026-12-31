@@ -3,15 +3,16 @@ import { addVolumes, findContainer, machineWithContainers } from '../testing/mak
 import type { SceneGraph, SceneNode } from '../visualizer-types';
 import { buildScene } from './build-scene';
 import { TEXT_SIZE } from './fit-text';
+import { HOST_FRAME, HOST_LABEL } from './host-frame';
 import { listNodeTexts } from './node-texts';
 import { CLIENT_ID, containerNodeId, DAEMON_ID, INTERNET_ID, registryNodeId } from './object-ids';
-import { HOST_FRAME, HOST_LABEL } from './overview';
+import { OVERVIEW_SCENE } from './overview-scene';
 import { findRoute, measureRoute, placeTravelLabel, pointAlong } from './routes';
 import type { Point } from './routes';
 
 const DOCKER_HUB = registryNodeId('docker.io');
 const machine = addVolumes(machineWithContainers(12), 'data', 'cache');
-const graph = buildScene(machine, 'overview');
+const graph = buildScene(machine, OVERVIEW_SCENE);
 
 function idsOfKind(kind: SceneNode['kind']): string[] {
   return graph.nodes.filter((node) => node.kind === kind).map(({ id }) => id);

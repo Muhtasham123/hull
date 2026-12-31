@@ -102,8 +102,9 @@ Merge these fields into the generated `package.json`.
   "engines": { "node": ">=22.23.4" },
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && pagefind --site dist",
+    "build": "astro build && pagefind --site dist && npm run check:size",
     "preview": "astro preview",
+    "check:size": "node scripts/check-page-size.ts",
     "typecheck": "astro check && tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
@@ -297,7 +298,7 @@ export default defineConfig({
           name: 'engine',
           globals: true,
           environment: 'node',
-          include: ['src/{config,content,engine,labs,lib}/**/*.test.ts'],
+          include: ['src/{config,content,engine,labs,lib}/**/*.test.ts', 'scripts/**/*.test.ts'],
         },
       },
       {

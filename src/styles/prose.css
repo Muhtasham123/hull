@@ -92,3 +92,26 @@
   text-align: left;
   vertical-align: top;
 }
+
+/* A question that opens to show its answer. */
+.prose details {
+  border-top: 1px solid var(--color-line);
+}
+
+.prose details + details {
+  margin-top: 0;
+}
+
+.prose details:last-of-type {
+  border-bottom: 1px solid var(--color-line);
+}
+
+.prose summary {
+  padding: 0.75rem 0 0.75rem 1.25rem;
+  text-indent: -1.25rem;
+  cursor: pointer;
+}
+
+.prose details > :not(summary) {
+  padding: 0 0 1rem 1.25rem;
+}

@@ -1,15 +1,19 @@
-import { formatDecimalSize } from '@/engine';
+import { formatDecimalSize, HOST_KERNEL, hostPidOf, listLastingProcesses } from '@/engine';
 import type { Container, Image, ImageLayer, Machine, Mount } from '@/engine';
 import { describeStatus, formatPort, listOpenPorts } from '../scenes/describe-container';
 import {
   CLIENT_ID,
   containerNodeId,
   DAEMON_ID,
+  DAEMON_PROCESS_ID,
   imageNodeId,
   INTERNET_ID,
+  KERNEL_ID,
   layerNodeId,
   networkNodeId,
+  processNodeId,
   registryNodeId,
+  SHELL_PROCESS_ID,
   volumeNodeId,
   writableLayerNodeId,
 } from '../scenes/object-ids';
@@ -35,12 +39,14 @@ export interface ObjectDetails {
 }
 
 const SHORT_ID_LENGTH = 12;
+const OUTSIDE_CONTAINERS: Fact = { name: 'Runs in', value: 'no container' };
 
 /** The details of an object, or null when it is not on the machine any more. */
 export function describeObject(nodeId: string, machine: Machine): ObjectDetails | null {
   return (
     describeFixedPart(nodeId) ??
     describeContainerObject(nodeId, machine) ??
+    describeProcess(nodeId, machine) ??
     describeImageObject(nodeId, machine) ??
     describeNetwork(nodeId, machine) ??
     describeVolume(nodeId, machine) ??
@@ -73,9 +79,53 @@ function describeFixedPart(nodeId: string): ObjectDetails | null {
           'Every other computer. A container can reach it, for example to install programs.',
         facts: [],
       };
+    case KERNEL_ID:
+      return {
+        kind: 'Kernel',
+        name: 'Linux kernel',
+        explanation:
+          'The core of the operating system. Every program on this computer runs on this one, in a container or not.',
+        facts: [{ name: 'Release', value: HOST_KERNEL.release }],
+      };
+    case SHELL_PROCESS_ID:
+      return {
+        kind: 'Process',
+        name: 'bash',
+        explanation: 'The shell you type in, which is a running program too.',
+        facts: [OUTSIDE_CONTAINERS],
+      };
+    case DAEMON_PROCESS_ID:
+      return {
+        kind: 'Process',
+        name: 'dockerd',
+        explanation: 'The Docker daemon: a running program like any other.',
+        facts: [OUTSIDE_CONTAINERS],
+      };
     default:
       return null;
   }
+}
+
+function describeProcess(nodeId: string, machine: Machine): ObjectDetails | null {
+  for (const container of Object.values(machine.containers)) {
+    const process = listLastingProcesses(machine, container).find(
+      ({ pid }) => processNodeId(container.id, pid) === nodeId,
+    );
+    if (process !== undefined) {
+      return {
+        kind: 'Process',
+        name: process.command,
+        explanation:
+          'A running program. The kernel runs it like every other one, but shows it only what belongs to its container.',
+        facts: [
+          { name: 'Runs in', value: `container ${container.name}` },
+          { name: 'Process ID in the container', value: String(process.pid) },
+          { name: 'Process ID on the computer', value: String(hostPidOf(container, process)) },
+        ],
+      };
+    }
+  }
+  return null;
 }
 
 function describeContainerObject(nodeId: string, machine: Machine): ObjectDetails | null {
@@ -103,7 +153,8 @@ function describeContainer(container: Container, machine: Machine): ObjectDetail
   return {
     kind: 'Container',
     name: container.name,
-    explanation: 'A process with its own view of files and network, made from an image.',
+    explanation:
+      'What Docker makes from an image to run its program, with files and a network of its own.',
     facts: [
       { name: 'Status', value: describeStatus(container).status },
       { name: 'Image', value: container.imageReference },

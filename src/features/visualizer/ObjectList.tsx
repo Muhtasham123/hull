@@ -1,5 +1,6 @@
 import { clsx } from 'clsx';
 import { isThinPlate } from './nodes/NodeContent';
+import { isFrame } from './scenes/node-texts';
 import type { Box, NodeKind, SceneGraph, SceneNode } from './visualizer-types';
 
 /** What an object is, for someone who does not see its shape and color. */
@@ -14,6 +15,8 @@ export const KIND_NAMES: Readonly<Record<NodeKind, string>> = {
   'host-folder': 'folder',
   registry: 'registry',
   internet: 'outside world',
+  process: 'process',
+  kernel: 'core of the system',
   'cluster-node': 'computer',
 };
 
@@ -70,11 +73,10 @@ export function describeNode(node: SceneNode): string {
   return parts.filter((part) => part !== null).join(', ');
 }
 
-/** The frame of an image has other objects on it, so only its title can be pressed. */
+/** A frame has other objects on it, so only its title can be pressed. */
 function hitBox(node: SceneNode): Box {
   const { x, y, width, height } = node;
-  const isTile = height <= 120;
-  return { x, y, width, height: isTile ? height : 48 };
+  return { x, y, width, height: isFrame(node) ? 48 : height };
 }
 
 interface ObjectButtonProps {

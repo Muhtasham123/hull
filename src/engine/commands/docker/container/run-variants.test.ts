@@ -20,9 +20,10 @@ const SKIPPED: readonly { pattern: RegExp; reason: string }[] = [
     reason: "the container's random host name, or a file the recording host had",
   },
   {
-    pattern: /os-release|uname|tail \/dev\/zero|lim$|psql|redis-cli/,
+    pattern: /os-release|tail \/dev\/zero|lim$|psql|redis-cli/,
     reason: 'programs the simulator says it does not support',
   },
+  { pattern: /uname/, reason: "the recording host's kernel; uname.test.ts covers it" },
   {
     pattern:
       /^docker run --rm (busybox (ls|echo)|hello-world)|^docker run -d --name (pglatest|cache|cachelatest|ng) |^docker logs (pglatest|cache|cachelatest|ng)$|^docker rm -f pg pg2/,

@@ -33,7 +33,8 @@ export interface AptImage {
   setUpNotes: Readonly<Record<string, readonly string[]>>;
   triggers: Readonly<Record<string, readonly string[]>>;
   installs: Readonly<Partial<Record<AptInstallName, AptInstall>>>;
-  installFiles: Readonly<Partial<Record<SimulatedPackage, FileTreeText>>>;
+  /** Several trees for a package that writes the same files in other images too. */
+  installFiles: Readonly<Partial<Record<SimulatedPackage, readonly FileTreeText[]>>>;
   /** The version "already the newest version" names. */
   versions: Readonly<Record<SimulatedPackage, string>>;
   curlVersion: readonly string[];

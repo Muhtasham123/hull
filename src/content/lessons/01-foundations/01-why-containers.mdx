@@ -1,0 +1,141 @@
+---
+title: Why containers exist
+summary: A program works on one computer and fails on the next. See what a container changes about that.
+module: foundations
+order: 1
+minutes: 8
+level: beginner
+scene: overview
+labId: null
+commands: []
+---
+
+You finish a program and send it to a friend. On your computer it works. On your friend's
+computer it stops with an error, although nobody changed a single line.
+
+Most people who write programs meet this problem sooner or later. Containers were made for it.
+
+## The idea
+
+A program is never alone. It leans on other things that are already on the computer:
+
+- **A language**, such as Python or Node.js, in a certain version.
+- **Libraries**. A <Term id="library">library</Term> is ready-made code that a program uses.
+- **Files and settings** that it expects in a certain place.
+
+Your friend's computer has other versions, or lacks something. The program is the same, but what
+is around it is not.
+
+One answer is a long list of instructions: install this, then that, in exactly these versions.
+People forget a step, and two programs may need two versions of the same thing.
+
+<Term id="docker">Docker</Term> gives another answer. It packs the program **together with** the
+things it leans on. That package is called an <Term id="image">image</Term>. From the image,
+Docker makes a <Term id="container">container</Term> and runs the program in it.
+
+<Compare leftTitle="Without a container" rightTitle="With a container">
+  <Fragment slot="left">
+    The program uses what the computer happens to have. Every computer is a little different.
+  </Fragment>
+  <Fragment slot="right">
+    The program uses what came in its image. That is the same on every computer that runs it.
+  </Fragment>
+</Compare>
+
+## How it works
+
+A container is not a small computer. It is a normal program that runs apart from the others.
+
+- **It has its own files.** It sees the files from its image, not the ones on your computer, unless you
+  share some with it.
+- **It has its own network.** Other computers cannot reach it unless you allow that.
+- **It leaves little behind.** Remove the container and its image, and the program is gone.
+
+So one container can use an old version of Python while another uses a new one. Neither notices
+the other, and the Python on your own computer stays as it was.
+
+### What containers do not solve
+
+Containers help with one kind of problem: differences **around** a program. They do not help with
+everything.
+
+- **Mistakes in the program.** A program with a mistake has the same mistake in a container.
+- **A slow or full computer.** Containers share its memory and its processor.
+- **Lost data.** What a program writes inside a container is removed with that container. You can
+  keep data outside it, but you have to ask for that.
+- **Every kind of computer.** An image is made for certain systems and processors. A Linux
+  program in an image is still a Linux program.
+- **Full protection.** A container keeps programs apart, but less strictly than a separate
+  computer does. Run only images that you trust.
+
+<Callout kind="note">
+  This page also has a shell, where you can type, and a picture of a machine. Both are simulated, so
+  nothing you type there can harm your computer. You use them from the next lesson on.
+</Callout>
+
+## Sort these problems
+
+Read each problem and decide: would a container help? Then open the answer.
+
+<details>
+<summary>The program needs Python 3.14, and the school computer has Python 3.9.</summary>
+
+**A container helps.** The image brings its own Python. The one on the school computer does not
+matter and does not change.
+
+</details>
+
+<details>
+<summary>The program adds up two prices and gets the wrong total.</summary>
+
+**A container does not help.** The mistake is in the program. It gives the same wrong total
+everywhere.
+
+</details>
+
+<details>
+<summary>Two projects on your laptop need two different versions of the same database.</summary>
+
+**A container helps.** Each version runs in a container of its own, at the same time.
+
+</details>
+
+<details>
+<summary>A new colleague needs two days to install everything for the project.</summary>
+
+**A container helps.** The things to install are in the images. The colleague needs Docker and a
+few commands.
+
+</details>
+
+<details>
+<summary>The website is slow because the computer has too little memory.</summary>
+
+**A container does not help.** It uses the same memory. The computer needs more of it, or the
+program has to use less.
+
+</details>
+
+<details>
+<summary>You want to run a program for Windows on a Linux computer.</summary>
+
+**A container does not help.** It does not turn a program for one system into a program for
+another.
+
+</details>
+
+<TryLocally>
+
+This lesson has no command to run. You can get ready for the next ones, though. Every lesson works
+here on the page, so this step is up to you.
+
+To run containers on your own computer you need Docker. The official guide shows how to install it
+on Windows, Mac and Linux: [Get Docker](https://docs.docker.com/get-started/get-docker/).
+
+</TryLocally>
+
+## Remember
+
+- A program often fails on another computer because the things around it are different.
+- An image packs a program with the things it needs, and a container runs it apart from the others.
+- Containers do not repair mistakes, add memory or keep your data by themselves.

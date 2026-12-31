@@ -3,6 +3,7 @@ import * as engine from './index';
 describe('the public functions of the engine', () => {
   it('are the ones 08-simulator-spec.md, section 13, lists, and nothing else', () => {
     expect(Object.keys(engine).sort()).toEqual([
+      'HOST_KERNEL',
       'applyEvent',
       'applyEvents',
       'assertMachineIsValid',
@@ -10,7 +11,9 @@ describe('the public functions of the engine', () => {
       'formatDecimalSize',
       'getPrompt',
       'getPromptParts',
+      'hostPidOf',
       'listCommands',
+      'listLastingProcesses',
       'planAnswer',
       'planElapsedTime',
       'planInterrupt',

@@ -13,8 +13,9 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && pagefind --site dist",
+    "build": "astro build && pagefind --site dist && npm run check:size",
     "preview": "astro preview",
+    "check:size": "node scripts/check-page-size.ts",
     "typecheck": "astro check && tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",

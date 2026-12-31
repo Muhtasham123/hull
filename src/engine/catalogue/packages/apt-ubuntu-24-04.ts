@@ -1,3 +1,4 @@
+import { CURL_FILES } from './apt-curl-files';
 import type { AptImage } from './package-image';
 
 /*
@@ -201,249 +202,41 @@ export const APT_UBUNTU_24_04: AptImage = {
     },
   },
   installFiles: {
-    curl: `
+    curl: [
+      CURL_FILES,
+      `
 ~etc
- +ca-certificates
-  +update.d
- +ca-certificates.conf
  +gss
   +mech.d
- ~ld.so.cache
  +ldap
   +ldap.conf
  +ssl
   +certs
-   +002c0b4f.0
-   +0179095f.0
-   +062cdee6.0
-   +064e0aa9.0
-   +06dc52d5.0
-   +09789157.0
-   +0a775a30.0
-   +0b1b94ef.0
-   +0b9bc432.0
-   +0bf05006.0
-   +0f5dc4f3.0
-   +0f6fa695.0
-   +1001acf7.0
-   +1cef98f5.0
-   +1d3472b9.0
-   +1e08bfd1.0
-   +1e09d511.0
-   +2ae6433e.0
    +2ccbdda3.0
    +30e1580d.0
-   +32888f65.0
    +36c6b318.0
-   +3bde41ac.0
-   +3e359ba6.0
-   +3fb36b73.0
-   +40193066.0
-   +4042bcee.0
    +422cf4bf.0
-   +48bec511.0
-   +4bfab552.0
-   +5443e9e3.0
-   +5860aaa6.0
-   +5931b5bc.0
-   +5f15c80c.0
-   +5f618aec.0
-   +607986c7.0
    +6805c744.0
-   +68dd7389.0
-   +6a9bdba3.0
-   +6d41d539.0
-   +6fa5da56.0
-   +75d1b2ed.0
-   +7719f463.0
-   +773e07ad.0
-   +7a3adc42.0
-   +7a780d93.0
-   +7f3d5d1d.0
-   +7fa05551.0
-   +8160b96c.0
-   +8508e720.0
-   +865fbdf9.0
-   +878d9bca.0
-   +8cb5ee0f.0
-   +8d89cda1.0
-   +8f103249.0
-   +9046744a.0
-   +90c5a3c8.0
-   +930ac5d2.0
-   +9482e63a.0
-   +9846683b.0
-   +988a38cb.0
-   +9b46e03d.0
-   +9bf03295.0
    +9cd9d94b.0
-   +9d04f354.0
    +9e654b62.0
-   +9ef4a08a.0
-   +9f727ac7.0
-   +ACCVRAIZ1.pem
-   +AC_RAIZ_FNMT-RCM.pem
-   +AC_RAIZ_FNMT-RCM_SERVIDORES_SEGUROS.pem
-   +ANF_Secure_Server_Root_CA.pem
-   +Actalis_Authentication_Root_CA.pem
-   +Amazon_Root_CA_1.pem
-   +Amazon_Root_CA_2.pem
-   +Amazon_Root_CA_3.pem
-   +Amazon_Root_CA_4.pem
-   +Atos_TrustedRoot_Root_CA_ECC_TLS_2021.pem
-   +Atos_TrustedRoot_Root_CA_RSA_TLS_2021.pem
-   +Autoridad_de_Certificacion_Firmaprofesional_CIF_A62634068.pem
-   +BJCA_Global_Root_CA1.pem
-   +BJCA_Global_Root_CA2.pem
-   +CA_Disig_Root_R2.pem
-   +CFCA_EV_ROOT.pem
-   +COMODO_ECC_Certification_Authority.pem
-   +COMODO_RSA_Certification_Authority.pem
-   +Certainly_Root_E1.pem
-   +Certainly_Root_R1.pem
-   +Certum_EC-384_CA.pem
-   +Certum_Trusted_Network_CA.pem
-   +Certum_Trusted_Network_CA_2.pem
-   +Certum_Trusted_Root_CA.pem
-   +D-TRUST_BR_Root_CA_1_2020.pem
-   +D-TRUST_BR_Root_CA_2_2023.pem
-   +D-TRUST_EV_Root_CA_1_2020.pem
-   +D-TRUST_EV_Root_CA_2_2023.pem
-   +D-TRUST_Root_Class_3_CA_2_2009.pem
-   +D-TRUST_Root_Class_3_CA_2_EV_2009.pem
-   +DigiCert_Assured_ID_Root_G2.pem
-   +DigiCert_Assured_ID_Root_G3.pem
-   +DigiCert_Global_Root_G2.pem
-   +DigiCert_Global_Root_G3.pem
-   +DigiCert_TLS_ECC_P384_Root_G5.pem
-   +DigiCert_TLS_RSA4096_Root_G5.pem
-   +DigiCert_Trusted_Root_G4.pem
-   +GDCA_TrustAUTH_R5_ROOT.pem
-   +GTS_Root_R1.pem
-   +GTS_Root_R3.pem
-   +GTS_Root_R4.pem
-   +GlobalSign_ECC_Root_CA_-_R4.pem
-   +GlobalSign_ECC_Root_CA_-_R5.pem
-   +GlobalSign_Root_CA_-_R3.pem
-   +GlobalSign_Root_CA_-_R6.pem
-   +GlobalSign_Root_E46.pem
-   +GlobalSign_Root_R46.pem
-   +Go_Daddy_Root_Certificate_Authority_-_G2.pem
-   +HARICA_TLS_ECC_Root_CA_2021.pem
-   +HARICA_TLS_RSA_Root_CA_2021.pem
-   +Hellenic_Academic_and_Research_Institutions_ECC_RootCA_2015.pem
-   +Hellenic_Academic_and_Research_Institutions_RootCA_2015.pem
-   +HiPKI_Root_CA_-_G1.pem
-   +Hongkong_Post_Root_CA_3.pem
-   +ISRG_Root_X1.pem
-   +ISRG_Root_X2.pem
-   +IdenTrust_Commercial_Root_CA_1.pem
-   +IdenTrust_Public_Sector_Root_CA_1.pem
-   +Izenpe.com.pem
-   +Microsec_e-Szigno_Root_CA_2009.pem
-   +Microsoft_ECC_Root_Certificate_Authority_2017.pem
-   +Microsoft_RSA_Root_Certificate_Authority_2017.pem
-   +NAVER_Global_Root_Certification_Authority.pem
-   +NetLock_Arany_=Class_Gold=_Főtanúsítvány.pem
    +OISTE_Server_Root_ECC_G1.pem
    +OISTE_Server_Root_RSA_G1.pem
-   +OISTE_WISeKey_Global_Root_GB_CA.pem
-   +OISTE_WISeKey_Global_Root_GC_CA.pem
-   +QuoVadis_Root_CA_2_G3.pem
    +SECOM_TLS_ECC_Root_CA_2024.pem
    +SECOM_TLS_RSA_Root_CA_2024.pem
-   +SSL.com_EV_Root_Certification_Authority_ECC.pem
-   +SSL.com_EV_Root_Certification_Authority_RSA_R2.pem
-   +SSL.com_Root_Certification_Authority_ECC.pem
-   +SSL.com_Root_Certification_Authority_RSA.pem
-   +SSL.com_TLS_ECC_Root_CA_2022.pem
-   +SSL.com_TLS_RSA_Root_CA_2022.pem
-   +SZAFIR_ROOT_CA2.pem
-   +Sectigo_Public_Server_Authentication_Root_E46.pem
-   +Sectigo_Public_Server_Authentication_Root_R46.pem
-   +SecureSign_Root_CA14.pem
-   +SecureSign_Root_CA15.pem
-   +Security_Communication_ECC_RootCA1.pem
-   +Security_Communication_RootCA2.pem
-   +Starfield_Root_Certificate_Authority_-_G2.pem
-   +Starfield_Services_Root_Certificate_Authority_-_G2.pem
    +SwissSign_RSA_TLS_Root_CA_2022_-_1.pem
-   +T-TeleSec_GlobalRoot_Class_2.pem
-   +T-TeleSec_GlobalRoot_Class_3.pem
-   +TUBITAK_Kamu_SM_SSL_Kok_Sertifikasi_-_Surum_1.pem
-   +TWCA_CYBER_Root_CA.pem
-   +TWCA_Global_Root_CA.pem
-   +TWCA_Root_Certification_Authority.pem
-   +Telekom_Security_TLS_ECC_Root_2020.pem
-   +Telekom_Security_TLS_RSA_Root_2023.pem
    +Telia_EC_TLS_Root_CA_v3.pem
    +Telia_RSA_TLS_Root_CA_v3.pem
-   +Telia_Root_CA_v2.pem
-   +TrustAsia_Global_Root_CA_G3.pem
-   +TrustAsia_Global_Root_CA_G4.pem
    +TrustAsia_TLS_ECC_Root_CA.pem
    +TrustAsia_TLS_RSA_Root_CA.pem
-   +TunTrust_Root_CA.pem
-   +UCA_Extended_Validation_Root.pem
-   +UCA_Global_G2_Root.pem
-   +USERTrust_ECC_Certification_Authority.pem
-   +USERTrust_RSA_Certification_Authority.pem
-   +a09a51ae.0
-   +a3418fda.0
-   +a89d74c2.0
-   +a94d09e5.0
    +b0d5255e.0
-   +b0e59380.0
-   +b433981b.0
-   +b7a5b843.0
-   +b81b93f0.0
-   +b8d25de6.0
-   +bf53fb88.0
-   +c01eb047.0
-   +c28a8a30.0
-   +ca-certificates.crt
-   +cbf06781.0
-   +cc450945.0
-   +cd58d51e.0
-   +cd8c0d63.0
-   +ce5e74ef.0
-   +certSIGN_Root_CA_G2.pem
-   +d4dae3dd.0
-   +d52c538d.0
-   +d6325660.0
-   +da0cfd1d.0
-   +dc4d6a89.0
-   +dd8e9d41.0
-   +ddcda989.0
-   +de6d66f3.0
-   +e-Szigno_Root_CA_2017.pem
    +e-Szigno_TLS_Root_CA_2023.pem
-   +e35234b1.0
-   +e73d606e.0
-   +e868b802.0
-   +ecccd8db.0
-   +ed858448.0
-   +eed8c118.0
-   +ef954a4e.0
-   +f0c70a8d.0
-   +f30dd6ad.0
    +f44703f1.0
    +faf4fe6b.0
-   +fb717492.0
-   +fc5a8f99.0
-   +fd64f3fc.0
-   +fe8a2cd8.0
-   +feffd413.0
-   +ff34af3f.0
-   +ffdd40f9.0
-   +vTrus_ECC_Root_CA.pem
-   +vTrus_Root_CA.pem
   +openssl.cnf
   +private
 ~usr
  ~bin
   +c_rehash
-  +curl
   +openssl
  ~lib
   +sasl2
@@ -462,14 +255,9 @@ export const APT_UBUNTU_24_04: AptImage = {
      +libkrb5
      +preauth
       +spake.so
-   +libbrotlicommon.so.1
    +libbrotlicommon.so.1.1.0
-   +libbrotlidec.so.1
    +libbrotlidec.so.1.1.0
-   +libbrotlienc.so.1
    +libbrotlienc.so.1.1.0
-   +libcurl.so.4
-   +libcurl.so.4.8.0
    +libgssapi_krb5.so.2
    +libgssapi_krb5.so.2.2
    +libk5crypto.so.3
@@ -484,11 +272,7 @@ export const APT_UBUNTU_24_04: AptImage = {
    +liblber.so.2.0.200
    +libldap.so.2
    +libldap.so.2.0.200
-   +libnghttp2.so.14
    +libnghttp2.so.14.26.0
-   +libpsl.so.5
-   +libpsl.so.5.3.4
-   +librtmp.so.1
    +libsasl2.so.2
    +libsasl2.so.2.0.25
    +libssh.so.4
@@ -518,148 +302,31 @@ export const APT_UBUNTU_24_04: AptImage = {
     +libscram.so
     +libscram.so.2
     +libscram.so.2.0.25
- ~local
-  ~share
-   +ca-certificates
- ~sbin
-  +update-ca-certificates
  ~share
   +ca-certificates
    +mozilla
-    +ACCVRAIZ1.crt
-    +AC_RAIZ_FNMT-RCM.crt
-    +AC_RAIZ_FNMT-RCM_SERVIDORES_SEGUROS.crt
-    +ANF_Secure_Server_Root_CA.crt
-    +Actalis_Authentication_Root_CA.crt
-    +Amazon_Root_CA_1.crt
-    +Amazon_Root_CA_2.crt
-    +Amazon_Root_CA_3.crt
-    +Amazon_Root_CA_4.crt
-    +Atos_TrustedRoot_Root_CA_ECC_TLS_2021.crt
-    +Atos_TrustedRoot_Root_CA_RSA_TLS_2021.crt
-    +Autoridad_de_Certificacion_Firmaprofesional_CIF_A62634068.crt
-    +BJCA_Global_Root_CA1.crt
-    +BJCA_Global_Root_CA2.crt
-    +CA_Disig_Root_R2.crt
-    +CFCA_EV_ROOT.crt
-    +COMODO_ECC_Certification_Authority.crt
-    +COMODO_RSA_Certification_Authority.crt
-    +Certainly_Root_E1.crt
-    +Certainly_Root_R1.crt
-    +Certum_EC-384_CA.crt
-    +Certum_Trusted_Network_CA.crt
-    +Certum_Trusted_Network_CA_2.crt
-    +Certum_Trusted_Root_CA.crt
-    +D-TRUST_BR_Root_CA_1_2020.crt
-    +D-TRUST_BR_Root_CA_2_2023.crt
-    +D-TRUST_EV_Root_CA_1_2020.crt
-    +D-TRUST_EV_Root_CA_2_2023.crt
-    +D-TRUST_Root_Class_3_CA_2_2009.crt
-    +D-TRUST_Root_Class_3_CA_2_EV_2009.crt
-    +DigiCert_Assured_ID_Root_G2.crt
-    +DigiCert_Assured_ID_Root_G3.crt
-    +DigiCert_Global_Root_G2.crt
-    +DigiCert_Global_Root_G3.crt
-    +DigiCert_TLS_ECC_P384_Root_G5.crt
-    +DigiCert_TLS_RSA4096_Root_G5.crt
-    +DigiCert_Trusted_Root_G4.crt
-    +GDCA_TrustAUTH_R5_ROOT.crt
-    +GTS_Root_R1.crt
-    +GTS_Root_R3.crt
-    +GTS_Root_R4.crt
-    +GlobalSign_ECC_Root_CA_-_R4.crt
-    +GlobalSign_ECC_Root_CA_-_R5.crt
-    +GlobalSign_Root_CA_-_R3.crt
-    +GlobalSign_Root_CA_-_R6.crt
-    +GlobalSign_Root_E46.crt
-    +GlobalSign_Root_R46.crt
-    +Go_Daddy_Root_Certificate_Authority_-_G2.crt
-    +HARICA_TLS_ECC_Root_CA_2021.crt
-    +HARICA_TLS_RSA_Root_CA_2021.crt
-    +Hellenic_Academic_and_Research_Institutions_ECC_RootCA_2015.crt
-    +Hellenic_Academic_and_Research_Institutions_RootCA_2015.crt
-    +HiPKI_Root_CA_-_G1.crt
-    +Hongkong_Post_Root_CA_3.crt
-    +ISRG_Root_X1.crt
-    +ISRG_Root_X2.crt
-    +IdenTrust_Commercial_Root_CA_1.crt
-    +IdenTrust_Public_Sector_Root_CA_1.crt
-    +Izenpe.com.crt
-    +Microsec_e-Szigno_Root_CA_2009.crt
-    +Microsoft_ECC_Root_Certificate_Authority_2017.crt
-    +Microsoft_RSA_Root_Certificate_Authority_2017.crt
-    +NAVER_Global_Root_Certification_Authority.crt
-    +NetLock_Arany_=Class_Gold=_Főtanúsítvány.crt
     +OISTE_Server_Root_ECC_G1.crt
     +OISTE_Server_Root_RSA_G1.crt
-    +OISTE_WISeKey_Global_Root_GB_CA.crt
-    +OISTE_WISeKey_Global_Root_GC_CA.crt
-    +QuoVadis_Root_CA_2_G3.crt
     +SECOM_TLS_ECC_Root_CA_2024.crt
     +SECOM_TLS_RSA_Root_CA_2024.crt
-    +SSL.com_EV_Root_Certification_Authority_ECC.crt
-    +SSL.com_EV_Root_Certification_Authority_RSA_R2.crt
-    +SSL.com_Root_Certification_Authority_ECC.crt
-    +SSL.com_Root_Certification_Authority_RSA.crt
-    +SSL.com_TLS_ECC_Root_CA_2022.crt
-    +SSL.com_TLS_RSA_Root_CA_2022.crt
-    +SZAFIR_ROOT_CA2.crt
-    +Sectigo_Public_Server_Authentication_Root_E46.crt
-    +Sectigo_Public_Server_Authentication_Root_R46.crt
-    +SecureSign_Root_CA14.crt
-    +SecureSign_Root_CA15.crt
-    +Security_Communication_ECC_RootCA1.crt
-    +Security_Communication_RootCA2.crt
-    +Starfield_Root_Certificate_Authority_-_G2.crt
-    +Starfield_Services_Root_Certificate_Authority_-_G2.crt
     +SwissSign_RSA_TLS_Root_CA_2022_-_1.crt
-    +T-TeleSec_GlobalRoot_Class_2.crt
-    +T-TeleSec_GlobalRoot_Class_3.crt
-    +TUBITAK_Kamu_SM_SSL_Kok_Sertifikasi_-_Surum_1.crt
-    +TWCA_CYBER_Root_CA.crt
-    +TWCA_Global_Root_CA.crt
-    +TWCA_Root_Certification_Authority.crt
-    +Telekom_Security_TLS_ECC_Root_2020.crt
-    +Telekom_Security_TLS_RSA_Root_2023.crt
     +Telia_EC_TLS_Root_CA_v3.crt
     +Telia_RSA_TLS_Root_CA_v3.crt
-    +Telia_Root_CA_v2.crt
-    +TrustAsia_Global_Root_CA_G3.crt
-    +TrustAsia_Global_Root_CA_G4.crt
     +TrustAsia_TLS_ECC_Root_CA.crt
     +TrustAsia_TLS_RSA_Root_CA.crt
-    +TunTrust_Root_CA.crt
-    +UCA_Extended_Validation_Root.crt
-    +UCA_Global_G2_Root.crt
-    +USERTrust_ECC_Certification_Authority.crt
-    +USERTrust_RSA_Certification_Authority.crt
-    +certSIGN_Root_CA_G2.crt
-    +e-Szigno_Root_CA_2017.crt
     +e-Szigno_TLS_Root_CA_2023.crt
-    +vTrus_ECC_Root_CA.crt
-    +vTrus_Root_CA.crt
   ~doc
    +ca-certificates
     +changelog.gz
-    +copyright
-    +examples
-     +ca-certificates-local
-      +debian
-       +copyright
-       +source
-      +local
    +curl
     +changelog.Debian.gz
-    +copyright
    +krb5-locales
     +changelog.Debian.gz
     +copyright
    +libbrotli1
     +changelog.Debian.gz
-    +copyright
    +libcurl4t64
     +changelog.Debian.gz
-    +copyright
    +libgssapi-krb5-2
     +changelog.Debian.gz
     +copyright
@@ -683,13 +350,10 @@ export const APT_UBUNTU_24_04: AptImage = {
     +copyright
    +libnghttp2-14
     +changelog.Debian.gz
-    +copyright
    +libpsl5t64
     +changelog.Debian.gz
-    +copyright
    +librtmp1
     +changelog.Debian.gz
-    +copyright
    +libsasl2-2
     +changelog.Debian.gz
     +copyright
@@ -709,8 +373,6 @@ export const APT_UBUNTU_24_04: AptImage = {
     +copyright
    +publicsuffix
     +changelog.Debian.gz
-    +copyright
-    +examples
   ~lintian
    ~overrides
     +libbrotli1
@@ -721,13 +383,8 @@ export const APT_UBUNTU_24_04: AptImage = {
     +libpsl5t64
     +libssh-4
     +openssl
-  +publicsuffix
-   +effective_tld_names.dat
-   +public_suffix_list.dafsa
-   +public_suffix_list.dat
   +zsh
    +vendor-completions
-    +_curl
 ~var
  ~cache
   ~debconf
@@ -735,34 +392,11 @@ export const APT_UBUNTU_24_04: AptImage = {
    +config.dat-old
    ~templates.dat
    +templates.dat-old
-  ~ldconfig
-   ~aux-cache
  ~lib
-  ~apt
-   ~extended_states
   ~dpkg
    ~info
-    +ca-certificates.config
-    +ca-certificates.list
-    +ca-certificates.md5sums
-    +ca-certificates.postinst
-    +ca-certificates.postrm
-    +ca-certificates.templates
-    +ca-certificates.triggers
-    +curl.list
-    +curl.md5sums
     +krb5-locales.list
     +krb5-locales.md5sums
-    +libbrotli1:amd64.list
-    +libbrotli1:amd64.md5sums
-    +libbrotli1:amd64.shlibs
-    +libbrotli1:amd64.symbols
-    +libbrotli1:amd64.triggers
-    +libcurl4t64:amd64.list
-    +libcurl4t64:amd64.md5sums
-    +libcurl4t64:amd64.shlibs
-    +libcurl4t64:amd64.symbols
-    +libcurl4t64:amd64.triggers
     +libgssapi-krb5-2:amd64.list
     +libgssapi-krb5-2:amd64.md5sums
     +libgssapi-krb5-2:amd64.postinst
@@ -798,21 +432,6 @@ export const APT_UBUNTU_24_04: AptImage = {
     +libldap2:amd64.shlibs
     +libldap2:amd64.symbols
     +libldap2:amd64.triggers
-    +libnghttp2-14:amd64.list
-    +libnghttp2-14:amd64.md5sums
-    +libnghttp2-14:amd64.shlibs
-    +libnghttp2-14:amd64.symbols
-    +libnghttp2-14:amd64.triggers
-    +libpsl5t64:amd64.list
-    +libpsl5t64:amd64.md5sums
-    +libpsl5t64:amd64.shlibs
-    +libpsl5t64:amd64.symbols
-    +libpsl5t64:amd64.triggers
-    +librtmp1:amd64.list
-    +librtmp1:amd64.md5sums
-    +librtmp1:amd64.shlibs
-    +librtmp1:amd64.symbols
-    +librtmp1:amd64.triggers
     +libsasl2-2:amd64.list
     +libsasl2-2:amd64.md5sums
     +libsasl2-2:amd64.shlibs
@@ -834,23 +453,14 @@ export const APT_UBUNTU_24_04: AptImage = {
     +openssl.list
     +openssl.md5sums
     +openssl.postinst
-    +publicsuffix.list
-    +publicsuffix.md5sums
-   ~lock
-   ~status
    +status-old
-   ~triggers
-    ~Lock
-    +update-ca-certificates
-    +update-ca-certificates-fresh
  ~log
   ~apt
-   ~eipp.log.xz
-   ~history.log
    +term.log
-  ~dpkg.log
 `,
-    'iputils-ping': `
+    ],
+    'iputils-ping': [
+      `
 ~etc
  ~pam.d
   ~common-account
@@ -932,6 +542,7 @@ export const APT_UBUNTU_24_04: AptImage = {
    +term.log
   ~dpkg.log
 `,
+    ],
   },
   versions: { curl: '8.5.0-2ubuntu10.18', 'iputils-ping': '3:20240117-1ubuntu0.1' },
   curlVersion: [

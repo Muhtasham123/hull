@@ -283,6 +283,29 @@ This file is the single source for every color, size and font. Components never 
   text-align: left;
   vertical-align: top;
 }
+
+/* A question that opens to show its answer. */
+.prose details {
+  border-top: 1px solid var(--color-line);
+}
+
+.prose details + details {
+  margin-top: 0;
+}
+
+.prose details:last-of-type {
+  border-bottom: 1px solid var(--color-line);
+}
+
+.prose summary {
+  padding: 0.75rem 0 0.75rem 1.25rem;
+  text-indent: -1.25rem;
+  cursor: pointer;
+}
+
+.prose details > :not(summary) {
+  padding: 0 0 1rem 1.25rem;
+}
 ```
 
 ## 3. Color rules
@@ -315,6 +338,8 @@ This file is the single source for every color, size and font. Components never 
 | Volume | `volume` | Cylinder | `Database` |
 | Network | `network` | Horizontal rail that containers plug into | `Network` |
 | Registry | `registry` | Hexagon | `Warehouse` |
+| Process | none: `line-strong` outline | Flat bar | `Activity` |
+| Kernel | none: `muted` outline | Wide bar under everything | `Cpu` |
 
 Two pairs share a color: volume with warning, network with success. That is safe because warnings and successes only appear in the shell and in messages, always with a word or icon.
 

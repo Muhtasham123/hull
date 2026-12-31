@@ -1,8 +1,8 @@
 import { formatDecimalSize } from '@/engine';
 import type { Container, Image, Machine } from '@/engine';
 import type { Box, MoreMarker, SceneEdge, SceneGraph, SceneNode } from '../visualizer-types';
+import type { FullFocus, Scene } from './build-scene';
 import { describeStatus } from './describe-container';
-import type { IncomingImage } from './incoming-image';
 import { containerNodeId, imageNodeId, layerNodeId, writableLayerNodeId } from './object-ids';
 import { blankNode, SCENE_HEIGHT, SCENE_WIDTH } from './scene-parts';
 import { CONTAINERS_OF_IMAGE_CAPACITY } from './slots';
@@ -35,12 +35,9 @@ interface Plate {
   status: string | null;
 }
 
-export function buildLayers(
-  machine: Machine,
-  image: Image | null,
-  containerSlots: SlotMap,
-  incoming: IncomingImage | null,
-): SceneGraph {
+export const LAYERS_SCENE: Scene = { id: 'layers', build: buildLayers };
+
+function buildLayers(machine: Machine, { slots, imageId, incoming }: FullFocus): SceneGraph {
   if (incoming !== null) {
     const plates = incoming.layers.map((layer) => ({
       digest: layer.digest,
@@ -52,10 +49,11 @@ export function buildLayers(
     const summary = `${countOf(plates.length, 'layer')} of ${String(incoming.totalLayers)} downloaded`;
     return createGraph(stack.nodes, [], stack.markers, summary);
   }
-  if (image === null) {
+  const image = machine.images[imageId ?? ''] ?? Object.values(machine.images).at(-1);
+  if (image === undefined) {
     return createGraph([], [], [], 'No image yet');
   }
-  return buildImage(machine, image, containerSlots);
+  return buildImage(machine, image, slots.containersOfImage);
 }
 
 function buildImage(machine: Machine, image: Image, containerSlots: SlotMap): SceneGraph {

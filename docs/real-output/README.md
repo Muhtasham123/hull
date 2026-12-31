@@ -23,6 +23,7 @@ These files are the ground truth for the simulated shell. They were recorded by 
 | [17-package-files.md](17-package-files.md) | The long `docker diff` lists after `apt-get update` and `apt-get install` |
 | [18-container-shells.md](18-container-shells.md) | Variables, `export`, `env` and `cd` in the shell of every catalogue image, typed and with `sh -c`; every command each image has |
 | [19-live-screens.md](19-live-screens.md) | Screens that keep changing: `docker stats`, `top`, `docker logs -f`; the question of prune and its answers; Ctrl+D; Ctrl+C in a pull and a stop |
+| [20-uname.md](20-uname.md) | `uname` and its options in an image of each kind |
 
 ## Oddities to know before copying
 

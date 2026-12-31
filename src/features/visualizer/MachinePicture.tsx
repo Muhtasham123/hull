@@ -5,7 +5,7 @@ import { EdgeView } from './nodes/EdgeView';
 import { NodeView } from './nodes/NodeView';
 import { SceneText } from './nodes/SceneText';
 import { measureText } from './scenes/fit-text';
-import { HOST_FRAME, HOST_LABEL } from './scenes/overview';
+import { HOST_FRAME, HOST_LABEL, OWN_PROCESSES_LABEL } from './scenes/host-frame';
 import { findRoute } from './scenes/routes';
 import type { MoreMarker, SceneGraph } from './visualizer-types';
 
@@ -25,6 +25,13 @@ export function MachinePicture({ graph, motions }: MachinePictureProps) {
         className="block w-full"
       >
         {graph.sceneId === 'overview' && <HostFrame />}
+        {graph.sceneId === 'kernel' && (
+          <SceneText
+            text={OWN_PROCESSES_LABEL.text}
+            box={OWN_PROCESSES_LABEL}
+            colorClass="fill-muted"
+          />
+        )}
         {graph.edges.map((edge) => (
           <EdgeView
             key={edge.id}

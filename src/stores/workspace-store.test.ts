@@ -230,9 +230,15 @@ describe('the finished lines', () => {
     store().applyAllSteps();
     run('docker inspect nothing');
     expect(store().commandRecords).toEqual([
-      { line: 'docker ps', exitCode: 0 },
-      { line: 'docker inspect nothing', exitCode: 1 },
+      { line: 'docker ps', exitCode: 0, isOnHost: true },
+      { line: 'docker inspect nothing', exitCode: 1, isOnHost: true },
     ]);
+  });
+
+  it('say whether they were typed inside a container', () => {
+    run('docker run -it alpine');
+    run('uname -r');
+    expect(store().commandRecords.map(({ isOnHost }) => isOnHost)).toEqual([true, false]);
   });
 
   it('get the exit code of Ctrl+C', () => {
@@ -240,7 +246,9 @@ describe('the finished lines', () => {
     store().applyNextStep();
     store().interrupt();
     store().applyAllSteps();
-    expect(store().commandRecords).toEqual([{ line: 'docker pull nginx', exitCode: 130 }]);
+    expect(store().commandRecords).toEqual([
+      { line: 'docker pull nginx', exitCode: 130, isOnHost: true },
+    ]);
   });
 });
 

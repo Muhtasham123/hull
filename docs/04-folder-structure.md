@@ -20,6 +20,8 @@ hull/
 ├── vitest.config.ts
 ├── playwright.config.ts
 │
+├── scripts/                         Checks of the built site: check-page-size.ts
+│
 ├── public/
 │   ├── _headers                     Response headers for the host
 │   ├── favicon.svg
@@ -68,6 +70,7 @@ hull/
 │   │   ├── lab-types.ts             LabDefinition, LabTask
 │   │   ├── load-lab.ts              Finds and loads a lab by ID
 │   │   ├── find-done-tasks.ts
+│   │   ├── read-history.ts          For tasks that leave no trace: which commands were typed
 │   │   ├── solve-lab.ts             Runs a lab's solution, for tests
 │   │   ├── lab-solutions.test.ts    Proves every lab can be solved
 │   │   ├── fixtures/                Reusable starting machines
@@ -133,15 +136,15 @@ hull/
 │   │   ├── visualizer/
 │   │   │   ├── MachineView.tsx      The picture, and ObjectList.tsx: the same objects as words
 │   │   │   ├── follow-playback.ts   Turns the shown step into a picture and its motions
-│   │   │   ├── scenes/              build-scene.ts, overview.ts, layers.ts, slots.ts, routes.ts ...
-│   │   │   ├── cues/                cues-for-event.ts, schedule-cues.ts, motion-settings.ts
+│   │   │   ├── scenes/              overview-scene.ts, layers-scene.ts ..., load-scene.ts, build-scene.ts, slots.ts, routes.ts
+│   │   │   ├── cues/                cues-for-event.ts, schedule-cues.ts, motion-settings.ts, find-scene-with-news.ts
 │   │   │   ├── motions/             What travels, fades and is outlined
 │   │   │   ├── nodes/               NodeView.tsx draws every kind; node-style.ts has the shapes and colors
 │   │   │   ├── inspector/           Details of the selected object
 │   │   │   └── testing/             Machines for the tests
 │   │   ├── editor/                  File tabs and CodeMirror
 │   │   ├── lab/                     Task list, hints, reset
-│   │   ├── progress/                Continue button, lesson marks, notice when nothing is saved, export and import
+│   │   ├── progress/                Continue button, lesson marks, finishing by reading, notice when nothing is saved, export and import
 │   │   └── settings/                Connects the settings dialog to the store
 │   │
 │   ├── components/                  Small shared pieces with no app knowledge
@@ -162,6 +165,7 @@ hull/
     ├── setup-ui.ts
     └── e2e/
         ├── first-container.spec.ts
+        ├── module-1.spec.ts         Every lesson of the module, in order
         ├── accessibility.spec.ts
         └── no-javascript.spec.ts
 ```

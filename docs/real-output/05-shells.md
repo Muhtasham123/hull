@@ -2786,3 +2786,30 @@ student@hull:~$ echo $?
 student@hull:~$ exit
 [exit 0]
 ```
+
+## Writing where bash cannot open the file
+
+Recorded on 31 December 2026 from GNU bash 5.2.26(1)-release (x86_64-pc-msys), the bash of Git for Windows, not from the Ubuntu container above. Ubuntu 24.04 has bash 5.2 too, and bash writes these messages by itself. `notes` is a folder and `list.txt` a file, in the folder where the lines were typed.
+
+## `bash --norc -i`
+
+```text
+bash-5.2$ echo hi > nofolder/list.txt
+bash: nofolder/list.txt: No such file or directory
+bash-5.2$ echo "exit $?"
+exit 1
+bash-5.2$ echo hi > notes
+bash: notes: Is a directory
+bash-5.2$ echo "exit $?"
+exit 1
+bash-5.2$ echo hi >> nofolder/list.txt
+bash: nofolder/list.txt: No such file or directory
+bash-5.2$ echo hi > list.txt/x
+bash: list.txt/x: Not a directory
+bash-5.2$ echo hi > nofolder/list.txt && echo no
+bash: nofolder/list.txt: No such file or directory
+bash-5.2$ echo a | cat > nofolder/a; echo "exit $?"
+bash: nofolder/a: No such file or directory
+exit 1
+[exit 0]
+```

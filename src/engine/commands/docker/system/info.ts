@@ -1,3 +1,4 @@
+import { HOST_KERNEL } from '../../../behaviours/host-kernel';
 import { createId } from '../../../format/id';
 import { formatBinarySize } from '../../../format/size';
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
@@ -94,7 +95,7 @@ function infoLines(machine: Machine): string[] {
     ' Security Options:',
     '  seccomp',
     '   Profile: builtin',
-    ' Kernel Version: 6.18.44-fc-v5796',
+    ` Kernel Version: ${HOST_KERNEL.release}`,
     ' Operating System: Ubuntu 24.04.5 LTS',
     ' OSType: linux',
     ' Architecture: x86_64',

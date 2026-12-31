@@ -1,7 +1,9 @@
 // @vitest-environment node
 import { buildScene } from '../scenes/build-scene';
+import { loadScene } from '../scenes/load-scene';
 import { addVolumes, findContainer } from '../testing/make-machines';
 import { LinePlayer, machineAfter } from '../testing/play-lines';
+import { BUILT_SCENES } from '../visualizer-types';
 import { describeObject } from './describe-object';
 import type { ObjectDetails } from './describe-object';
 
@@ -13,8 +15,8 @@ function factsOf(details: ObjectDetails | null): Record<string, string> {
 }
 
 describe('describeObject', () => {
-  it.each(['overview', 'layers'] as const)('knows every object of the %s scene', (sceneId) => {
-    const unknown = buildScene(machine, sceneId)
+  it.each(BUILT_SCENES)('knows every object of the %s scene', async (sceneId) => {
+    const unknown = buildScene(machine, await loadScene(sceneId))
       .nodes.filter(({ id }) => describeObject(id, machine) === null)
       .map(({ label }) => label);
 
