@@ -105,7 +105,9 @@ for (const [name, hands] of [
   });
 }
 
-test('shows the shared layer without scrolling in a small window', async ({ page }) => {
+test('shows the shared layer and a new container without scrolling in a small window', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto('/learn/images/layers');
   const lesson = new LessonPage(page);
@@ -118,6 +120,9 @@ test('shows the shared layer without scrolling in a small window', async ({ page
   ).toBeInViewport({
     ratio: 0.95,
   });
+
+  await lesson.shell.run('docker run --name sheet alpine:3.24 touch /note.txt', ANY_PROMPT);
+  await expect(lesson.machine.container('sheet')).toBeInViewport({ ratio: 0.95 });
 });
 
 test.describe('on a phone', () => {

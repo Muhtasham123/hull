@@ -40,9 +40,9 @@ describe('findScrollTop', () => {
     expect(findScrollTop(same, scene([plate('lowest', 600)]), TOP_PART)).toBeNull();
   });
 
-  it('stays when the news is taller than the visible part', () => {
-    const after = scene([plate('highest', 0), plate('lowest', 600)]);
-    expect(findScrollTop(scene([]), after, TOP_PART)).toBeNull();
+  it('shows news that is too tall from its top, where a new container is', () => {
+    const after = scene([plate('container', 6), plate('lowest', 600)]);
+    expect(findScrollTop(scene([]), after, { top: 320, height: 400 })).toBe(6);
   });
 
   it('shows the objects of another scene when it opens', () => {

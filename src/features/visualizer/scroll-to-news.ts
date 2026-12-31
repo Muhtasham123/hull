@@ -8,7 +8,8 @@ export interface VisiblePart {
 
 /**
  * Where the visible part must start to show what is new, moved as little as possible.
- * Null when it can stay: nothing is new, all of it shows already, or it is too tall to fit.
+ * News that is too tall to fit shows from its top, where the containers are. Null when the
+ * visible part can stay: nothing is new, or all of it shows already.
  */
 export function findScrollTop(
   before: SceneGraph,
@@ -21,10 +22,7 @@ export function findScrollTop(
   }
   const top = Math.min(...news.map((box) => box.y));
   const bottom = Math.max(...news.map((box) => box.y + box.height));
-  if (bottom - top > visible.height) {
-    return null;
-  }
-  if (top < visible.top) {
+  if (top < visible.top || bottom - top > visible.height) {
     return top;
   }
   return bottom > visible.top + visible.height ? bottom - visible.height : null;
