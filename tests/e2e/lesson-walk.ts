@@ -17,8 +17,8 @@ export interface LessonWalk {
 }
 
 export const ANY_PROMPT = /^student@hull:~\S*\$$/;
-/** What "docker image prune" asks before it removes anything. */
-const QUESTION = /\[y\/N\]$/;
+/** The end of "[y/N]", which "docker image prune" asks. On a phone it can start a row earlier. */
+const QUESTION = /N\]$/;
 
 function doesAsk(command: string): boolean {
   return command === 'docker image prune';
