@@ -212,6 +212,7 @@ Phase 4 draws the part that module 1 needs. Phase 9 adds a box per namespace and
 - The two rules above need the slots as an input of `buildScene`: a machine alone does not say which slots were freed. `SlotHistory` keeps the slots of each snapshot, so looking back shows every object where it was. The same machine with the same slots always gives the same picture. After a reload the slots are given out again by creation time.
 - Slot order is by creation time.
 - With more than 12 containers, the rest collapse into "+4 more", which opens a list.
+- In a low room the picture scrolls. When a step changes something outside the visible part, the picture moves up or down as little as needed to show it. It never moves sideways by itself.
 - Labels never overlap. Long names are cut in the middle, with the full name in the inspector.
 
 ## 6. Playback controls

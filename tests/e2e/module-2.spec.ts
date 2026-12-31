@@ -1,5 +1,13 @@
-import { test } from '@playwright/test';
-import { expectAllDone, finishOnPhone, KEYBOARD, MOUSE, walkThrough } from './lesson-walk';
+import { expect, test } from '@playwright/test';
+import { LessonPage } from './lesson-page';
+import {
+  ANY_PROMPT,
+  expectAllDone,
+  finishOnPhone,
+  KEYBOARD,
+  MOUSE,
+  walkThrough,
+} from './lesson-walk';
 import type { LessonWalk } from './lesson-walk';
 
 const LESSONS: readonly LessonWalk[] = [
@@ -96,6 +104,21 @@ for (const [name, hands] of [
     await expectAllDone(page, LESSONS);
   });
 }
+
+test('shows the shared layer without scrolling in a small window', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto('/learn/images/layers');
+  const lesson = new LessonPage(page);
+  await lesson.shell.waitForPrompt();
+  await lesson.shell.input.focus();
+  await lesson.shell.run('docker pull alpine:3.24', ANY_PROMPT);
+  await lesson.shell.run('docker pull nginx:alpine', ANY_PROMPT);
+  await expect(
+    lesson.machine.objects.getByRole('button', { name: /shared, 9\.09MB/ }),
+  ).toBeInViewport({
+    ratio: 0.95,
+  });
+});
 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 360, height: 740 } });
