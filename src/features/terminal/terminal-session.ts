@@ -20,16 +20,20 @@ const RESTORED_NOTE: OutputLine = {
   hasNewline: true,
 };
 
+/** A command from the lesson text, among the keys that wait for the prompt. */
+interface InsertedLine {
+  kind: 'inserted-line';
+  line: string;
+}
+
 /** Who gets the keys now. */
 type KeyReceiver = 'prompt' | 'question' | 'live-view' | 'nobody';
 
 export class TerminalSession {
   private readonly writer = new ScreenWriter();
   private readonly promptLine: PromptLine;
-  /** Keys pressed while a command runs. The shell reads them when it is ready again. */
-  private waitingKeys: EditorKey[] = [];
-  /** A command from the lesson text that came while the prompt was away. */
-  private lineToInsert: string | null = null;
+  /** What came while the prompt was away. The shell reads it in the same order later. */
+  private waitingInput: (EditorKey | InsertedLine)[] = [];
   private isResizing = false;
   private lastBatchNumber = 0;
   private shellCount = 1;
@@ -64,10 +68,9 @@ export class TerminalSession {
    */
   insertLine(line: string): boolean {
     if (this.keyReceiver() !== 'prompt') {
-      this.lineToInsert = line;
+      this.waitingInput.push({ kind: 'inserted-line', line });
       return false;
     }
-    this.lineToInsert = null;
     this.promptLine.replaceLine(line);
     return true;
   }
@@ -129,12 +132,13 @@ export class TerminalSession {
 
   private keepForLater(key: EditorKey): void {
     if (key.kind !== 'interrupt') {
-      this.waitingKeys.push(key);
+      this.waitingInput.push(key);
       this.echoWhileAttached(key);
       return;
     }
-    // As in a real terminal, Ctrl+C also throws away what was typed ahead.
-    this.waitingKeys = [];
+    // As in a real terminal, Ctrl+C also throws away what was typed ahead. A command from the
+    // lesson text stays: the student may press Ctrl+C to get the prompt it waits for.
+    this.waitingInput = this.waitingInput.filter(({ kind }) => kind === 'inserted-line');
     if (this.isResizing || store().hasCrashed) {
       return;
     }
@@ -164,10 +168,7 @@ export class TerminalSession {
     if (!this.promptLine.isShown) {
       this.promptLine.show();
     }
-    this.readWaitingKeys();
-    if (this.lineToInsert !== null) {
-      this.insertLine(this.lineToInsert);
-    }
+    this.readWaitingInput();
   }
 
   private printNewOutput(): void {
@@ -187,11 +188,15 @@ export class TerminalSession {
     this.shellCount = count;
   }
 
-  private readWaitingKeys(): void {
-    const keys = this.waitingKeys;
-    this.waitingKeys = [];
-    for (const key of keys) {
-      this.receiveKey(key);
+  private readWaitingInput(): void {
+    const waiting = this.waitingInput;
+    this.waitingInput = [];
+    for (const input of waiting) {
+      if (input.kind === 'inserted-line') {
+        this.insertLine(input.line);
+      } else {
+        this.receiveKey(input);
+      }
     }
   }
 }
