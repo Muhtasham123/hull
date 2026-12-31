@@ -168,6 +168,8 @@ Components available in every lesson without importing:
 |---|---|
 | `<CommandBlock command="..." />` | A command to run. Inserts at the prompt. With `isLocal`, for the student's own computer, it can only be copied. |
 | `<Output lines={["...", "..."]} />` | Output to discuss, one text in double quotes per line. In a longer text, MDX would take away the spaces at the start of the lines. A test checks that the commands of the lesson print it, line for line. |
+| `<Output isTable lines={["..."]} />` | A table that must keep its columns. It scrolls sideways where it is too wide |
+| `<Output olderDocker lines={["..."]} />` | A table that only older Docker versions print. The page puts a note above it that says so. Its values must be those that `docker images --format table` prints on the machine of the lesson, and a test checks that |
 | `<Callout kind="note / careful / mistake">` | A short aside. At most two per lesson. |
 | `<Compare leftTitle="..." rightTitle="...">` | Two things side by side, in the slots `left` and `right` |
 | `<Term id="image">image</Term>` | Glossary definition. Once per term, where it first appears |
