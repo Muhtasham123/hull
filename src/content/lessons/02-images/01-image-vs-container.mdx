@@ -58,14 +58,15 @@ Look for the file in a second container from the same image:
 <Output lines={["ls: /note.txt: No such file or directory"]} />
 
 The file is not there. Look at the picture: there is one image on the right, and there are two
-containers in the middle. The file is in `first`, and `second` never had it.
+containers in the middle. On a phone, move the picture sideways to see all of it. The file is in
+`first`, and `second` never had it.
 
 ## How it works
 
 ### Ask for the list
 
-`docker ps` lists containers. By itself it shows only the running ones. With `-a`, for "all", it
-shows the stopped ones too:
+`docker ps` lists containers. By itself it shows only the running ones. The option
+`-a`, for "all", shows the stopped ones too:
 
 <CommandBlock command="docker ps -a" />
 

@@ -17,14 +17,15 @@ Nobody made a mistake. The name stayed the same, but in between it was given to 
 
 ## The idea
 
-A short name like `alpine` is only the end of a longer one. Docker fills in the rest:
+A short name like `alpine` is only a part of a longer one. Docker fills in the rest, and gets
+`docker.io/library/alpine:latest`. A full name has four parts:
 
-| Part of `docker.io/library/alpine:3.24` | What it is | If you leave it out |
+| Part | What it is | If you leave it out |
 |---|---|---|
 | `docker.io` | The <Term id="registry">registry</Term>, here Docker Hub | Docker Hub |
 | `library` | Who the image belongs to. `library` holds Docker's official images | `library` |
 | `alpine` | The <Term id="repository">repository</Term>: all versions of one image | You must always write it |
-| `3.24` | The <Term id="tag">tag</Term>, which picks one version | `latest` |
+| `latest` | The <Term id="tag">tag</Term>, which picks one version | `latest` |
 
 A tag is a label, like a sticker on a box. Somebody can take it off and put it on another box.
 

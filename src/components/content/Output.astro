@@ -22,7 +22,7 @@ const keepsColumns = isTable || olderDocker;
   </p>
 )}
 <pre
-  class:list={['output', { table: keepsColumns }]}
+  class:list={['output', { 'keeps-columns': keepsColumns }]}
   aria-label={olderDocker ? 'Output of older Docker versions' : 'Output'}
   tabindex={keepsColumns ? 0 : undefined}
 >{lines.join('\n')}</pre>
@@ -42,7 +42,8 @@ const keepsColumns = isTable || olderDocker;
     line-height: var(--text-small--line-height);
   }
 
-  .output.table {
+  /* Not the name "table": Tailwind has a class for that, which makes the box grow. */
+  .output.keeps-columns {
     /* Small enough for the list of images to fit beside the workspace at 1440 px. */
     padding-inline: 0.5rem;
     font-size: var(--text-label);
