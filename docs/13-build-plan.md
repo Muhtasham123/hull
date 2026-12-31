@@ -98,8 +98,8 @@ Every phase starts on a new branch from an up-to-date `main` and ends with a mer
 - [x] Lab loader, task list, hints, reset
 - [x] Progress and settings, saved safely
 - [ ] Kernel scene (simple version) and Network scene (one container and the host) (built: Kernel)
-- [ ] 19 lessons: modules 1 to 3 (written: module 1, five lessons)
-- [ ] Glossary terms used in them (written: those of module 1)
+- [ ] 19 lessons: modules 1 to 3 (written: modules 1 and 2, ten lessons)
+- [ ] Glossary terms used in them (written: those of modules 1 and 2)
 - [x] Journeys 1 to 7 and 10 to 13
 
 **Finished when** three people who do not know Docker finish module 1 without help.
