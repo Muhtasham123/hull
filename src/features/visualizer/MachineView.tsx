@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { ChoiceGroup } from '@/components/ui/ChoiceGroup';
@@ -48,7 +49,14 @@ export function MachineView({ onSelect }: MachineViewProps) {
   const roomRef = useRef<HTMLDivElement>(null);
   useScrollToNews(roomRef, graph);
   return (
-    <div ref={roomRef} className="@container-size h-full overflow-auto">
+    <div
+      ref={roomRef}
+      // An empty picture has nothing to scroll to, and nothing in it that Tab could reach.
+      className={clsx(
+        '@container-size h-full',
+        graph.nodes.length === 0 ? 'overflow-hidden' : 'overflow-auto',
+      )}
+    >
       {/* As wide as its height allows: the drawing is 1200 by 720. */}
       <div className="relative mx-auto w-[min(100cqw,100cqh*5/3)] min-w-148.5">
         <MachinePicture graph={graph} motions={motions} />
