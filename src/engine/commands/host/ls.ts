@@ -37,9 +37,6 @@ interface Operand {
   entry: ExistingFileEntry;
 }
 
-/** GNU ls exits with 2 when a name it was given does not exist. */
-const MISSING_OPERAND_EXIT_CODE = 2;
-
 export const lsCommand: ShellCommand = {
   name: 'ls',
   plan: (words, context) => {
@@ -74,8 +71,9 @@ function planListing(
       return planUnsupported(context.machine, `ls ${typed}`);
     }
     if (found.kind === 'missing') {
-      output.error(`ls: cannot access '${typed}': No such file or directory`);
-      exitCode = MISSING_OPERAND_EXIT_CODE;
+      const missing = describeMissing(typed, context);
+      output.error(missing.text);
+      exitCode = missing.exitCode;
       continue;
     }
     const operand = { typed, path, entry: found.entry };
@@ -106,6 +104,16 @@ function planListing(
   });
 
   return planShellResult(context.machine, { output, exitCode, title: 'List files' });
+}
+
+/** What each kind of ls says about a name that does not exist. */
+function describeMissing(
+  typed: string,
+  { tools }: ShellCommandContext,
+): { text: string; exitCode: number } {
+  return tools === 'busybox'
+    ? { text: `ls: ${typed}: No such file or directory`, exitCode: 1 }
+    : { text: `ls: cannot access '${typed}': No such file or directory`, exitCode: 2 };
 }
 
 function printFiles(

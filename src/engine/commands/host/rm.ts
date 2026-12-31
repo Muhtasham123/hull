@@ -15,6 +15,7 @@ export const rmCommand: ShellCommand = {
     const isForced = flags.has('f');
     const changes = new FileChanges(context);
     const output = new ShellOutput();
+    const isBusyBox = context.tools === 'busybox';
     let exitCode = 0;
     for (const typed of operands) {
       const path = changes.resolve(typed);
@@ -24,13 +25,18 @@ export const rmCommand: ShellCommand = {
       const entry = changes.find(path);
       if (entry === null) {
         if (!isForced) {
-          output.error(`rm: cannot remove '${typed}': No such file or directory`);
+          const cannot = isBusyBox ? "can't" : 'cannot';
+          output.error(`rm: ${cannot} remove '${typed}': No such file or directory`);
           exitCode = 1;
         }
         continue;
       }
       if (entry.kind === 'directory' && !isRecursive) {
-        output.error(`rm: cannot remove '${typed}': Is a directory`);
+        output.error(
+          isBusyBox
+            ? `rm: '${typed}' is a directory`
+            : `rm: cannot remove '${typed}': Is a directory`,
+        );
         exitCode = 1;
         continue;
       }

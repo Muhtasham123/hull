@@ -37,7 +37,8 @@ function planMakeDirectories(
       return planUnsupported(context.machine, `mkdir ${typed}`);
     }
     if (problem !== null) {
-      output.error(`mkdir: cannot create directory '${typed}': ${problem}`);
+      const cannot = context.tools === 'busybox' ? "can't" : 'cannot';
+      output.error(`mkdir: ${cannot} create directory '${typed}': ${problem}`);
       exitCode = 1;
     }
   }
