@@ -84,7 +84,10 @@ Ask for the list again, without and with `-a`:
 
 <CommandBlock command="docker ps" />
 
-<Output lines={["CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES"]} />
+<Output
+  isTable
+  lines={["CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES"]}
+/>
 
 <CommandBlock command="docker ps -a" />
 

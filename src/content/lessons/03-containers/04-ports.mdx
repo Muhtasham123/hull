@@ -87,8 +87,8 @@ The answer is the page of nginx, as text. It is long, so here are only the first
   ]}
 />
 
-In the picture, the request goes through the door and the answer comes back the same way. Port 80 is
-now a <Term id="published-port">published port</Term>.
+In the picture, the request goes through the door and the answer comes back the same way. Port
+9000 of the computer is now a <Term id="published-port">published port</Term>.
 
 ### Ask which door it has
 
@@ -99,7 +99,7 @@ After some days you will not remember the number. `docker port` shows it:
 <Output lines={["80/tcp -> 0.0.0.0:9000"]} />
 
 Here the container comes **first**: port 80 in the container, then the arrow, then port 9000 of the
-computer. The order is the other way round than in `-p`. `tcp` is the usual way to send data to a
+computer. The order is the reverse of `-p`. `tcp` is the usual way to send data to a
 port.
 
 The column `PORTS` of `docker ps` writes it like `-p` does, with the computer first:

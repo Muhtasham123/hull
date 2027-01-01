@@ -259,6 +259,8 @@ This file is the single source for every color, size and font. Components never 
   background: var(--color-raised);
   font-family: var(--font-mono);
   font-size: 0.9em;
+  /* Without this, the font draws -- as one dash and -> as an arrow. Nobody can type those. */
+  font-variant-ligatures: none;
 }
 
 .prose pre {
@@ -267,6 +269,7 @@ This file is the single source for every color, size and font. Components never 
   border: 1px solid var(--color-line);
   font-family: var(--font-mono);
   font-size: var(--text-small);
+  font-variant-ligatures: none;
   line-height: var(--text-small--line-height);
 }
 

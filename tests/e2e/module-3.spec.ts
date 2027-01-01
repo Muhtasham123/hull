@@ -156,6 +156,20 @@ test('the picture of the ports lesson shows the doors, and which port nobody wai
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 360, height: 740 } });
 
+  test('shows every command to its end', async ({ page }) => {
+    for (const { name } of LESSONS) {
+      await page.goto(`/learn/containers/${name}`);
+      const commands = page.locator('.command-block pre');
+      await expect(commands.first()).toBeVisible();
+      const cutOff = await commands.evaluateAll((blocks) =>
+        blocks
+          .filter((block) => block.scrollWidth > block.clientWidth)
+          .map((block) => block.textContent),
+      );
+      expect(cutOff).toEqual([]);
+    }
+  });
+
   for (const walk of LESSONS) {
     test(`finishes ${walk.name}`, async ({ page }) => {
       test.slow();
