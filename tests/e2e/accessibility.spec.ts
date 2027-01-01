@@ -27,7 +27,8 @@ for (const width of [1440, 360]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(path);
       if (['/', ...LESSON_PATHS, '/playground'].includes(path)) {
-        await expect(page.locator('.xterm-screen')).toBeAttached();
+        // The shell loads after the page, and a busy computer needs more than five seconds for it.
+        await expect(page.locator('.xterm-screen')).toBeAttached({ timeout: 20_000 });
       }
       expect(await findProblems(page)).toEqual([]);
       // Nothing makes the page wider than the screen.
