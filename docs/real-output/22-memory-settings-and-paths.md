@@ -3265,3 +3265,49 @@ half
 137 false
 [exit 0]
 ```
+
+# docker cp into a folder that does not exist
+
+`web` is a running container from nginx:alpine, and `index.html` is a file on the host.
+
+## `docker cp index.html web:/usr/share/ngnix/html/index.html`
+
+```text
+Error response from daemon: Could not find the file /usr/share/ngnix/html in container web
+[exit 1]
+```
+
+## `docker cp index.html web:/usr/share/ngnix/html/`
+
+```text
+no such directory
+[exit 1]
+```
+
+## `docker cp index.html web:/usr/share/ngnix/html`
+
+```text
+Error response from daemon: Could not find the file /usr/share/ngnix in container web
+[exit 1]
+```
+
+## `docker cp index.html web:/nosuch/index.html`
+
+```text
+Error response from daemon: Could not find the file /nosuch in container web
+[exit 1]
+```
+
+## `docker cp index.html web:/usr/share/nginx/htlm/index.html`
+
+```text
+Error response from daemon: Could not find the file /usr/share/nginx/htlm in container web
+[exit 1]
+```
+
+## `docker exec web ls /usr/share/nginx`
+
+```text
+html
+[exit 0]
+```

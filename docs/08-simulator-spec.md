@@ -1451,7 +1451,7 @@ The commands above are built, but these parts of them are not. Each one gives th
 | `cd` | `cd -` |
 | A shell of Ubuntu or Debian opened as `sh` | Messages for a missing command or folder, because they count the lines typed so far |
 | Ctrl+C | While postgres still sets up its first database with a terminal, and on a program that ignores it when a restart policy is set and there is no terminal |
-| `cp` | A tar archive on stdin or stdout, a copy between two containers, a container that is waiting to restart |
+| `cp` | A tar archive on stdin or stdout, a copy between two containers, a container that is waiting to restart, a new path in a missing directory whose parent the simulator does not fully know |
 | `update` | Options other than `--memory --memory-swap --cpus --restart`, and swap limits without a memory limit |
 | `pull` | `-a`, `-q`, `--platform`, and registries other than Docker Hub |
 | `images` | Filters other than `reference` and `dangling` |

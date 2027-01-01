@@ -1111,6 +1111,7 @@ export const NGINX_ALPINE: CatalogueImage = {
     '/var',
     '/usr',
     '/usr/local/bin',
+    '/usr/share/nginx',
     '/usr/share/nginx/html',
     '/etc/nginx',
     '/etc/nginx/conf.d',
