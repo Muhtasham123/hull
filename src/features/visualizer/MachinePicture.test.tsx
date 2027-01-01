@@ -16,6 +16,7 @@ const ALL_KINDS: readonly NodeKind[] = [
   'image',
   'layer',
   'container',
+  'memory',
   'network',
   'volume',
   'host-folder',
@@ -58,6 +59,25 @@ describe('MachinePicture', () => {
   it('draws an image with one plate for each layer', () => {
     const picture = pictureOf(buildScene(machineAfter('docker pull nginx'), OVERVIEW_SCENE));
     expect(picture.querySelectorAll('[data-node^="image:"] rect')).toHaveLength(7);
+  });
+});
+
+describe('the memory bar in the picture', () => {
+  it('is filled as far as the memory is used', () => {
+    const bar = {
+      ...blankNode('bar', 'memory', 'memory'),
+      detail: '16MiB / 64MiB',
+      fullShare: 0.25,
+      x: 10,
+      y: 10,
+      width: 240,
+      height: 48,
+    };
+    const graph = { ...buildScene(machineAfter(), LAYERS_SCENE), nodes: [bar] };
+    const picture = pictureOf(graph);
+
+    expect(picture.querySelector('[data-node="bar"] rect')).toHaveAttribute('width', '60');
+    expect(picture).toHaveTextContent('16MiB / 64MiB');
   });
 });
 

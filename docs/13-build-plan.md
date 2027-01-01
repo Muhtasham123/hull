@@ -97,6 +97,7 @@ Every phase starts on a new branch from an up-to-date `main` and ends with a mer
 - [x] Content components
 - [x] Lab loader, task list, hints, reset
 - [x] Progress and settings, saved safely
+- [x] Memory bar in the Kernel scene for containers with a memory limit (moved forward from phase 9)
 - [x] Kernel scene (simple version) and Network scene (one container and the host)
 - [ ] 19 lessons: modules 1 to 3 (written: modules 1 and 2, and lessons 1 to 5 of module 3: fifteen lessons)
 - [ ] Glossary terms used in them (written: those of the fifteen lessons)
@@ -163,7 +164,7 @@ Every phase starts on a new branch from an up-to-date `main` and ends with a mer
 ## Phase 9. Advanced (release 0.5)
 
 - [ ] Remaining options: capabilities, read-only, secrets, platforms
-- [ ] Swarm commands with three simulated machines, Swarm scene, full Kernel scene
+- [ ] Swarm commands with three simulated machines, Swarm scene, full Kernel scene (namespaces and a gauge for the CPU; the memory bar was done in phase 4)
 - [ ] 11 lessons
 
 **Finished when** the final project can be completed using only hints.

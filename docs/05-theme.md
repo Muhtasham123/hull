@@ -357,6 +357,7 @@ This file is the single source for every color, size and font. Components never 
 | Port in a container | none: `line-strong` outline | Small box with its number and "open" or "closed" | none, the word says it |
 | Registry | `registry` | Hexagon | `Warehouse` |
 | Process | none: `line-strong` outline | Flat bar | `Activity` |
+| Memory of a container with a limit | `container` fill, `error` when it is full, `line-strong` outline | Flat bar, filled as far as the memory is used, with the use and the limit in words | none, the words say it |
 | Kernel | none: `muted` outline | Wide bar under everything | `Cpu` |
 
 Two pairs share a color: volume with warning, network with success. That is safe because warnings and successes only appear in the shell and in messages, always with a word or icon.

@@ -30,6 +30,11 @@ export function processNodeId(containerId: string, pid: number): string {
   return `process:${containerId}:${String(pid)}`;
 }
 
+/** The bar with the memory a container uses and may use. */
+export function memoryNodeId(containerId: string): string {
+  return `memory:${containerId}`;
+}
+
 /** The container's own layer on top of the image. */
 export function writableLayerNodeId(containerId: string): string {
   return `writable-layer:${containerId}`;

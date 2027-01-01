@@ -13,7 +13,7 @@ function eventsOf(line: string): MachineEvent[] {
 
 describe('findSceneWithNews', () => {
   it.each(BUILT_SCENES)('knows what the %s scene draws', async (sceneId) => {
-    const machine = addVolumes(machineAfter('docker run -d -p 8080:80 nginx'), 'data');
+    const machine = addVolumes(machineAfter('docker run -d -p 8080:80 --memory 64m nginx'), 'data');
     const { nodes, edges } = buildScene(machine, await loadScene(sceneId));
     const drawn = new Set([...nodes, ...edges].map(({ id }) => kindOfId(id)));
 

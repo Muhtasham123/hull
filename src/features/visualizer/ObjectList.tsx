@@ -18,6 +18,7 @@ export const KIND_NAMES: Readonly<Record<NodeKind, string>> = {
   registry: 'registry',
   internet: 'outside world',
   process: 'process',
+  memory: 'bar for',
   kernel: 'core of the system',
   'cluster-node': 'computer',
 };

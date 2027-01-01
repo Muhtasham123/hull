@@ -8,6 +8,7 @@ import {
   Folder,
   Globe,
   Layers,
+  MemoryStick,
   Monitor,
   Network,
   Server,
@@ -32,6 +33,7 @@ export const NODE_ICONS: Readonly<Record<NodeKind, LucideIcon>> = {
   registry: Warehouse,
   internet: Globe,
   process: Activity,
+  memory: MemoryStick,
   kernel: Cpu,
   'cluster-node': Server,
 };

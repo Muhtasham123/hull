@@ -1,11 +1,12 @@
 import * as m from 'motion/react-m';
 import { memo } from 'react';
+import type { ReactNode } from 'react';
 import type { Motion } from '../cues/resolve-motions';
 import { DrawnPath } from '../motions/DrawnPath';
 import { Fade } from '../motions/Fade';
 import { timing } from '../motions/timing';
 import type { SceneNode } from '../visualizer-types';
-import { isThinPlate, LayerColor, NodeContent, StatusContent } from './NodeContent';
+import { isThinPlate, LayerColor, MemoryColor, NodeContent, StatusContent } from './NodeContent';
 import { OUTLINE_CLASS } from './node-style';
 import { outlinePath } from './outline-path';
 
@@ -30,8 +31,18 @@ export const NodeView = memo(function NodeView({
 }: NodeViewProps) {
   const content = (
     <>
+      {/* Under the words, which stay easy to read. */}
+      {node.kind === 'memory' && (
+        <Filled fill={fill}>
+          <MemoryColor node={node} />
+        </Filled>
+      )}
       <NodeContent node={node} />
-      {node.kind === 'layer' && <FilledLayer node={node} fill={fill} />}
+      {node.kind === 'layer' && (
+        <Filled fill={fill}>
+          <LayerColor node={node} />
+        </Filled>
+      )}
       <ChangingStatus node={node} change={statusChange} />
     </>
   );
@@ -76,9 +87,10 @@ function ChangingStatus({
   );
 }
 
-function FilledLayer({ node, fill }: { node: SceneNode; fill: NodeViewProps['fill'] }) {
+/** A download or a full memory fills its bar from left to right. */
+function Filled({ children, fill }: { children: ReactNode; fill: NodeViewProps['fill'] }) {
   if (fill === undefined) {
-    return <LayerColor node={node} />;
+    return children;
   }
   if (fill.isWaiting) {
     return null;
@@ -90,7 +102,7 @@ function FilledLayer({ node, fill }: { node: SceneNode; fill: NodeViewProps['fil
       animate={{ scaleX: 1 }}
       transition={timing(fill, 'linear')}
     >
-      <LayerColor node={node} />
+      {children}
     </m.g>
   );
 }

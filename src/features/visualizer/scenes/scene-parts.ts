@@ -14,6 +14,7 @@ export function blankNode(id: string, kind: NodeKind, label: string): SceneNode 
     status: null,
     tone: null,
     layerCount: null,
+    fullShare: null,
     x: 0,
     y: 0,
     width: 0,
