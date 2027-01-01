@@ -234,7 +234,7 @@ function planStart(
   if (request.hasTty && isInteractiveShell(words)) {
     return openShell(builder, containerId, words);
   }
-  return builder.succeed(foregroundOf(containerId, null));
+  return builder.succeed(result.attachment ?? foregroundOf(containerId, null));
 }
 
 /** "docker run -it alpine sh": the student's terminal now talks to the shell inside. */

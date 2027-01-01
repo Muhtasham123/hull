@@ -91,6 +91,14 @@ export class LineSession {
     return printed;
   }
 
+  /** What holds the terminal after "runUntil", or null at the prompt and for a plain command. */
+  get attachment(): Attachment | null {
+    const target = this.runningLine?.target;
+    return target === undefined || target.kind === 'prompt' || target.kind === 'command'
+      ? null
+      : target;
+  }
+
   /** Ctrl+C. Without a running line it is pressed at the prompt. */
   pressControlC(): { printed: string[]; exitCode: number; goesOn: boolean } {
     const target = this.runningLine?.target ?? { kind: 'prompt' };

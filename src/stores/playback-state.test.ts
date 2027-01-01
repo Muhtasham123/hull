@@ -26,7 +26,13 @@ function createStep(step: Partial<ExecutionStep>): ExecutionStep {
 }
 
 function foreground(ignoredInterrupts: number, waitingShell: 'sh' | null = null): Attachment {
-  return { kind: 'foreground-container', containerIds: ['a'], ignoredInterrupts, waitingShell };
+  return {
+    kind: 'foreground-container',
+    containerIds: ['a'],
+    ignoredInterrupts,
+    waitingShell,
+    shownUntilMs: null,
+  };
 }
 
 describe('playing a plan', () => {

@@ -122,6 +122,7 @@ const container = z.object({
   startedAtMs: z.number().nullable(),
   finishedAtMs: z.number().nullable(),
   plannedExit: z.object({ atMs: z.number(), exitCode: z.number() }).nullable(),
+  nextRoundAtMs: z.number().nullable(),
   env: texts,
   workingDir: z.string(),
   user: z.string(),

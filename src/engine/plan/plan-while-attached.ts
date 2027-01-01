@@ -2,7 +2,7 @@ import { drawStatsFrame } from '../commands/docker/container/stats';
 import { logLineToOutput } from '../commands/docker/container/logs';
 import { drawTopFrame } from '../commands/in-container/top';
 import type { MachineEvent } from '../types/events';
-import type { Machine } from '../types/machine';
+import type { LogLine, Machine } from '../types/machine';
 import type {
   Attachment,
   CommandPlan,
@@ -53,7 +53,7 @@ function planForeground(target: ForegroundContainer, passed: PassedTime): Comman
   const [containerId = ''] = target.containerIds;
   const end = findEnd(containerId, passed.events);
   if (end === null) {
-    return null;
+    return showLoop(target, containerId, passed);
   }
   const lines = passed.events.flatMap((event) =>
     event.type === 'container.logged' && event.containerId === containerId
@@ -63,14 +63,43 @@ function planForeground(target: ForegroundContainer, passed: PassedTime): Comman
   return endWith(passed.machine, lines, end.exitCode);
 }
 
+/** An endless loop prints its new lines. Any other program printed its lines in its steps. */
+function showLoop(
+  target: ForegroundContainer,
+  containerId: string,
+  passed: PassedTime,
+): CommandPlan | null {
+  if (target.shownUntilMs === null) {
+    return null;
+  }
+  const untilMs = passed.nowMs;
+  const lines = linesBetween(passed.machine, containerId, target.shownUntilMs, untilMs);
+  return lines.length === 0
+    ? null
+    : goOnWith(
+        passed.machine,
+        lines.map((line) => logLineToOutput(line, false)),
+        { ...target, shownUntilMs: untilMs },
+      );
+}
+
+function linesBetween(
+  machine: Machine,
+  containerId: string,
+  afterMs: number,
+  untilMs: number,
+): LogLine[] {
+  const logs = machine.containers[containerId]?.logs ?? [];
+  return logs.filter((line) => line.atMs > afterMs && line.atMs <= untilMs);
+}
+
 function planFollowing(following: FollowingLogs, passed: PassedTime): CommandPlan | null {
   const { containerId, hasTimestamps, shownUntilMs } = following;
   const end = findEnd(containerId, passed.events);
   const untilMs = end?.atMs ?? passed.nowMs;
-  const logs = passed.machine.containers[containerId]?.logs ?? [];
-  const lines = logs
-    .filter((line) => line.atMs > shownUntilMs && line.atMs <= untilMs)
-    .map((line) => logLineToOutput(line, hasTimestamps));
+  const lines = linesBetween(passed.machine, containerId, shownUntilMs, untilMs).map((line) =>
+    logLineToOutput(line, hasTimestamps),
+  );
   if (end !== null) {
     return endWith(passed.machine, lines, 0);
   }

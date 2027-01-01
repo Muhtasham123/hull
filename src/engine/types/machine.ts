@@ -177,6 +177,8 @@ export interface Container {
   finishedAtMs: number | null;
   /** When and how the main process will end by itself. Null when it runs until stopped. */
   plannedExit: PlannedExit | null;
+  /** When an endless loop that is the main process starts its next round. Null without one. */
+  nextRoundAtMs: number | null;
   env: Record<string, string>;
   workingDir: string;
   user: string;

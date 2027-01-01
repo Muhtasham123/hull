@@ -64,6 +64,8 @@ export type StartResult =
       /** True when the process already ended inside this plan. */
       hasEnded: boolean;
       exitCode: number;
+      /** What an attached client shows from now on, when the program goes on by itself. */
+      attachment?: ForegroundContainer;
     }
   /** The daemon's message, without "Error response from daemon: " in front. */
   | { kind: 'failed'; daemonMessage: string; exitCode: number; hint?: string }
@@ -288,12 +290,14 @@ function addArrivingLines(
 export function foregroundOf(
   containerId: string,
   waitingShell: ForegroundContainer['waitingShell'],
+  shownUntilMs: number | null = null,
 ): ForegroundContainer {
   return {
     kind: 'foreground-container',
     containerIds: [containerId],
     ignoredInterrupts: 0,
     waitingShell,
+    shownUntilMs,
   };
 }
 
@@ -324,28 +328,21 @@ function startProgram(
   };
   // The program is planned on the machine as it finds it: with its container running.
   const machine = applyEvents(builder.machine, [started]);
-  const result = planProgram(words, {
-    machine,
-    container: requireContainer(machine, container.id),
-    nowMs: options.nowMs,
-    isTerminal: container.hasTty,
-    terminalColumns: options.terminalColumns,
-    user: container.user,
-    workingDir: container.workingDir,
-    extraEnv: {},
-    process: {
-      pid: 1,
-      parentPid: 0,
-      terminal: mainTerminalOf(container),
-      isRemembered: true,
-      listBeside: () => [],
-    },
-  });
+  const result = planMainProgram(machine, container.id, words, options);
   if (result.kind === 'unsupported') {
     return result;
   }
   if (result.kind === 'not-found') {
     return failToStart(builder, container, result.program);
+  }
+  if (result.roundMs !== undefined) {
+    return startLoop(
+      builder,
+      container.id,
+      started,
+      { ...result, roundMs: result.roundMs },
+      options,
+    );
   }
   const plannedExit = readPlannedExit(result, options.nowMs);
   builder.addStep({
@@ -361,6 +358,102 @@ function startProgram(
     return { kind: 'started', output, hasEnded: true, exitCode: plannedExit.exitCode };
   }
   return { kind: 'started', output, hasEnded: false, exitCode: 0 };
+}
+
+/** Plans the program on a machine where its container already runs. */
+function planMainProgram(
+  machine: Machine,
+  containerId: string,
+  words: readonly string[],
+  options: { nowMs: number; terminalColumns: number },
+): ProgramPlan {
+  const container = requireContainer(machine, containerId);
+  return planProgram(words, {
+    machine,
+    container,
+    nowMs: options.nowMs,
+    isTerminal: container.hasTty,
+    terminalColumns: options.terminalColumns,
+    user: container.user,
+    workingDir: container.workingDir,
+    extraEnv: {},
+    process: {
+      pid: 1,
+      parentPid: 0,
+      terminal: mainTerminalOf(container),
+      isRemembered: true,
+      listBeside: () => [],
+    },
+  });
+}
+
+type LoopingProgram = RunningProgram & { roundMs: number };
+
+/**
+ * An endless loop notes its first round at once, with the time each line will be written.
+ * plan-elapsed-time.ts plans every later round when it is due.
+ */
+function startLoop(
+  builder: PlanBuilder,
+  containerId: string,
+  started: MachineEvent,
+  program: LoopingProgram,
+  options: ProcessOptions,
+): StartResult {
+  const { nowMs } = options;
+  const lines = loopLines(program, nowMs).filter((line) => line.atMs === nowMs);
+  const attachment = foregroundOf(containerId, program.waitingShell?.shell ?? null, nowMs);
+  builder.addStep({
+    title: 'Start the process',
+    narration:
+      'The container runs an endless loop as its main process, so it never ends by itself.',
+    events: [started, ...roundEvents(containerId, program, nowMs)],
+    output: options.isAttached ? lines.map(logToOutput) : [],
+    durationMs: START_MS,
+    attachment: options.isAttached ? attachment : null,
+  });
+  return { kind: 'started', output: [], hasEnded: false, exitCode: 0, attachment };
+}
+
+/** The round of an endless loop that starts at atMs: what it does and writes, and its length. */
+export function planLoopRound(
+  machine: Machine,
+  containerId: string,
+  atMs: number,
+): { events: MachineEvent[]; roundMs: number } {
+  const container = requireContainer(machine, containerId);
+  const image = requireImage(machine, container);
+  const words = container.command.slice(image.config.entrypoint.length);
+  const options = { nowMs: atMs, terminalColumns: DEFAULT_TERMINAL_COLUMNS };
+  const result = planMainProgram(machine, containerId, words, options);
+  if (result.kind !== 'ran' || result.roundMs === undefined) {
+    throw new Error(`Container ${container.name} no longer runs its loop.`);
+  }
+  const program = { ...result, roundMs: result.roundMs };
+  return { events: roundEvents(containerId, program, atMs), roundMs: program.roundMs };
+}
+
+function roundEvents(containerId: string, program: LoopingProgram, atMs: number): MachineEvent[] {
+  return [
+    ...program.plan.steps.flatMap((step) => step.events),
+    { type: 'container.logged', containerId, lines: loopLines(program, atMs) },
+    {
+      type: 'container.round-planned',
+      containerId,
+      atMs,
+      nextRoundAtMs: atMs + program.roundMs,
+    },
+  ];
+}
+
+/** Each line with the moment its command prints it. */
+function loopLines(program: LoopingProgram, startMs: number): LogLine[] {
+  let atMs = startMs;
+  return program.plan.steps.flatMap((step) => {
+    const lines = step.output.map(({ stream, text }) => ({ atMs, stream, text }));
+    atMs += step.durationMs;
+    return lines;
+  });
 }
 
 function startWaitingShell(

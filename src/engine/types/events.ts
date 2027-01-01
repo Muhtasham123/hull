@@ -57,6 +57,13 @@ export type StateEvent =
       waitMs: number;
       nextStartAtMs: number;
     }
+  /** An endless loop, the main process, has planned its round from atMs up to nextRoundAtMs. */
+  | {
+      type: 'container.round-planned';
+      containerId: string;
+      atMs: number;
+      nextRoundAtMs: number;
+    }
   /** Programs took process IDs up to lastPid. "programs" are the ones that keep running. */
   | {
       type: 'container.programs-started';

@@ -186,6 +186,8 @@ export interface Container {
   finishedAtMs: number | null;
   /** When and how the main process will end by itself. Null when it runs until stopped. */
   plannedExit: PlannedExit | null;
+  /** When an endless loop that is the main process starts its next round. Null without one. */
+  nextRoundAtMs: number | null;
   env: Record<string, string>;
   workingDir: string;
   user: string;
@@ -404,6 +406,13 @@ export type StateEvent =
       waitMs: number;
       nextStartAtMs: number;
     }
+  /** An endless loop, the main process, has planned its round from atMs up to nextRoundAtMs. */
+  | {
+      type: 'container.round-planned';
+      containerId: string;
+      atMs: number;
+      nextRoundAtMs: number;
+    }
   /** Programs took process IDs up to lastPid. "programs" are the ones that keep running. */
   | {
       type: 'container.programs-started';
@@ -580,6 +589,11 @@ export interface ForegroundContainer {
    * now is the main process itself.
    */
   waitingShell: 'sh' | 'bash' | null;
+  /**
+   * For an endless loop: lines it wrote up to this time are on the screen already, and newer
+   * ones are printed as they come. Null for a program whose steps print its lines.
+   */
+  shownUntilMs: number | null;
 }
 
 /** What Ctrl+C can reach: something attached, a command that is playing, or the prompt. */
@@ -704,6 +718,9 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       endMainProcess(container, event);
       return;
     }
+    case 'container.round-planned':
+      goOnWithLoop(requireContainer(draft, event.containerId), event);
+      return;
     case 'container.programs-started': {
       const { programs } = requireContainer(draft, event.containerId);
       programs.lastPid = event.lastPid;
@@ -1416,7 +1433,8 @@ The commands above are built, but these parts of them are not. Each one gives th
 | `ping` inside a container | A run without `-c`, a count other than 1 or 2, and addresses that no container has |
 | `which` inside a container | All of it |
 | `uname` | `-p`, `-i`, long options such as `--all`, and wrong options |
-| `sh -c` and `bash -c` | Pipes and redirection inside the quotes |
+| `sh -c` and `bash -c` | Pipes, redirection and `$(...)` inside the quotes |
+| Any shell | The shell's own language: `for`, `while`, `until`, `if`, `case`, `time`, `{ }` and the like. The one exception is an endless loop as the main process of a container, described below |
 | `>` and `>>` | A file the user may not write. A missing folder, or a folder in place of the file, gives the recorded error in bash, and is not supported in `sh` |
 | `export` inside a container | `-p`, `-n`, a name that has no value yet, `PWD`, `OLDPWD`, `SHLVL`, and a `PATH` that loses a folder |
 | Any shell | A variable for one command only, such as `X=5 env`, and `unset` |
@@ -1456,6 +1474,8 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 **Process IDs.** Each container has its own counter, `Container.programs.lastPid`, which starts again when the container starts. The main process is always 1, and the first program after it gets 7, because Docker's own work takes the numbers between. `docker exec` takes the next number and 5 more behind it. A shell gives each program it starts, and each side of a pipe, the next number. A command built into the shell gets none. nginx and postgres keep the numbers their logs name, and the next program comes after them. Programs of `docker exec -d`, and those that a shell of the main process waits for, stay in `Container.programs.started` until they end, so `ps`, `docker top` and `docker stats` see them.
 
 **`ps`, `top` and `ip`** print the layout recorded in `docs/real-output/15-processes-and-addresses.md` for each image. Process IDs, users, start times and addresses come from the machine. Memory, load and the up time are fixed recorded examples. `top` in a terminal goes on until `q` or Ctrl+C.
+
+**An endless loop.** `docker run alpine sh -c "while true; do echo tick; sleep 1; done"` works, also with `while :` and with `bash -c`, so that `docker logs -f` has something to follow. The loop must be the whole line and the main process of its container. Its body is a list of plain commands that wait at least a second together, without `break`, `continue`, `exit`, pipes, redirection or anything that changes the shell, such as `cd`. Any other loop says that it is not supported. The engine plans one round at a time: `Container.nextRoundAtMs` says when the next one starts, and `planElapsedTime` plans it then. A round lasts as long as its `sleep` commands; the recorded ones took up to half a second longer. Only the newest 1000 log lines of a loop are kept, and after a long absence only the last 300 rounds are played. The recording is in `docs/real-output/21-starts-loops-and-ports.md`.
 
 **Screens that keep changing.** `docker stats` and `top` hold the terminal with a `live-view` attachment. The store calls `planWhileAttached` once a second, which returns the next screen when it is due: every 5 seconds for BusyBox `top`, every 3 for Ubuntu's, and every second for `docker stats`, which really draws twice a second. `top` goes through four recorded screens for the CPU and the load. The values of `docker stats` are fixed recorded examples, so only its list of containers changes. Texts, codes and exit codes are in `docs/real-output/19-live-screens.md`.
 

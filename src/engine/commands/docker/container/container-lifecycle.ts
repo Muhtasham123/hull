@@ -74,6 +74,7 @@ export function buildContainer(
     startedAtMs: null,
     finishedAtMs: null,
     plannedExit: null,
+    nextRoundAtMs: null,
     env: mergeEnvironment(request.env, image.config.env),
     workingDir: request.workingDir ?? image.config.workingDir,
     user: request.user ?? image.config.user,

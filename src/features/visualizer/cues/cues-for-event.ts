@@ -31,6 +31,9 @@ type CueTable = {
   [Type in keyof EventsByType]: (event: EventsByType[Type], machine: Machine) => AnimationCue[];
 };
 
+/** What Docker notes for a container that could not get its port. */
+const PORT_TAKEN_EXIT_CODE = 128;
+
 const CUE_TABLE: CueTable = {
   'trace.api-request': (event) => [
     travel(CLIENT_ID, DAEMON_ID, 'request', `${event.method} ${withoutLongParts(event.path)}`),
@@ -109,8 +112,14 @@ const CUE_TABLE: CueTable = {
   'container.unpaused': (event) => [changeStatus(event.containerId)],
   'container.health-changed': (event) => [changeStatus(event.containerId)],
   'container.exited': (event) => showEnd(event.containerId, event.exitCode),
-  // It never ran, so nothing stops. The box only shows that something went wrong.
-  'container.start-failed': (event) => [highlight(containerNodeId(event.containerId), 'error')],
+  // It never ran, so nothing stops. The box only shows that something went wrong. After a port
+  // conflict, the container to look at is the other one: the one that has the port.
+  'container.start-failed': (event) =>
+    event.exitCode === PORT_TAKEN_EXIT_CODE
+      ? []
+      : [highlight(containerNodeId(event.containerId), 'error')],
+  // The box looks the same in every round.
+  'container.round-planned': noMotion,
   'container.restarting': (event) => showEnd(event.containerId, event.exitCode),
   // One that ends by itself is not drawn, because a picture has no clock.
   'container.programs-started': (event) =>

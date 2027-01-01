@@ -74,6 +74,7 @@ export function createTestContainer(image: Image, overrides: Partial<Container> 
     startedAtMs: null,
     finishedAtMs: null,
     plannedExit: null,
+    nextRoundAtMs: null,
     env: {},
     workingDir: '/',
     user: '',
