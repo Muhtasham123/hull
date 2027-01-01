@@ -1,6 +1,5 @@
-import { applyEvents, createMachine, planLine } from '@/engine';
-import type { Machine } from '@/engine';
 import type { LabDefinition } from '../lab-types';
+import { prepareMachine } from '../prepare-machine';
 
 const LAB_ID = 'images/cleanup';
 const IMAGE_NAME = 'nginx:alpine';
@@ -23,7 +22,8 @@ const EARLIER_LINES = [
 export const lab: LabDefinition = {
   id: LAB_ID,
   title: 'Remove an image that is in use',
-  createStartingMachine,
+  createStartingMachine: (nowMs) =>
+    prepareMachine(LAB_ID, nowMs, { lines: EARLIER_LINES, stepMs: HOUR_MS }),
   tasks: [
     {
       id: 'remove-container',
@@ -49,17 +49,3 @@ export const lab: LabDefinition = {
   ],
   solution: [`docker rm ${CONTAINER_NAME}`, `docker rmi ${IMAGE_NAME}`],
 };
-
-function createStartingMachine(nowMs: number): Machine {
-  const startMs = nowMs - EARLIER_LINES.length * HOUR_MS;
-  return EARLIER_LINES.reduce(
-    (machine, line, index) => {
-      const { steps } = planLine(line, machine, startMs + index * HOUR_MS);
-      return applyEvents(
-        machine,
-        steps.flatMap(({ events }) => events),
-      );
-    },
-    createMachine(LAB_ID, startMs),
-  );
-}
