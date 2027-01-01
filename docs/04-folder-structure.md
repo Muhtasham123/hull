@@ -149,7 +149,7 @@ hull/
 │   │
 │   ├── components/                  Small shared pieces with no app knowledge
 │   │   ├── ui/                      Panel, Splitter, Button, IconButton, ToggleButton, ChoiceGroup, Badge, Kbd, Tooltip ...
-│   │   └── content/                 Callout, CommandBlock, Compare, Output, Term, TryLocally
+│   │   └── content/                 Callout, CommandBlock, Compare, InlineCode, Output, Term, TryLocally
 │   │
 │   ├── lib/
 │   │   ├── storage.ts               The only file that touches localStorage
