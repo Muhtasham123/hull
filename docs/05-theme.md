@@ -419,7 +419,7 @@ One headline, one sentence, one button, and beside them **a real, working machin
 | **Primary button** | Accent fill, dark mono text, notch, 44 px high | Hover: white fill. Pressed: moves 1 px down. |
 | **Secondary button** | Transparent, 1 px `line-strong` outline | Hover: `hover` fill |
 | **Icon button** | 40 px square, no outline, always has a tooltip and an accessible name | Hover: `hover` fill. On: accent icon with a 2 px accent line below |
-| **Panel** | `base` or `raised`, 1 px `line` that also follows the notch, 40 px title bar in Label style | Focus inside: `line-strong` outline |
+| **Panel** | `base` or `raised`, 1 px `line` that also follows the notch, 40 px title bar in Label style | Focus inside: `line-strong` outline. On a phone the machine view has only its tabs in the title bar, because the switcher at the bottom already names it |
 | **Tabs** | Text on a shared line | Current: `text` color with a 2 px accent line below |
 | **Command block** | `void` fill, accent `$`, Insert and Copy buttons always visible | Inserted: button reads "Inserted" for 2 s |
 | **Callout** | 3 px line on the left in the meaning's color, icon and word: Note, Careful, Mistake | |

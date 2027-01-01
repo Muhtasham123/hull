@@ -30,7 +30,12 @@ export function SceneTabs({ onOpen }: SceneTabsProps) {
     ...scene,
     news: scene.value === sceneWithNews ? 'shows what just happened' : undefined,
   }));
-  return <ChoiceGroup name="Scene" choices={choices} value={sceneId} onChoose={onOpen} />;
+  return (
+    // Four tabs fit a page of 320 pixels only when they stand closer together.
+    <div className="max-sm:-ml-2 max-sm:[&_button]:px-2">
+      <ChoiceGroup name="Scene" choices={choices} value={sceneId} onChoose={onOpen} />
+    </div>
+  );
 }
 
 export interface MachineViewProps {

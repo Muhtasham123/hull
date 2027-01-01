@@ -36,7 +36,7 @@ export function MachinePanel({ inspector, openScene, selectObject }: MachinePane
     />
   );
   return (
-    <Panel title="Machine" aside={<SceneTabs onOpen={openScene} />}>
+    <Panel title="Machine" hidesTitleOnPhone aside={<SceneTabs onOpen={openScene} />}>
       {/* A click anywhere in the view gives it the focus, and with it the shortcuts. */}
       <div
         ref={viewRef}
