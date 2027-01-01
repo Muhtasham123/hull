@@ -5,6 +5,7 @@ import type { Container, Image } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
 import { planUnsupported } from '../errors';
 import { readImageReference, shortName } from '../image-reference';
+import { planImageNotSimulated } from '../image/missing-image';
 import { addPullSteps } from '../image/pull-steps';
 import {
   addCreateStep,
@@ -194,6 +195,8 @@ function findOrPullImage(
   switch (pulled.kind) {
     case 'unsupported':
       return planUnsupported(context.machine, pulled.what);
+    case 'not-simulated':
+      return planImageNotSimulated(context.machine, reference);
     case 'failed':
       return errors.daemon(pulled.daemonMessage);
     case 'pulled':

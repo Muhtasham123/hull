@@ -1,4 +1,4 @@
-import { findCatalogueImage, hasCatalogueRepository } from '../../../catalogue/catalogue';
+import { findCatalogueImage } from '../../../catalogue/catalogue';
 import type { CatalogueImage, PullBlob } from '../../../catalogue/catalogue-image';
 import type { PlanBuilder } from '../../../plan/plan-builder';
 import { lookUpImage } from '../../../state/selectors';
@@ -6,7 +6,8 @@ import type { MachineEvent } from '../../../types/events';
 import type { Image, Machine } from '../../../types/machine';
 import type { OutputLine } from '../../../types/plan';
 import type { ImageReference } from '../image-reference';
-import { DOCKER_HUB, fullName, shortName, shortRepository } from '../image-reference';
+import { DOCKER_HUB, shortName, shortRepository } from '../image-reference';
+import { describeMissingImage, isRealButNotSimulated } from './missing-image';
 
 /*
  * The steps of a pull, shared by "docker pull" and by "docker run" when the image is
@@ -18,6 +19,8 @@ export type PullResult =
   | { kind: 'pulled'; image: Image }
   /** The daemon's message, without "Error response from daemon: " in front. */
   | { kind: 'failed'; daemonMessage: string }
+  /** A real image, but not one that the simulator has. */
+  | { kind: 'not-simulated' }
   | { kind: 'unsupported'; what: string };
 
 /** Up to three layers download at the same time, as Docker does. */
@@ -38,15 +41,18 @@ export function addPullSteps(
   if (reference.registry !== DOCKER_HUB) {
     return { kind: 'unsupported', what: `pulling from ${reference.registry}` };
   }
+  const entry = findCatalogueImage(shortRepository(reference), reference.tag);
+  if (entry === null && isRealButNotSimulated(reference)) {
+    return { kind: 'not-simulated' };
+  }
   builder.addStep({
     title: 'Ask the daemon',
     narration: 'The docker command asks the Docker daemon to download the image.',
     events: [{ type: 'trace.api-request', method: 'POST', path: createPath(reference) }],
     durationMs: 150,
   });
-  const entry = findCatalogueImage(shortRepository(reference), reference.tag);
   if (entry === null) {
-    return { kind: 'failed', daemonMessage: describeMissing(reference) };
+    return { kind: 'failed', daemonMessage: describeMissingImage(reference) };
   }
   builder.addStep({
     title: 'Read the manifest',
@@ -82,15 +88,6 @@ export function addPullSteps(
 function createPath(reference: ImageReference): string {
   const name = `${reference.registry}/${reference.path}`;
   return `/images/create?fromImage=${name}&tag=${reference.tag}`;
-}
-
-function describeMissing(reference: ImageReference): string {
-  const repository = shortRepository(reference);
-  if (hasCatalogueRepository(repository)) {
-    const name = fullName(reference);
-    return `failed to resolve reference "${name}": ${name}: not found`;
-  }
-  return `pull access denied for ${repository}, repository does not exist or may require 'docker login'`;
 }
 
 /**

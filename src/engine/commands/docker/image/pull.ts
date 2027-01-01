@@ -2,6 +2,7 @@ import { createLine, PlanBuilder } from '../../../plan/plan-builder';
 import type { CommandDefinition } from '../../../types/command';
 import { planUnsupported } from '../errors';
 import { fullName, readImageReference } from '../image-reference';
+import { planImageNotSimulated } from './missing-image';
 import { addPullSteps } from './pull-steps';
 
 /*
@@ -39,6 +40,8 @@ export const pullCommand: CommandDefinition = {
     switch (result.kind) {
       case 'unsupported':
         return planUnsupported(context.machine, result.what);
+      case 'not-simulated':
+        return planImageNotSimulated(context.machine, reference);
       case 'failed':
         return builder.fail(`Error response from daemon: ${result.daemonMessage}`, 1);
       case 'pulled':

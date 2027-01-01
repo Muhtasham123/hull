@@ -1523,6 +1523,8 @@ All four were recorded in `docs/real-output/22-memory-settings-and-paths.md`.
 | `golang` | `latest`, `1.27-alpine` | one-shot | For multi-stage builds |
 | `registry` | `2`, `3` | web-server | Port 5000. Running it makes `localhost:5000` a usable registry. |
 
+**Images and tags the simulator does not have.** Docker's error says that a name does not exist or needs a login. For `postgres:16` that would be false, so `src/engine/catalogue/well-known-images.ts` has a short fixed list of real images and tags, looked up on Docker Hub. A name on it gives our own message, ``This simulator does not have the image `postgres:16`.``, with a hint that names the tags it has of that image, or the images it has when it has none of them. Exit code 1. Every other name, such as `alpine:3.42` or `alpne`, gives Docker's real error. When an image joins the catalogue, move it from the list of other images to the list with tags.
+
 Copy real layer counts and sizes when adding an image, using `docker history` and `docker images` on a real computer. The `alpine`, `nginx:alpine` and `redis:alpine` values are in the captures. Before using a tag from this table, check that it exists on Docker Hub.
 
 ## 10. Builds
