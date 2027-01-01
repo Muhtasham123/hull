@@ -2,7 +2,7 @@ import { endsWhenAsked, stopServerLogs, stopSignalOf } from '../../../behaviours
 import type { SignalTarget, StopSignal } from '../../../behaviours/main-process';
 import { serverShutdownEvents } from '../../../behaviours/server-files';
 import { planNextStart } from '../../../behaviours/restart-policy';
-import { createContainerName } from '../../../format/container-name';
+import { createContainerName, describeBadName } from '../../../format/container-name';
 import { createId } from '../../../format/id';
 import type { PlanBuilder } from '../../../plan/plan-builder';
 import { isContainerUp, listContainers } from '../../../state/selectors';
@@ -25,13 +25,22 @@ export function nameConflictMessage(name: string, holder: Container): string {
   return `Conflict. The container name "/${name}" is already in use by container "${holder.id}". You have to remove (or rename) that container to be able to reuse that name.`;
 }
 
+export type BuiltContainer =
+  | { kind: 'built'; container: Container }
+  | { kind: 'name-taken'; holder: Container }
+  | { kind: 'bad-name'; message: string };
+
 /** A new container in the Created state, or the container already using the name. */
 export function buildContainer(
   request: ContainerRequest,
   image: Image,
   machine: Machine,
   nowMs: number,
-): { kind: 'built'; container: Container } | { kind: 'name-taken'; holder: Container } {
+): BuiltContainer {
+  const nameProblem = request.name === null ? null : describeBadName(request.name);
+  if (nameProblem !== null) {
+    return { kind: 'bad-name', message: nameProblem };
+  }
   const containers = listContainers(machine);
   const holder = containers.find((container) => container.name === request.name);
   if (request.name !== null && holder !== undefined) {
@@ -60,10 +69,12 @@ export function buildContainer(
     status: 'created',
     health: 'none',
     exitCode: null,
+    startError: '',
     createdAtMs: nowMs,
     startedAtMs: null,
     finishedAtMs: null,
     plannedExit: null,
+    nextRoundAtMs: null,
     env: mergeEnvironment(request.env, image.config.env),
     workingDir: request.workingDir ?? image.config.workingDir,
     user: request.user ?? image.config.user,

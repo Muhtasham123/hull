@@ -170,11 +170,15 @@ export interface Container {
   status: ContainerStatus;
   health: HealthStatus;
   exitCode: number | null;
+  /** Why Docker could not start the container the last time it tried. '' when it could. */
+  startError: string;
   createdAtMs: number;
   startedAtMs: number | null;
   finishedAtMs: number | null;
   /** When and how the main process will end by itself. Null when it runs until stopped. */
   plannedExit: PlannedExit | null;
+  /** When an endless loop that is the main process starts its next round. Null without one. */
+  nextRoundAtMs: number | null;
   env: Record<string, string>;
   workingDir: string;
   user: string;

@@ -48,6 +48,17 @@ test('stops nginx in the foreground with Ctrl+C', async ({ page }) => {
   expect((await shell.run('docker ps -a')).join('')).toContain('Exited (0)');
 });
 
+test('stops nginx with the button too, for a keyboard without Ctrl', async ({ page }) => {
+  await shell.type('docker run --name web nginx');
+  await page.keyboard.press('Enter');
+  await shell.waitForText(/start worker process \d+/);
+  await page.getByRole('button', { name: 'Ctrl+C' }).click();
+  await shell.waitForPrompt();
+  // The shell has the keyboard again.
+  await shell.clear();
+  expect((await shell.run('docker ps -a')).join('')).toContain('Exited (0)');
+});
+
 test('opens a shell inside a container and leaves it again', async () => {
   await shell.run('docker run -it --name box alpine', '/ #');
   expect(await shell.run('cat /etc/hostname', '/ #')).toContainEqual(

@@ -1,0 +1,13 @@
+---
+/**
+ * Code in a sentence. Short code moves to the next row as a whole: a browser would break an option
+ * such as -a after its dash. Long code must be able to break, or it would not fit on a phone.
+ */
+const LONGEST_UNBROKEN_TEXT = 24;
+
+const html = await Astro.slots.render('default');
+const text = html.replace(/&[^;]+;/g, '?').trim();
+const isShort = text.length <= LONGEST_UNBROKEN_TEXT;
+---
+
+<code class:list={[{ 'is-short': isShort }]} set:html={html} />

@@ -14,7 +14,7 @@ You find a program and want to try it. The instructions tell you to install thre
 first, each in one exact version. An hour later the program still does not start, and your
 computer is full of things you did not want.
 
-<Term id="docker">Docker</Term> takes another road. One command fetches the program together with
+<Term id="docker">Docker</Term> works differently. One command fetches the program together with
 everything it needs, and starts it.
 
 ## The idea
@@ -38,7 +38,7 @@ already holds the program and its files.
 
 You do not have to make an image yourself. Many are ready to use in a
 <Term id="registry">registry</Term>, a store for images on the internet. Docker asks a registry
-called <Term id="docker-hub">Docker Hub</Term> unless you name another one.
+called <Term id="docker-hub">Docker Hub</Term> unless you name a different one.
 
 ## See it
 
@@ -78,7 +78,7 @@ Scroll up in the shell and read the answer from the top. It starts like this:
   image was not there yet, so Docker went to get it. That is called **pulling** an image.
 </Callout>
 
-You typed `hello-world`, and Docker made it `hello-world:latest`. The part after the colon is a
+You typed `hello-world`, and Docker read it as `hello-world:latest`. The part after the colon is a
 <Term id="tag">tag</Term>. It says which version you want. Without a tag, Docker takes the one
 called `latest`.
 

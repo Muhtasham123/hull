@@ -259,6 +259,20 @@ This file is the single source for every color, size and font. Components never 
   background: var(--color-raised);
   font-family: var(--font-mono);
   font-size: 0.9em;
+  box-decoration-break: clone;
+  overflow-wrap: break-word;
+  /* Without this, the font draws -- as one dash and -> as an arrow. Nobody can type those. */
+  font-variant-ligatures: none;
+}
+
+/* InlineCode.astro marks short code. It moves to the next row as a whole, with the comma after it. */
+.prose code.is-short {
+  white-space: nowrap;
+}
+
+/* A column is narrow, so there a command may break between its words. */
+.prose :is(th, td) code.is-short {
+  white-space: normal;
 }
 
 .prose pre {
@@ -267,6 +281,7 @@ This file is the single source for every color, size and font. Components never 
   border: 1px solid var(--color-line);
   font-family: var(--font-mono);
   font-size: var(--text-small);
+  font-variant-ligatures: none;
   line-height: var(--text-small--line-height);
 }
 
@@ -338,6 +353,8 @@ This file is the single source for every color, size and font. Components never 
 | Container | `container` | Box with a notch and a status strip | `Box` |
 | Volume | `volume` | Cylinder | `Database` |
 | Network | `network` | Horizontal rail that containers plug into | `Network` |
+| Published port | `network` | Small box in the wall of the computer | `DoorOpen` |
+| Port in a container | none: `line-strong` outline | Small box with its number and "open" or "closed" | none, the word says it |
 | Registry | `registry` | Hexagon | `Warehouse` |
 | Process | none: `line-strong` outline | Flat bar | `Activity` |
 | Kernel | none: `muted` outline | Wide bar under everything | `Cpu` |
@@ -409,7 +426,7 @@ One headline, one sentence, one button, and beside them **a real, working machin
 | **Primary button** | Accent fill, dark mono text, notch, 44 px high | Hover: white fill. Pressed: moves 1 px down. |
 | **Secondary button** | Transparent, 1 px `line-strong` outline | Hover: `hover` fill |
 | **Icon button** | 40 px square, no outline, always has a tooltip and an accessible name | Hover: `hover` fill. On: accent icon with a 2 px accent line below |
-| **Panel** | `base` or `raised`, 1 px `line` that also follows the notch, 40 px title bar in Label style | Focus inside: `line-strong` outline |
+| **Panel** | `base` or `raised`, 1 px `line` that also follows the notch, 40 px title bar in Label style | Focus inside: `line-strong` outline. On a phone the machine view has only its tabs in the title bar, because the switcher at the bottom already names it |
 | **Tabs** | Text on a shared line | Current: `text` color with a 2 px accent line below |
 | **Command block** | `void` fill, accent `$`, Insert and Copy buttons always visible | Inserted: button reads "Inserted" for 2 s |
 | **Callout** | 3 px line on the left in the meaning's color, icon and word: Note, Careful, Mistake | |

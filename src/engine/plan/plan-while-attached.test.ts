@@ -242,6 +242,7 @@ describe('a container that ends by itself', () => {
       containerIds: [containerId],
       ignoredInterrupts: 0,
       waitingShell: null,
+      shownUntilMs: null,
     };
 
     expect(session.waitAttached(attachment, 1000)).toBeNull();

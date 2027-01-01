@@ -28,7 +28,7 @@ export const lab: LabDefinition = {
       id: 'move-name',
       instruction: `Move the name ${OWN_NAME} to another image, for example nginx:latest. Keep ${FIRST_NAME}.`,
       hints: [
-        'A name can belong to only one image. Giving it to another one moves it.',
+        'A name can belong to only one image. Giving it to another image moves it.',
         `Get the other image with docker pull nginx. Then tag it as ${OWN_NAME}.`,
         `Type docker tag nginx ${OWN_NAME} and press Enter.`,
       ],

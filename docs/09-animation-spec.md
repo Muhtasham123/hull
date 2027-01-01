@@ -21,7 +21,7 @@ Both functions are pure, live outside React and have unit tests.
 
 ```ts title="src/features/visualizer/visualizer-types.ts"
 /** The scenes that are built. A later phase adds its scene here. */
-export type SceneId = 'overview' | 'layers' | 'kernel';
+export type SceneId = 'overview' | 'network' | 'layers' | 'kernel';
 
 export type NodeKind =
   | 'client'
@@ -30,6 +30,8 @@ export type NodeKind =
   | 'layer'
   | 'container'
   | 'network'
+  | 'door'
+  | 'port'
   | 'volume'
   | 'host-folder'
   | 'registry'
@@ -110,6 +112,8 @@ export type AnimationCue =
       kind: 'travel';
       fromNodeId: string;
       toNodeId: string;
+      /** What it passes on the way, for a scene that draws it: a door, then a port. */
+      throughNodeIds?: readonly string[];
       payload: TravelPayload;
       label: string | null;
       /** False when it is lost on the way: it stops halfway and turns into a cross. */
@@ -155,15 +159,17 @@ Payload shapes: a request is a small arrow, a layer is a flat plate, a packet is
 | `trace.cgroup-created` | None. The full Kernel scene (phase 9): gauge appears |
 | `trace.filesystem-mounted` | `highlight` image, then container |
 | `trace.process-signal` | `travel` signal, daemon to container, labelled SIGTERM or SIGKILL |
-| `trace.port-conflict` | `highlight` the container that holds the port, tone `error` |
+| `trace.port-conflict` | `highlight` the container that holds the port, tone `error`. In the Network scene also its door |
 | `trace.dns-lookup` | `travel` request to the network rail and back, labelled with the answer or "no such name" |
-| `trace.packet` | `travel` packet. Blocked traffic uses `arrives: false` |
+| `trace.packet` | `travel` packet. Blocked traffic uses `arrives: false`. In the Network scene it goes through the door of the published port. A request to a port that nobody published stops at the wall; no other scene shows that one |
 | `image.added`, `container.created`, `volume.created`, `network.created` | `appear` |
 | `image.removed`, `container.removed`, `volume.removed`, `network.removed` | `disappear` |
 | `image.tagged`, `image.untagged`, `container.renamed`, `container.updated` | `highlight` |
-| `container.started`, `paused`, `unpaused`, `exited`, `restarting`, `health-changed` | `change-status`. A non-zero exit also gives `highlight` with tone `error`. With `started`, the line of a published port appears: the port opens together with the process. In the Kernel scene the processes appear with `started`, and the main process disappears with `exited` |
+| `container.start-failed` | `highlight` the container with tone `error`. It never ran, so nothing starts or stops. None after a port conflict, where the container that has the port is the one to look at |
+| `container.started`, `paused`, `unpaused`, `exited`, `restarting`, `health-changed` | `change-status`. A non-zero exit also gives `highlight` with tone `error`. With `started`, the line of a published port appears: the port opens together with the process. In the Network scene the doors, their lines and the ports inside appear with `started` and disappear with `exited`. In the Kernel scene the processes appear with `started`, and the main process disappears with `exited` |
 | `network.connected`, `network.disconnected` | The plug line appears or disappears |
 | `container.programs-started` | Kernel scene: the process appears, unless it ends by itself. Elsewhere none |
+| `container.round-planned` | None. An endless loop looks the same in every round |
 | `container.logged`, `packages-changed` | None. The shell says it, or it happens inside a container |
 | `*.file-written`, `*.file-deleted` | Storage scene: `highlight` the place that received the file |
 | `registry.*` | `highlight` registry |
@@ -179,7 +185,7 @@ All scenes use a drawing area of 1200 by 720 units that scales to the panel.
 | **Layers** | One image as a stack with sizes, and with all of its names. Its containers show a thin writable layer on top. The other images are at the right. | 2, 3, 5 |
 | **Build** | Dockerfile lines on the left, resulting layers on the right, cache marks between them. One column per stage. | 4 |
 | **Storage** | Containers above; volumes, bind-mounted folders and tmpfs below | 5 |
-| **Network** | Networks as horizontal rails, containers plugged in with their IP addresses, host ports on the left edge | 6 |
+| **Network** | Networks as horizontal rails, containers plugged in with their IP addresses, host ports on the left edge | 3, 6 |
 | **Registry** | Local images, repositories and tags, with shared layers | 7 |
 | **Compose** | The Compose file on the left, services on the right, joined by dependency lines | 8 |
 | **Kernel** | One Linux kernel at the bottom, processes above it, namespaces as boxes, cgroup limits as gauges | 1, 9 |
@@ -194,6 +200,24 @@ All scenes use a drawing area of 1200 by 720 units that scales to the panel.
 - The other images are at the right, each in the place it has in the Overview. The place of the image in the frame stays empty. More than four images collapse.
 - A layer that another image has too says "shared", and a line leads from the lowest layer to each image that has it. Images share layers from the bottom up, so one line is enough for each.
 - During a pull each layer lies at its final height from the start. A layer that is on the computer already says "already here" and keeps its line. The order comes from the `image.added` event at the end of the plan.
+
+### The Network scene, simple version
+
+Phase 4 draws the part that module 3 needs: how a request gets from this computer into a container. Phase 6 adds the rest.
+
+- At the left is this computer, with the shell. Its right side is a wall. A published port is a door in that wall with the number of the computer on it, and a line leads from it to a port inside the container.
+- In the middle are places for four containers. A container is a box with its name, its status and its IP address. Inside are the ports its program waits on, marked "open", and the published ones that nothing waits on, marked "closed". One that does not run says "no address" and has no ports.
+- At the right is the default network, `bridge`, as an upright block that the containers are plugged into.
+- A `curl` goes from the shell through the door to the port inside, and the answer comes back the same way. Where nothing waits inside, the refusal comes back. Without a published port the request stops at the wall.
+- The words of a packet stand over the shell and are cut to 13 letters.
+
+It leaves out:
+
+- Every network besides `bridge`. A container that is in another one has no line here.
+- That the containers run on this computer too. They are drawn beside it, because the picture is about what can be reached from outside them.
+- Other computers, which can use a published port as well. The inspector says for each door who can.
+- The bridge in the way of a packet. Real traffic to a container goes over that network; here it goes straight through the door.
+- More than two doors, or two ports inside, for each container. More doors collapse into "+2 more".
 
 ### The Kernel scene, simple version
 

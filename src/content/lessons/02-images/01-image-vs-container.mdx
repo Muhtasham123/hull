@@ -13,15 +13,15 @@ commands: ['docker run', 'docker pull', 'docker ps']
 You run a container and it writes a file. Later you type the same command again and look for the
 file. It is gone, and there is no error.
 
-Nothing was deleted. You are looking into another container.
+Nothing was deleted. You are looking in a different container.
 
 ## The idea
 
 An <Term id="image">image</Term> never changes. Each `docker run` makes a **new**
 <Term id="container">container</Term> from it, even when you type the same command twice.
 
-All containers of an image start in the same way. From then on, each one has these things for
-itself:
+All containers of an image start in the same way. From then on, each one has these things of
+its own:
 
 | Its own | What that means |
 |---|---|
@@ -79,9 +79,9 @@ containers in the middle. On a phone, move the picture sideways to see all of it
   ]}
 />
 
-Your IDs and times can be other ones.
+Your IDs and times will be different.
 
-In the shell, a long row goes on in the next line. The table above keeps its columns, so move it
+In the shell, a long row continues on the next line. The table above keeps its columns, so move it
 sideways to see all of them. These are the ones to know now:
 
 - **CONTAINER ID** is the start of the long ID. That is enough to tell containers apart.
@@ -161,7 +161,7 @@ Type these with your own Docker, one after the other:
 
 Two things differ:
 
-- **The IDs** are other ones. Your list can also show containers from earlier.
+- **Your IDs** will be different. Your list can also show containers from earlier.
 - **The image comes first.** If you do not have `alpine` yet, `docker run` pulls it and prints that.
 
 Remove the two containers when you are done:

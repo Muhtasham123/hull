@@ -154,6 +154,11 @@ Give an image a second name with your own Docker:
 The option `--digests` adds the full digest of each image. Your digest for `alpine:3.24` can differ
 from the one here, because that tag moves too. It moves when the makers repair something in 3.24.
 
+Here, the ID is the start of the digest. On your computer it can be a different number. New
+installations of Docker 29 keep images in a store called containerd, and so does this simulated
+shell. Older setups can use another store, which makes the ID in a different way. That also stays so
+when an older Docker is updated. Two names with the same ID are still one image.
+
 To take the second name away again, type this. The image itself stays:
 
 <CommandBlock command="docker rmi base:stable" isLocal />

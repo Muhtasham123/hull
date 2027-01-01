@@ -179,11 +179,15 @@ export interface Container {
   status: ContainerStatus;
   health: HealthStatus;
   exitCode: number | null;
+  /** Why Docker could not start the container the last time it tried. '' when it could. */
+  startError: string;
   createdAtMs: number;
   startedAtMs: number | null;
   finishedAtMs: number | null;
   /** When and how the main process will end by itself. Null when it runs until stopped. */
   plannedExit: PlannedExit | null;
+  /** When an endless loop that is the main process starts its next round. Null without one. */
+  nextRoundAtMs: number | null;
   env: Record<string, string>;
   workingDir: string;
   user: string;
@@ -388,6 +392,11 @@ export type StateEvent =
   | { type: 'container.paused'; containerId: string }
   | { type: 'container.unpaused'; containerId: string }
   | { type: 'container.exited'; containerId: string; atMs: number; exitCode: number }
+  /**
+   * Docker could not start the main process, so the container never ran and its status stays
+   * as it was. "error" is the daemon's message, which "docker inspect" shows.
+   */
+  | { type: 'container.start-failed'; containerId: string; exitCode: number; error: string }
   /** The main process ended, and the restart policy starts it again after a wait. */
   | {
       type: 'container.restarting';
@@ -396,6 +405,13 @@ export type StateEvent =
       exitCode: number;
       waitMs: number;
       nextStartAtMs: number;
+    }
+  /** An endless loop, the main process, has planned its round from atMs up to nextRoundAtMs. */
+  | {
+      type: 'container.round-planned';
+      containerId: string;
+      atMs: number;
+      nextRoundAtMs: number;
     }
   /** Programs took process IDs up to lastPid. "programs" are the ones that keep running. */
   | {
@@ -464,6 +480,8 @@ export type TraceEvent =
       to: PacketEnd;
       label: string;
       isDelivered: boolean;
+      /** The published port of the student's computer that it goes through, if any. */
+      throughPort: number | null;
     };
 
 export type PacketEnd =
@@ -571,6 +589,11 @@ export interface ForegroundContainer {
    * now is the main process itself.
    */
   waitingShell: 'sh' | 'bash' | null;
+  /**
+   * For an endless loop: lines it wrote up to this time are on the screen already, and newer
+   * ones are printed as they come. Null for a program whose steps print its lines.
+   */
+  shownUntilMs: number | null;
 }
 
 /** What Ctrl+C can reach: something attached, a command that is playing, or the prompt. */
@@ -659,6 +682,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       container.status = 'running';
       container.startedAtMs = event.atMs;
       container.exitCode = null;
+      container.startError = '';
       container.plannedExit = event.plannedExit;
       container.programs = { lastPid: LAST_PID_OF_START, started: [] };
       container.restarts.nextStartAtMs = null;
@@ -680,6 +704,9 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       endMainProcess(container, event);
       return;
     }
+    case 'container.start-failed':
+      failToStart(requireContainer(draft, event.containerId), event);
+      return;
     case 'container.restarting': {
       const container = requireContainer(draft, event.containerId);
       container.status = 'restarting';
@@ -691,6 +718,9 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       endMainProcess(container, event);
       return;
     }
+    case 'container.round-planned':
+      goOnWithLoop(requireContainer(draft, event.containerId), event);
+      return;
     case 'container.programs-started': {
       const { programs } = requireContainer(draft, event.containerId);
       programs.lastPid = event.lastPid;
@@ -1315,7 +1345,7 @@ Handlers must produce these steps in this order. The right column is what the st
 | 9 | Start the process | `container.started`, `container.logged` | The container lives as long as this process |
 | 10 | Print the ID, or attach | | `-d` returns the prompt |
 
-Failure points: name in use before step 4 (exit 125); port in use after step 4, which **leaves the container in Created state** and shows `trace.port-conflict` (exit 125), and after Docker's error comes our hint with a port that is free; command not found at step 9 (exit 127).
+Failure points: name in use before step 4 (exit 125); port in use after step 4, which **leaves the container in Created state** and shows `trace.port-conflict` (exit 125), and after Docker's error comes our hint with a port that is free; a program that the image does not have at step 9 (exit 127). In the last two cases `container.start-failed` comes instead of `container.started`: the container never runs, keeps the code 128 or 127 and the error for `docker inspect`, and gives its address back. A restart policy does not try again. Starting it once more fails in the same way, as recorded in [21-starts-loops-and-ports.md](real-output/21-starts-loops-and-ports.md).
 
 ### `docker pull nginx:alpine`
 
@@ -1331,7 +1361,7 @@ Failure points: name in use before step 4 (exit 125); port in use after step 4, 
 
 ### `curl localhost:8080` on the host
 
-1. `trace.packet` from host to container, with the published port in the label. 2. The behaviour decides the reply. 3. `trace.packet` back. 4. `container.logged` with an access log line. If nothing is published: `curl: (7) Failed to connect to localhost port 8080 after 0 ms: Couldn't connect to server`, exit code 7.
+1. `trace.packet` from host to container, with the published port in the label. 2. The behaviour decides the reply. 3. `trace.packet` back. 4. `container.logged` with an access log line. If nothing is published: `curl: (7) Failed to connect to localhost port 8080 after 0 ms: Couldn't connect to server`, exit code 7, and one `trace.packet` from host to host that is not delivered: the request never leaves the computer. If the port is published but no program waits behind it, as with `-p 8081:8080` on nginx, the packet goes in and comes back as `refused`, and curl prints `curl: (56) Recv failure: Connection reset by peer`, exit code 56. Real curl prints that or `curl: (52) Empty reply from server`, depending on which side is faster; the simulator always prints the first, which was recorded more often ([21-starts-loops-and-ports.md](real-output/21-starts-loops-and-ports.md)).
 
 ### `ping cache` or `curl http://cache` inside a container
 
@@ -1403,7 +1433,8 @@ The commands above are built, but these parts of them are not. Each one gives th
 | `ping` inside a container | A run without `-c`, a count other than 1 or 2, and addresses that no container has |
 | `which` inside a container | All of it |
 | `uname` | `-p`, `-i`, long options such as `--all`, and wrong options |
-| `sh -c` and `bash -c` | Pipes and redirection inside the quotes |
+| `sh -c` and `bash -c` | Pipes, redirection and `$(...)` inside the quotes |
+| Any shell | The shell's own language: `for`, `while`, `until`, `if`, `case`, `time`, `{ }` and the like. The one exception is an endless loop as the main process of a container, described below |
 | `>` and `>>` | A file the user may not write. A missing folder, or a folder in place of the file, gives the recorded error in bash, and is not supported in `sh` |
 | `export` inside a container | `-p`, `-n`, a name that has no value yet, `PWD`, `OLDPWD`, `SHLVL`, and a `PATH` that loses a folder |
 | Any shell | A variable for one command only, such as `X=5 env`, and `unset` |
@@ -1443,6 +1474,8 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 **Process IDs.** Each container has its own counter, `Container.programs.lastPid`, which starts again when the container starts. The main process is always 1, and the first program after it gets 7, because Docker's own work takes the numbers between. `docker exec` takes the next number and 5 more behind it. A shell gives each program it starts, and each side of a pipe, the next number. A command built into the shell gets none. nginx and postgres keep the numbers their logs name, and the next program comes after them. Programs of `docker exec -d`, and those that a shell of the main process waits for, stay in `Container.programs.started` until they end, so `ps`, `docker top` and `docker stats` see them.
 
 **`ps`, `top` and `ip`** print the layout recorded in `docs/real-output/15-processes-and-addresses.md` for each image. Process IDs, users, start times and addresses come from the machine. Memory, load and the up time are fixed recorded examples. `top` in a terminal goes on until `q` or Ctrl+C.
+
+**An endless loop.** `docker run alpine sh -c "while true; do echo tick; sleep 1; done"` works, also with `while :` and with `bash -c`, so that `docker logs -f` has something to follow. The loop must be the whole line and the main process of its container. Its body is a list of plain commands that wait at least a second together, without `break`, `continue`, `exit`, pipes, redirection or anything that changes the shell, such as `cd`. Any other loop says that it is not supported. The engine plans one round at a time: `Container.nextRoundAtMs` says when the next one starts, and `planElapsedTime` plans it then. A round lasts as long as its `sleep` commands; the recorded ones took up to half a second longer. Only the newest 1000 log lines of a loop are kept, and after a long absence only the last 300 rounds are played. The recording is in `docs/real-output/21-starts-loops-and-ports.md`.
 
 **Screens that keep changing.** `docker stats` and `top` hold the terminal with a `live-view` attachment. The store calls `planWhileAttached` once a second, which returns the next screen when it is due: every 5 seconds for BusyBox `top`, every 3 for Ubuntu's, and every second for `docker stats`, which really draws twice a second. `top` goes through four recorded screens for the CPU and the load. The values of `docker stats` are fixed recorded examples, so only its list of containers changes. Texts, codes and exit codes are in `docs/real-output/19-live-screens.md`.
 
@@ -1540,5 +1573,6 @@ If the version is older, run a migration. Settings and labs that do not match th
 | `listCommands()` | Data for the command reference page |
 | `HOST_KERNEL` | Name, release and build of the kernel that the computer and all its containers use |
 | `listLastingProcesses(machine, container)` | The processes of a running container, without those that end by themselves, for the machine view |
+| `listListeningPorts(machine, container)` | The ports the main program of a running container waits on, for the Network scene |
 | `hostPidOf(container, process)` | The number a process of a container has on the computer |
 | `formatDecimalSize(sizeBytes)` | A size as Docker prints it, such as `103MB`, for the machine view |

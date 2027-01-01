@@ -39,11 +39,16 @@ export class ShellPage {
 
   /** Presses Enter once the line stands at the prompt, and waits for the next prompt. */
   async runTypedLine(line: string, prompt: string | RegExp = HOST_PROMPT): Promise<string[]> {
+    await this.startTypedLine(line);
+    await this.waitForPrompt(prompt);
+    return this.readRows();
+  }
+
+  /** Presses Enter once the line stands at the prompt, for a command that keeps the shell. */
+  async startTypedLine(line: string): Promise<void> {
     // The text for screen readers comes a moment later, and the old prompt must not count.
     await expect.poll(async () => withoutSpaces(await this.readRows())).toMatch(endsWith(line));
     await this.page.keyboard.press('Enter');
-    await this.waitForPrompt(prompt);
-    return this.readRows();
   }
 
   async waitForPrompt(prompt: string | RegExp = HOST_PROMPT): Promise<void> {
@@ -56,6 +61,13 @@ export class ShellPage {
   async waitForText(text: string | RegExp): Promise<void> {
     await expect
       .poll(async () => (await this.readRows()).join('\n'), { timeout: COMMAND_TIMEOUT_MS })
+      .toMatch(text);
+  }
+
+  /** For a narrow screen, where a line can break anywhere. The text has no spaces. */
+  async waitForWrappedText(text: RegExp): Promise<void> {
+    await expect
+      .poll(async () => withoutSpaces(await this.readRows()), { timeout: COMMAND_TIMEOUT_MS })
       .toMatch(text);
   }
 

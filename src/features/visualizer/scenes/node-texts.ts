@@ -52,6 +52,8 @@ const TEXTS_BY_KIND: Readonly<Record<NodeKind, (node: SceneNode) => NodeText[]>>
   // A plate of the Overview is too thin for words. The Layers scene has them.
   layer: (node) => (node.height < TEXT_SIZE ? [] : oneRow(node, node.detail ?? node.status)),
   network: (node) => oneRow(node, node.detail, ROW_ICON_SIZE + PADDING),
+  door: (node) => oneRow(node, null, ROW_ICON_SIZE + PADDING),
+  port: (node) => oneRow(node, node.detail),
   volume: (node) => oneRow(node, null, ROW_ICON_SIZE + PADDING),
   'host-folder': (node) => oneRow(node, null, ROW_ICON_SIZE + PADDING),
   client: nameAtBottom,

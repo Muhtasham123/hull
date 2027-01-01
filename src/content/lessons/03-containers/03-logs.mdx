@@ -1,0 +1,173 @@
+---
+title: Reading logs
+summary: See what a container in the background says, and find out why one has stopped.
+module: containers
+order: 3
+minutes: 12
+level: beginner
+scene: overview
+labId: containers/logs
+commands: ['docker logs', 'docker run', 'docker ps', 'docker stop', 'docker rm']
+---
+
+A container in the background prints nothing into your shell. That is pleasant as long as
+everything works.
+
+Then one of them stops in the night. `docker ps -a` says `Exited (1)`, so something went wrong. But
+what? The program has told you. You only have to look in the right place.
+
+## The idea
+
+Most programs write a line when something happens: a start, a visitor, a mistake. All these lines
+together are the <Term id="log">log</Term> of the program.
+
+Docker keeps what the <Term id="main-program">main program</Term> of a <Term id="container">container</Term> prints. Each container
+has its own log. `docker logs` shows it to you, whether the container is running or stopped.
+
+## See it
+
+You need a container that prints something all the time. This one says `tick` every second:
+
+<CommandBlock command="docker run -d --name clock alpine sh -c 'while true; do echo tick; sleep 1; done'" />
+
+You do not have to learn that line. `while true` repeats what stands between `do` and `done` for
+ever: print a word, wait one second.
+
+The container runs in the background, so your shell stays quiet. In the picture `clock` is
+`running`. Ask for its log:
+
+<CommandBlock command="docker logs clock" />
+
+You see one line for each second since the start, and then the prompt. Wait a moment and ask again:
+the log has grown.
+
+## How it works
+
+### Only the end
+
+A log can have thousands of lines, and the newest are at the bottom. `--tail` shows only the last
+ones, here three:
+
+<CommandBlock command="docker logs --tail 3 clock" />
+
+<Output lines={["tick", "tick", "tick"]} />
+
+### When it happened
+
+The option `-t`, for "timestamps", puts the time in front of each line:
+
+<CommandBlock command="docker logs -t --tail 2 clock" />
+
+<Output
+  lines={[
+    "2027-01-01T00:00:30.350000000Z tick",
+    "2027-01-01T00:00:31.350000000Z tick",
+  ]}
+/>
+
+Your times will be different. Read one from left to right: the date, the letter `T`, then the time
+with parts of a second. The `Z` means that it is world time (UTC), and not the time of your own
+country.
+
+### Follow it
+
+To watch a program live, use `-f`, for "follow":
+
+<CommandBlock command="docker logs -f --tail 3 clock" />
+
+First come the last three lines. Then a new `tick` comes every second, and there is no prompt. Your
+shell is showing the log as it grows.
+
+Press **Ctrl+C** to end that. On a phone, use the button under the shell. The shell writes `^C` for
+this key, and the prompt comes right after it. Then look at the container:
+
+<CommandBlock command="docker ps" />
+
+<Output
+  isTable
+  lines={[
+    "CONTAINER ID   IMAGE     COMMAND                  CREATED          STATUS          PORTS     NAMES",
+    "e23487319830   alpine    \"sh -c 'while true; …\"   51 seconds ago   Up 50 seconds             clock",
+  ]}
+/>
+
+It is still `Up`. This time Ctrl+C ended only `docker logs`, the command that was showing you the
+lines. The container does not notice.
+
+<Callout kind="careful">
+  In the previous lesson, Ctrl+C stopped the container. There your shell was attached to the
+  container itself, through `docker run`. Here it is only reading the log.
+</Callout>
+
+### After the end
+
+Stop the container:
+
+<CommandBlock command="docker stop clock" />
+
+This takes about ten seconds, because the small shell in `clock` does not react when Docker asks it
+to end. Then ask for the log of the stopped container:
+
+<CommandBlock command="docker logs --tail 2 clock" />
+
+<Output lines={["tick", "tick"]} />
+
+It is all still there. That is why you can find out later why a container stopped.
+
+## Break it
+
+You clean up, and then you want to read the log once more:
+
+<CommandBlock command="docker rm clock" />
+
+<CommandBlock command="docker logs clock" />
+
+<Output lines={["Error response from daemon: No such container: clock"]} />
+
+The log belonged to the container, so it went with it. No command brings it back.
+
+`No such container` also appears when you mistype the name. `docker ps -a` shows which names exist.
+
+If a container has failed, read its log **before** you remove it. Removing is quick, and then the
+only explanation is gone.
+
+## Lab
+
+Three containers ran on this computer and have stopped. Two of them finished their work. One
+failed, because a file was missing.
+
+Find out which one it was. The <Term id="exit-code">exit code</Term> in the list gives it away. Then
+read its log, and write the name of the missing file into `missing.txt`. You know how to write into
+a file from "Shell basics you need".
+
+<TryLocally>
+
+nginx has more to say than `tick`. Start it, and read its log:
+
+<CommandBlock command="docker run -d --name web nginx:alpine" isLocal />
+
+<CommandBlock command="docker logs web" isLocal />
+
+Then follow it, and end that with Ctrl+C:
+
+<CommandBlock command="docker logs -f web" isLocal />
+
+Nothing new comes, because nobody visits this web server yet. The next lesson changes that. Stop the
+container, read the end of its log, and remove it:
+
+<CommandBlock command="docker stop web" isLocal />
+
+<CommandBlock command="docker logs --tail 5 web" isLocal />
+
+<CommandBlock command="docker rm web" isLocal />
+
+Your version numbers and times will be different. In a container that has been used for a long time,
+the log can be very long, so start with `--tail`.
+
+</TryLocally>
+
+## Remember
+
+- `docker logs` shows what the main program printed, also after the container has stopped.
+- `--tail` shows only the end, `-t` adds the time, and `-f` follows. Ctrl+C ends the following, not the container.
+- The log goes when the container is removed. Read it first.

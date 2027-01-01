@@ -10,7 +10,7 @@ labId: foundations/architecture
 commands: ['docker version', 'docker info', 'docker pull']
 ---
 
-One command fails with `Error response from daemon`. Another one fails with `unknown command`. Both
+One command fails with `Error response from daemon`. Another fails with `unknown command`. Both
 look like "Docker does not work", but they come from two different programs.
 
 If you do not know which part is talking, you look for the mistake in the wrong place.
@@ -71,12 +71,12 @@ the daemon **Server** here:
   ]}
 />
 
-Each part has a version of its own, because they are two programs. They do not have to be equally
-new. What counts is the <Term id="api">API</Term>, the set of requests that both understand.
+Each part has a version of its own, because they are two programs. They do not have to be the
+same age. What matters is the <Term id="api">API</Term>, the set of requests that both understand.
 `minimum version 1.40` tells you how old a client may be for this daemon.
 
-The names further down, such as `containerd` and `runc`, are helpers of the daemon. You do not need
-them for a long time.
+The names further down, such as `containerd` and `runc`, are helpers of the daemon. You will not
+need them for a long time.
 
 ### Ask the daemon about itself
 
@@ -98,11 +98,11 @@ the daemon looks after:
 
 One image: that is the one you pulled. Your numbers can be higher if you have tried more.
 
-Further down stands a line you can recognise:
+Further down is a line you will recognise:
 
 <Output lines={[" Kernel Version: 6.18.44-fc-v5796"]} />
 
-It is the kernel from the lesson before. The daemon reports it because every container on this
+It is the kernel from the previous lesson. The daemon reports it because every container on this
 Docker host uses it.
 
 ### The parts can be far apart

@@ -94,6 +94,11 @@ export interface ForegroundContainer {
    * now is the main process itself.
    */
   waitingShell: 'sh' | 'bash' | null;
+  /**
+   * For an endless loop: lines it wrote up to this time are on the screen already, and newer
+   * ones are printed as they come. Null for a program whose steps print its lines.
+   */
+  shownUntilMs: number | null;
 }
 
 /** What Ctrl+C can reach: something attached, a command that is playing, or the prompt. */

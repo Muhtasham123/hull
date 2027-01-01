@@ -176,6 +176,7 @@ describe('planLine', () => {
       containerIds: [Object.keys(session.machine.containers)[0]],
       ignoredInterrupts: 0,
       waitingShell: null,
+      shownUntilMs: null,
     });
   });
 

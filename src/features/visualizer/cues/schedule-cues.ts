@@ -1,5 +1,5 @@
 import type { ExecutionStep, Machine, MachineEvent } from '@/engine';
-import { findRoute, measureRoute } from '../scenes/routes';
+import { findTravelRoute, measureRoute } from '../scenes/routes';
 import type { AnimationCue, HighlightTone, SceneGraph } from '../visualizer-types';
 import { cuesForEvent } from './cues-for-event';
 import {
@@ -117,7 +117,7 @@ function measureCue(cue: AnimationCue, msLeftInStep: number, graph: SceneGraph):
     case 'fill':
       return Math.max(SHORTEST_FILL_MS, msLeftInStep);
     case 'travel':
-      return travelTimeMs(measureRoute(findRoute(graph, cue.fromNodeId, cue.toNodeId) ?? []));
+      return travelTimeMs(measureRoute(findTravelRoute(graph, cue) ?? []));
   }
 }
 
@@ -125,7 +125,7 @@ function measureCue(cue: AnimationCue, msLeftInStep: number, graph: SceneGraph):
 function listVisibleCues(event: MachineEvent, picture: StepPicture): AnimationCue[] {
   return cuesForEvent(event, picture.machine).filter((cue) => {
     if (cue.kind === 'travel') {
-      return findRoute(picture.after, cue.fromNodeId, cue.toNodeId) !== null;
+      return findTravelRoute(picture.after, cue) !== null;
     }
     return hasTarget(cue.kind === 'disappear' ? picture.before : picture.after, cue.nodeId);
   });

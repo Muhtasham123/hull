@@ -36,8 +36,14 @@ import {
 /** How long the start of a main process takes at least. */
 const START_MS = 300;
 
+/** What "docker inspect" shows for a container whose process was never tried. */
+const NO_START_EXIT_CODE = 128;
+const PROGRAM_NOT_FOUND_EXIT_CODE = 127;
+
 /** How wide the terminal is for a program nobody watches. */
 const DEFAULT_TERMINAL_COLUMNS = 80;
+
+type RunningProgram = Extract<ProgramPlan, { kind: 'ran' }>;
 
 interface StartOptions {
   nowMs: number;
@@ -58,6 +64,8 @@ export type StartResult =
       /** True when the process already ended inside this plan. */
       hasEnded: boolean;
       exitCode: number;
+      /** What an attached client shows from now on, when the program goes on by itself. */
+      attachment?: ForegroundContainer;
     }
   /** The daemon's message, without "Error response from daemon: " in front. */
   | { kind: 'failed'; daemonMessage: string; exitCode: number; hint?: string }
@@ -124,18 +132,25 @@ function findPortConflict(builder: PlanBuilder, container: Container): StartResu
       builder.machine.eventCount,
       `endpoint:${container.id}`,
     );
+    const daemonMessage = `failed to set up container networking: driver failed programming external connectivity on endpoint ${container.name} (${endpointId}): Bind for ${port.hostIp}:${String(port.hostPort)} failed: port is already allocated`;
     builder.addStep({
       title: 'Port already taken',
       narration: `Host port ${String(port.hostPort)} already belongs to ${holder.name}, so this container cannot use it.`,
       events: [
         { type: 'trace.port-conflict', hostPort: port.hostPort, holderContainerId: holder.id },
+        {
+          type: 'container.start-failed',
+          containerId: container.id,
+          exitCode: NO_START_EXIT_CODE,
+          error: daemonMessage,
+        },
       ],
       durationMs: 300,
     });
     return {
       kind: 'failed',
       exitCode: 125,
-      daemonMessage: `failed to set up container networking: driver failed programming external connectivity on endpoint ${container.name} (${endpointId}): Bind for ${port.hostIp}:${String(port.hostPort)} failed: port is already allocated`,
+      daemonMessage,
       hint: `${holder.name} uses port ${String(port.hostPort)}. Choose another number before the colon, as in -p ${String(findNextFreePort(builder, port))}:${String(port.containerPort)}, or remove ${holder.name} first.`,
     };
   }
@@ -275,12 +290,14 @@ function addArrivingLines(
 export function foregroundOf(
   containerId: string,
   waitingShell: ForegroundContainer['waitingShell'],
+  shownUntilMs: number | null = null,
 ): ForegroundContainer {
   return {
     kind: 'foreground-container',
     containerIds: [containerId],
     ignoredInterrupts: 0,
     waitingShell,
+    shownUntilMs,
   };
 }
 
@@ -311,9 +328,49 @@ function startProgram(
   };
   // The program is planned on the machine as it finds it: with its container running.
   const machine = applyEvents(builder.machine, [started]);
-  const result = planProgram(words, {
+  const result = planMainProgram(machine, container.id, words, options);
+  if (result.kind === 'unsupported') {
+    return result;
+  }
+  if (result.kind === 'not-found') {
+    return failToStart(builder, container, result.program);
+  }
+  if (result.roundMs !== undefined) {
+    return startLoop(
+      builder,
+      container.id,
+      started,
+      { ...result, roundMs: result.roundMs },
+      options,
+    );
+  }
+  const plannedExit = readPlannedExit(result, options.nowMs);
+  builder.addStep({
+    title: 'Start the process',
+    narration: `The container runs ${words.join(' ')} as its main process.`,
+    events: [{ ...started, plannedExit }],
+    durationMs: START_MS,
+  });
+  const output = result.plan.steps.flatMap((step) => step.output);
+  addProgramSteps(builder, container.id, result, options);
+  if (plannedExit !== null && (options.isAttached || plannedExit.atMs === options.nowMs)) {
+    addExitStep(builder, container.id, plannedExit.atMs, plannedExit.exitCode);
+    return { kind: 'started', output, hasEnded: true, exitCode: plannedExit.exitCode };
+  }
+  return { kind: 'started', output, hasEnded: false, exitCode: 0 };
+}
+
+/** Plans the program on a machine where its container already runs. */
+function planMainProgram(
+  machine: Machine,
+  containerId: string,
+  words: readonly string[],
+  options: { nowMs: number; terminalColumns: number },
+): ProgramPlan {
+  const container = requireContainer(machine, containerId);
+  return planProgram(words, {
     machine,
-    container: requireContainer(machine, container.id),
+    container,
     nowMs: options.nowMs,
     isTerminal: container.hasTty,
     terminalColumns: options.terminalColumns,
@@ -328,23 +385,75 @@ function startProgram(
       listBeside: () => [],
     },
   });
-  const plannedExit = readPlannedExit(result, options.nowMs);
+}
+
+type LoopingProgram = RunningProgram & { roundMs: number };
+
+/**
+ * An endless loop notes its first round at once, with the time each line will be written.
+ * plan-elapsed-time.ts plans every later round when it is due.
+ */
+function startLoop(
+  builder: PlanBuilder,
+  containerId: string,
+  started: MachineEvent,
+  program: LoopingProgram,
+  options: ProcessOptions,
+): StartResult {
+  const { nowMs } = options;
+  const lines = loopLines(program, nowMs).filter((line) => line.atMs === nowMs);
+  const attachment = foregroundOf(containerId, program.waitingShell?.shell ?? null, nowMs);
   builder.addStep({
     title: 'Start the process',
-    narration: `The container runs ${words.join(' ')} as its main process.`,
-    events: [{ ...started, plannedExit }],
+    narration:
+      'The container runs an endless loop as its main process, so it never ends by itself.',
+    events: [started, ...roundEvents(containerId, program, nowMs)],
+    output: options.isAttached ? lines.map(logToOutput) : [],
     durationMs: START_MS,
+    attachment: options.isAttached ? attachment : null,
   });
-  if (result.kind !== 'ran') {
-    return describeFailedProgram(result);
+  return { kind: 'started', output: [], hasEnded: false, exitCode: 0, attachment };
+}
+
+/** The round of an endless loop that starts at atMs: what it does and writes, and its length. */
+export function planLoopRound(
+  machine: Machine,
+  containerId: string,
+  atMs: number,
+): { events: MachineEvent[]; roundMs: number } {
+  const container = requireContainer(machine, containerId);
+  const image = requireImage(machine, container);
+  const words = container.command.slice(image.config.entrypoint.length);
+  const options = { nowMs: atMs, terminalColumns: DEFAULT_TERMINAL_COLUMNS };
+  const result = planMainProgram(machine, containerId, words, options);
+  if (result.kind !== 'ran' || result.roundMs === undefined) {
+    throw new Error(`Container ${container.name} no longer runs its loop.`);
   }
-  const output = result.plan.steps.flatMap((step) => step.output);
-  addProgramSteps(builder, container.id, result, options);
-  if (plannedExit !== null && (options.isAttached || plannedExit.atMs === options.nowMs)) {
-    addExitStep(builder, container.id, plannedExit.atMs, plannedExit.exitCode);
-    return { kind: 'started', output, hasEnded: true, exitCode: plannedExit.exitCode };
-  }
-  return { kind: 'started', output, hasEnded: false, exitCode: 0 };
+  const program = { ...result, roundMs: result.roundMs };
+  return { events: roundEvents(containerId, program, atMs), roundMs: program.roundMs };
+}
+
+function roundEvents(containerId: string, program: LoopingProgram, atMs: number): MachineEvent[] {
+  return [
+    ...program.plan.steps.flatMap((step) => step.events),
+    { type: 'container.logged', containerId, lines: loopLines(program, atMs) },
+    {
+      type: 'container.round-planned',
+      containerId,
+      atMs,
+      nextRoundAtMs: atMs + program.roundMs,
+    },
+  ];
+}
+
+/** Each line with the moment its command prints it. */
+function loopLines(program: LoopingProgram, startMs: number): LogLine[] {
+  let atMs = startMs;
+  return program.plan.steps.flatMap((step) => {
+    const lines = step.output.map(({ stream, text }) => ({ atMs, stream, text }));
+    atMs += step.durationMs;
+    return lines;
+  });
 }
 
 function startWaitingShell(
@@ -369,12 +478,11 @@ function startWaitingShell(
   return { kind: 'started', output: [], hasEnded: false, exitCode: 0 };
 }
 
-/** When the program ends by itself. Null when it does not, or did not even start. */
-function readPlannedExit(result: ProgramPlan, startMs: number): PlannedExit | null {
-  if (result.kind !== 'ran' || result.runsForMs === null) {
-    return null;
-  }
-  return { atMs: startMs + result.runsForMs, exitCode: result.plan.exitCode };
+/** When the program ends by itself. Null when it does not. */
+function readPlannedExit(program: RunningProgram, startMs: number): PlannedExit | null {
+  return program.runsForMs === null
+    ? null
+    : { atMs: startMs + program.runsForMs, exitCode: program.plan.exitCode };
 }
 
 /**
@@ -384,7 +492,7 @@ function readPlannedExit(result: ProgramPlan, startMs: number): PlannedExit | nu
 function addProgramSteps(
   builder: PlanBuilder,
   containerId: string,
-  program: Extract<ProgramPlan, { kind: 'ran' }>,
+  program: RunningProgram,
   options: { nowMs: number; isAttached: boolean },
 ): void {
   const { waitingShell } = program;
@@ -403,13 +511,21 @@ function addProgramSteps(
   });
 }
 
-function describeFailedProgram(result: Exclude<ProgramPlan, { kind: 'ran' }>): StartResult {
-  if (result.kind === 'unsupported') {
-    return result;
-  }
-  return {
-    kind: 'failed',
-    exitCode: 127,
-    daemonMessage: `failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: "${result.program}": executable file not found in $PATH`,
-  };
+/** The image has no such program, so no process ever runs and the container does not start. */
+function failToStart(builder: PlanBuilder, container: Container, program: string): StartResult {
+  const daemonMessage = `failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: "${program}": executable file not found in $PATH`;
+  builder.addStep({
+    title: 'No such program',
+    narration: `The image has no program called ${program}, so the container cannot start. It never ran.`,
+    events: [
+      {
+        type: 'container.start-failed',
+        containerId: container.id,
+        exitCode: PROGRAM_NOT_FOUND_EXIT_CODE,
+        error: daemonMessage,
+      },
+    ],
+    durationMs: START_MS,
+  });
+  return { kind: 'failed', exitCode: PROGRAM_NOT_FOUND_EXIT_CODE, daemonMessage };
 }

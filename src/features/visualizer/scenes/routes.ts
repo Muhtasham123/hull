@@ -1,16 +1,17 @@
-import type { Box, NodeKind, SceneGraph, SceneNode } from '../visualizer-types';
+import type { AnimationCue, Box, NodeKind, SceneGraph, SceneNode } from '../visualizer-types';
 import { measureText, TEXT_SIZE } from './fit-text';
+import { bottom, middleX, middleY, right } from './geometry';
+import type { Point } from './geometry';
 import { CAPTION_BOX, HOST_FRAME } from './host-frame';
+import { routeDoorLine, routeThroughDoor, routeToBridge, routeToWall } from './network-routes';
+import type { NetworkRoute } from './network-routes';
 
 /*
  * The way a line or something that travels takes between two objects: straight pieces that
  * run beside the objects and never through them.
  */
 
-export interface Point {
-  x: number;
-  y: number;
-}
+export type { Point } from './geometry';
 
 /** The height of the line from the client over the daemon to the registry. */
 const REQUEST_Y = 74;
@@ -78,11 +79,32 @@ const ROUTES: Partial<Record<NodeKind, Partial<Record<NodeKind, Route>>>> = {
   },
 };
 
-/** The corners of the way from one object to another. Null when one of them is not drawn. */
-export function findRoute(graph: SceneGraph, fromNodeId: string, toNodeId: string): Point[] | null {
+const NETWORK_ROUTES: Partial<Record<NodeKind, Partial<Record<NodeKind, NetworkRoute>>>> = {
+  client: { container: routeThroughDoor, client: routeToWall },
+  door: { port: routeDoorLine },
+  container: { network: routeToBridge },
+};
+
+/**
+ * The corners of the way from one object to another. Null when one of them is not drawn, or
+ * when the scene has no way between them.
+ */
+export function findRoute(
+  graph: SceneGraph,
+  fromNodeId: string,
+  toNodeId: string,
+  throughNodeIds: readonly string[] = [],
+): Point[] | null {
   const from = findNode(graph, fromNodeId);
   const to = findNode(graph, toNodeId);
   if (from === null || to === null) {
+    return null;
+  }
+  if (graph.sceneId === 'network') {
+    return findNetworkRoute(graph, from, to, throughNodeIds);
+  }
+  // A request that leaves the client and finds no port. Only the Network scene shows that.
+  if (from === to) {
     return null;
   }
   const route = ROUTES[from.kind]?.[to.kind];
@@ -94,6 +116,32 @@ export function findRoute(graph: SceneGraph, fromNodeId: string, toNodeId: strin
     return wayBack(to, from).reverse();
   }
   return routeOverSharedNetwork(graph, from, to) ?? [centerOf(from), centerOf(to)];
+}
+
+/** The way of something that travels. */
+export function findTravelRoute(
+  graph: SceneGraph,
+  cue: Extract<AnimationCue, { kind: 'travel' }>,
+): Point[] | null {
+  return findRoute(graph, cue.fromNodeId, cue.toNodeId, cue.throughNodeIds);
+}
+
+function findNetworkRoute(
+  graph: SceneGraph,
+  from: SceneNode,
+  to: SceneNode,
+  throughNodeIds: readonly string[],
+): Point[] | null {
+  const through = throughNodeIds.flatMap((id) => findNode(graph, id) ?? []);
+  const route = NETWORK_ROUTES[from.kind]?.[to.kind];
+  if (route !== undefined) {
+    return route(from, to, through);
+  }
+  const wayBack = NETWORK_ROUTES[to.kind]?.[from.kind];
+  if (wayBack !== undefined) {
+    return wayBack(to, from, through)?.reverse() ?? null;
+  }
+  return routeOverSharedNetwork(graph, from, to);
 }
 
 /** Containers reach each other through the network that both are plugged into. */
@@ -222,20 +270,4 @@ function routeToOtherImage(layer: SceneNode, image: SceneNode): Point[] {
 
 function centerOf(node: SceneNode): Point {
   return { x: middleX(node), y: middleY(node) };
-}
-
-function right(node: SceneNode): number {
-  return node.x + node.width;
-}
-
-function bottom(node: SceneNode): number {
-  return node.y + node.height;
-}
-
-function middleX(node: SceneNode): number {
-  return node.x + node.width / 2;
-}
-
-function middleY(node: SceneNode): number {
-  return node.y + node.height / 2;
 }

@@ -68,7 +68,9 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       container.startedAtMs = event.atMs;
       // Docker keeps the time of the last exit, which "docker inspect" still shows.
       container.exitCode = null;
+      container.startError = '';
       container.plannedExit = event.plannedExit;
+      container.nextRoundAtMs = null;
       container.programs = { lastPid: LAST_PID_OF_START, started: [] };
       container.restarts.nextStartAtMs = null;
       if (event.startedBy === 'student') {
@@ -89,6 +91,9 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       endMainProcess(container, event);
       return;
     }
+    case 'container.start-failed':
+      failToStart(requireContainer(draft, event.containerId), event);
+      return;
     case 'container.restarting': {
       const container = requireContainer(draft, event.containerId);
       container.status = 'restarting';
@@ -100,6 +105,9 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       endMainProcess(container, event);
       return;
     }
+    case 'container.round-planned':
+      goOnWithLoop(requireContainer(draft, event.containerId), event);
+      return;
     case 'container.programs-started': {
       const { programs } = requireContainer(draft, event.containerId);
       programs.lastPid = event.lastPid;
@@ -234,17 +242,49 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
   }
 }
 
+/** An endless loop writes for as long as it runs, so only its newest lines are kept. */
+const KEPT_LOOP_LINES = 1000;
+
+function goOnWithLoop(container: Container, round: { atMs: number; nextRoundAtMs: number }): void {
+  container.nextRoundAtMs = round.nextRoundAtMs;
+  container.logs.splice(0, container.logs.length - KEPT_LOOP_LINES);
+  // The programs of earlier rounds ended. Nobody asks for them again.
+  container.programs.started = container.programs.started.filter(
+    ({ endsAtMs }) => endsAtMs === null || endsAtMs > round.atMs,
+  );
+}
+
 function endMainProcess(container: Container, end: { atMs: number; exitCode: number }): void {
   container.health = 'none';
   container.exitCode = end.exitCode;
   container.finishedAtMs = end.atMs;
   container.plannedExit = null;
+  container.nextRoundAtMs = null;
   // Lines a server would have written later are never written. They are the last ones, and
   // looking only at those keeps a long log quick.
   while ((container.logs.at(-1)?.atMs ?? 0) > end.atMs) {
     container.logs.pop();
   }
   // A stopped container keeps its networks but gives its addresses back.
+  for (const endpoint of container.endpoints) {
+    endpoint.ipAddress = '';
+  }
+}
+
+/**
+ * As recorded in docs/real-output/21-starts-loops-and-ports.md: a created container keeps
+ * the code of its failed start, and one that ran before keeps the code of its last run,
+ * unless that was 0.
+ */
+function failToStart(container: Container, failure: { exitCode: number; error: string }): void {
+  container.startError = failure.error;
+  if (container.startedAtMs === null) {
+    container.exitCode = failure.exitCode;
+    // It was never on its network, so "docker inspect" shows no network ID either.
+    container.endpoints = [];
+    return;
+  }
+  container.exitCode = container.exitCode === 0 ? failure.exitCode : container.exitCode;
   for (const endpoint of container.endpoints) {
     endpoint.ipAddress = '';
   }

@@ -1,10 +1,13 @@
-import { formatDecimalSize, listLastingProcesses } from '@/engine';
-import type { Machine, MachineEvent, PacketEnd } from '@/engine';
+import { formatDecimalSize, listLastingProcesses, listListeningPorts } from '@/engine';
+import type { Container, Machine, MachineEvent, PacketEnd, PublishedPort } from '@/engine';
 import {
   CLIENT_ID,
   containerNodeId,
   DAEMON_ID,
+  doorEdgeId,
+  doorNodeId,
   imageNodeId,
+  insidePortNodeId,
   INTERNET_ID,
   layerNodeId,
   networkNodeId,
@@ -30,6 +33,9 @@ type EventsByType = {
 type CueTable = {
   [Type in keyof EventsByType]: (event: EventsByType[Type], machine: Machine) => AnimationCue[];
 };
+
+/** What Docker notes for a container that could not get its port. */
+const PORT_TAKEN_EXIT_CODE = 128;
 
 const CUE_TABLE: CueTable = {
   'trace.api-request': (event) => [
@@ -66,7 +72,12 @@ const CUE_TABLE: CueTable = {
   'trace.process-signal': (event) => [
     travel(DAEMON_ID, containerNodeId(event.containerId), 'signal', event.signal),
   ],
-  'trace.port-conflict': (event) => [highlight(containerNodeId(event.holderContainerId), 'error')],
+  'trace.port-conflict': (event, machine) => {
+    const holder = machine.containers[event.holderContainerId];
+    const port = holder === undefined ? undefined : findPort(holder, event.hostPort);
+    const door = holder === undefined || port === undefined ? [] : [doorNodeId(holder.id, port)];
+    return [containerNodeId(event.holderContainerId), ...door].map((id) => highlight(id, 'error'));
+  },
   'trace.dns-lookup': (event, machine) => {
     const [endpoint] = machine.containers[event.containerId]?.endpoints ?? [];
     if (endpoint === undefined) {
@@ -79,11 +90,12 @@ const CUE_TABLE: CueTable = {
       travel(network, container, 'request', event.answer ?? 'no such name'),
     ];
   },
-  'trace.packet': (event) => [
+  'trace.packet': (event, machine) => [
     {
       kind: 'travel',
       fromNodeId: packetEndId(event.from),
       toNodeId: packetEndId(event.to),
+      ...passDoor(event, machine),
       payload: 'packet',
       label: event.label,
       arrives: event.isDelivered,
@@ -103,12 +115,24 @@ const CUE_TABLE: CueTable = {
   'container.started': (event, machine) => [
     changeStatus(event.containerId),
     appear(portEdgeId(event.containerId)),
+    ...listPortParts(event.containerId, machine).map(appear),
     ...appearProcesses(event.containerId, machine),
   ],
   'container.paused': (event) => [changeStatus(event.containerId)],
   'container.unpaused': (event) => [changeStatus(event.containerId)],
   'container.health-changed': (event) => [changeStatus(event.containerId)],
-  'container.exited': (event) => showEnd(event.containerId, event.exitCode),
+  'container.exited': (event, machine) => [
+    ...listPortParts(event.containerId, machine).map(disappear),
+    ...showEnd(event.containerId, event.exitCode),
+  ],
+  // It never ran, so nothing stops. The box only shows that something went wrong. After a port
+  // conflict, the container to look at is the other one: the one that has the port.
+  'container.start-failed': (event) =>
+    event.exitCode === PORT_TAKEN_EXIT_CODE
+      ? []
+      : [highlight(containerNodeId(event.containerId), 'error')],
+  // The box looks the same in every round.
+  'container.round-planned': noMotion,
   'container.restarting': (event) => showEnd(event.containerId, event.exitCode),
   // One that ends by itself is not drawn, because a picture has no clock.
   'container.programs-started': (event) =>
@@ -194,6 +218,48 @@ function appearProcesses(containerId: string, machine: Machine): AnimationCue[] 
   const container = machine.containers[containerId];
   const processes = container === undefined ? [] : listLastingProcesses(machine, container);
   return processes.map(({ pid }) => appear(processNodeId(containerId, pid)));
+}
+
+/**
+ * What the Network scene draws of the ports of a container that runs: the ports its program
+ * waits on, and a door with a line for each published one. They come and go with the program.
+ */
+function listPortParts(containerId: string, machine: Machine): string[] {
+  const container = machine.containers[containerId];
+  if (container === undefined) {
+    return [];
+  }
+  const waiting = listListeningPorts(machine, { ...container, status: 'running' });
+  const published = container.ports.map(({ containerPort }) => containerPort);
+  return [
+    ...new Set([...published, ...waiting].map((port) => insidePortNodeId(containerId, port))),
+    ...container.ports.map((port) => doorNodeId(containerId, port)),
+    ...container.ports.map((port) => doorEdgeId(containerId, port)),
+  ];
+}
+
+/** The door and the port inside that a packet goes through, whichever way it goes. */
+function passDoor(
+  { from, to, throughPort }: EventsByType['trace.packet'],
+  machine: Machine,
+): { throughNodeIds?: readonly string[] } {
+  const end = to.kind === 'container' ? to : from;
+  const container = end.kind === 'container' ? machine.containers[end.containerId] : undefined;
+  const port =
+    container === undefined || throughPort === null ? undefined : findPort(container, throughPort);
+  if (container === undefined || port === undefined) {
+    return {};
+  }
+  return {
+    throughNodeIds: [
+      doorNodeId(container.id, port),
+      insidePortNodeId(container.id, port.containerPort),
+    ],
+  };
+}
+
+function findPort(container: Container, hostPort: number): PublishedPort | undefined {
+  return container.ports.find((port) => port.hostPort === hostPort);
 }
 
 /** The main process leaves, and an end with an error also gets a red outline. */

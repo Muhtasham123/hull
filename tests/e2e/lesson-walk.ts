@@ -16,7 +16,8 @@ export interface LessonWalk {
   labLines: readonly string[];
 }
 
-export const ANY_PROMPT = /^student@hull:~\S*\$$/;
+/** Of this computer, or of a shell inside a container: "/ #". It can follow "^C" on one row. */
+export const ANY_PROMPT = /^(\^C)?(student@hull:~\S*\$|\/\S* #)$/;
 /** The end of "[y/N]", which "docker image prune" asks. On a phone it can start a row earlier. */
 const QUESTION = /N\]$/;
 
@@ -24,18 +25,45 @@ function doesAsk(command: string): boolean {
   return command === 'docker image prune';
 }
 
-/** What the last row ends with once the command is done, or waits for an answer. */
-export function promptAfter(command: string): RegExp {
-  return doesAsk(command) ? QUESTION : ANY_PROMPT;
+/** What a command prints, without spaces, that keeps the shell until Ctrl+C. Null for any other command. */
+function textWhileHolding(command: string): RegExp | null {
+  if (command.startsWith('docker logs -f')) {
+    return /(tick){4}/;
+  }
+  const isForeground = /^docker run --name \S+ nginx/.test(command);
+  return isForeground ? /startworkerprocess\d+/ : null;
 }
 
-/** Says yes to a command that asks first. Any other command is done already. */
-export async function answerQuestion(lesson: LessonPage, command: string): Promise<void> {
-  if (doesAsk(command)) {
-    await lesson.shell.type('y');
-    await lesson.page.keyboard.press('Enter');
-    await lesson.shell.waitForPrompt(ANY_PROMPT);
+/** Runs a command that is at the prompt already, to its end: it also answers and interrupts. */
+async function finishTypedLine(
+  lesson: LessonPage,
+  command: string,
+  pressCtrlC: (page: Page) => Promise<void>,
+): Promise<void> {
+  const { shell, page } = lesson;
+  const textToWaitFor = textWhileHolding(command);
+  if (textToWaitFor !== null) {
+    await shell.startTypedLine(command);
+    await shell.waitForWrappedText(textToWaitFor);
+    await pressCtrlC(page);
+    await shell.waitForPrompt(ANY_PROMPT);
+    return;
   }
+  await shell.runTypedLine(command, doesAsk(command) ? QUESTION : ANY_PROMPT);
+  if (doesAsk(command)) {
+    await shell.type('y');
+    await page.keyboard.press('Enter');
+    await shell.waitForPrompt(ANY_PROMPT);
+  }
+}
+
+async function pressCtrlCKeys(page: Page): Promise<void> {
+  await page.keyboard.press('Control+c');
+}
+
+/** The only way on a phone, whose keyboard has no Ctrl. */
+async function pressCtrlCButton(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Ctrl+C' }).click();
 }
 
 /** One way of using the page: how to press something, and how to run a command of the text. */
@@ -49,8 +77,7 @@ export const MOUSE: Hands = {
   runFromText: async (lesson, commands, index) => {
     const command = commands[index] ?? '';
     await lesson.insertButton(command).nth(repeatOf(commands, index)).click();
-    await lesson.shell.runTypedLine(command, promptAfter(command));
-    await answerQuestion(lesson, command);
+    await finishTypedLine(lesson, command, pressCtrlCButton);
   },
 };
 
@@ -63,15 +90,14 @@ export const KEYBOARD: Hands = {
     const command = commands[index] ?? '';
     if (index > 0) {
       // The shell has the keyboard now. Going back to the text each time takes minutes.
-      await lesson.shell.run(command, promptAfter(command));
-      await answerQuestion(lesson, command);
+      await lesson.shell.type(command);
+      await finishTypedLine(lesson, command, pressCtrlCKeys);
       return;
     }
     await tabTo(lesson.insertButton(command));
     await lesson.page.keyboard.press('Enter');
     await expect(lesson.shell.input).toBeFocused();
-    await lesson.shell.runTypedLine(command, promptAfter(command));
-    await answerQuestion(lesson, command);
+    await finishTypedLine(lesson, command, pressCtrlCKeys);
   },
 };
 
@@ -169,8 +195,7 @@ export async function finishOnPhone(page: Page, path: string, walk: LessonWalk):
     await lesson.view('Lesson').click();
     await lesson.insertButton(command).nth(repeatOf(commands, index)).click();
     await expect(lesson.view('Shell')).toHaveAttribute('aria-pressed', 'true');
-    await lesson.shell.runTypedLine(command, promptAfter(command));
-    await answerQuestion(lesson, command);
+    await finishTypedLine(lesson, command, pressCtrlCButton);
   }
   for (const line of labLines) {
     await lesson.shell.run(line, ANY_PROMPT);

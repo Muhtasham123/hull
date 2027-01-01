@@ -208,7 +208,7 @@ describe('the inspector', () => {
 describe('the scenes', () => {
   it('are only those that exist', () => {
     const scenes = screen.getByRole('group', { name: 'Scene' });
-    expect(scenes).toHaveTextContent(/^OverviewLayersKernel$/);
+    expect(scenes).toHaveTextContent(/^OverviewNetworkLayersKernel$/);
   });
 
   it('change with a press', async () => {

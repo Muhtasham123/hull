@@ -1,0 +1,209 @@
+---
+title: Going inside
+summary: Run a command in a container that is already running, and open a shell in it.
+module: containers
+order: 5
+minutes: 12
+level: beginner
+scene: overview
+labId: containers/exec
+commands: ['docker exec', 'docker run', 'exit', 'docker ps', 'curl']
+---
+
+A web server in a container sends the wrong page. You want to look at the file it uses. But that
+file is not on your computer, and the log does not show it.
+
+You need a way to look around **inside** the container, while it goes on working.
+
+## The idea
+
+`docker exec` runs one more program in a <Term id="container">container</Term> that is already
+running. The <Term id="main-program">main program</Term> does not notice.
+
+It looks similar to `docker run`, but it answers another question:
+
+| Command | Which container | What ends when you leave |
+|---|---|---|
+| `docker exec` | One that is running already | Only your extra program |
+| `docker run` | A new one from an image | The main program, and so the container |
+
+## See it
+
+The container `web` on this page runs nginx, and its port is published on 8080. Look at the
+directory with its pages:
+
+<CommandBlock command="docker exec web ls /usr/share/nginx/html" />
+
+<Output lines={["50x.html", "index.html"]} />
+
+Read the command from left to right: `docker exec`, then the name of the container, then the program
+to run in it. `ls` ran inside `web`, printed two names and ended. In the picture, `web` is still
+`running`.
+
+The first file is for errors. `index.html` is the page that visitors get.
+
+## How it works
+
+### Open a shell inside
+
+For more than one command, open a <Term id="shell">shell</Term> in the container:
+
+<CommandBlock command="docker exec -it web sh" />
+
+`sh` is a small shell that most Linux images have. The two options belong together:
+
+- `-i`, for "interactive", sends what you type to the program.
+- `-t` gives the program a <Term id="terminal">terminal</Term>, so that it shows a <Term id="prompt">prompt</Term> and
+  behaves as in a window of its own.
+
+The prompt has changed. `/ #` means that you are inside now, in the
+<Term id="directory">directory</Term> `/`. Everything you type runs in the container. Ask for its
+name:
+
+<CommandBlock command="hostname" />
+
+<Output lines={["b991219924b1"]} />
+
+That is the ID of the container, and not the name of your computer. Now see what is running here:
+
+<CommandBlock command="ps" />
+
+<Output
+  isTable
+  lines={[
+    "PID   USER     TIME  COMMAND",
+    "    1 root      0:00 nginx: master process nginx -g daemon off;",
+    "   20 nginx     0:00 nginx: worker process",
+    "   21 nginx     0:00 nginx: worker process",
+    "   22 nginx     0:00 nginx: worker process",
+    "   23 nginx     0:00 nginx: worker process",
+    "   30 root      0:00 sh",
+    "   37 root      0:00 ps",
+  ]}
+/>
+
+Each line is a <Term id="process">process</Term>. Number 1 is nginx, the main program. The workers
+belong to nginx too, and share its work. Your shell `sh` is another process beside them.
+
+Leave the shell:
+
+<CommandBlock command="exit" />
+
+Your own prompt is back. And the container?
+
+<CommandBlock command="docker ps" />
+
+<Output
+  isTable
+  lines={[
+    "CONTAINER ID   IMAGE          COMMAND                  CREATED              STATUS              PORTS                  NAMES",
+    "b991219924b1   nginx:alpine   \"/docker-entrypoint.…\"   About a minute ago   Up About a minute   0.0.0.0:8080->80/tcp   web",
+  ]}
+/>
+
+It is still `Up`. You ended the shell, and nginx is the main program.
+
+### A new container with a shell
+
+`-it` also works with `docker run`. Then the shell **is** the main program:
+
+<CommandBlock command="docker run -it --name trial alpine" />
+
+You get the same prompt, but this is a new container, with nothing in it except Alpine. Look around,
+for example with `ls /`. Then leave it:
+
+<CommandBlock command="exit" />
+
+<CommandBlock command="docker ps -a" />
+
+<Output
+  isTable
+  lines={[
+    "CONTAINER ID   IMAGE          COMMAND                  CREATED          STATUS                      PORTS                  NAMES",
+    "2117e0a44785   alpine         \"/bin/sh\"                21 seconds ago   Exited (0) 10 seconds ago                          trial",
+    "b991219924b1   nginx:alpine   \"/docker-entrypoint.…\"   2 minutes ago    Up 2 minutes                0.0.0.0:8080->80/tcp   web",
+  ]}
+/>
+
+`trial` has stopped. You ended its main program, and a container lives only as long as that.
+
+Such a container is good for trying things out. In the one with nginx you look for a problem.
+
+### What you change inside
+
+In the lab you will change the page of `web` from the inside. nginx sends the new page at once. That
+looks like a fast way to work, but it has a catch.
+
+<Callout kind="careful">
+  Your change is only in this one container. When you remove the container, the change is gone, and a
+  new container from the same image has the old page again.
+</Callout>
+
+So go inside to **look** and to **try**. For a change that should stay, you make a new image. That
+is the subject of a later module.
+
+## Break it
+
+On many computers the shell is called `bash`, so you type that:
+
+<CommandBlock command="docker exec -it web bash" />
+
+<Output
+  lines={[
+    "OCI runtime exec failed: exec failed: unable to start container process: exec: \"bash\": executable file not found in $PATH",
+  ]}
+/>
+
+Start reading at the end: `"bash": executable file not found`. There is no program with that name in
+this container. The part before it only says that the program could not be started.
+
+A container has only the programs of its image. `nginx:alpine` is built on Alpine, which is small
+and leaves `bash` out. It has `sh`. Images built on Ubuntu or Debian usually have both.
+
+So when `bash` is missing, try `sh`. Nothing happened to `web`, which is still running.
+
+## Lab
+
+Change the page that `web` sends, and get the new page with `curl`. Inside the container you can use
+`echo` and `>`, as in your own shell. The prompt tells you where you are: `/ #` is inside, and `$`
+at the end is your computer.
+
+For the last task, make a new container with a shell of its own, and leave it.
+
+<TryLocally>
+
+Start a web server, and go inside:
+
+<CommandBlock command="docker run -d --name web -p 127.0.0.1:8080:80 nginx:alpine" isLocal />
+
+<CommandBlock command="docker exec -it web sh" isLocal />
+
+Inside, change the page:
+
+<CommandBlock command="echo 'My page' > /usr/share/nginx/html/index.html" isLocal />
+
+<CommandBlock command="exit" isLocal />
+
+Open `http://localhost:8080` in your browser. If you still see the old page, load it again. Now
+remove the container, and make a new one with the same command:
+
+<CommandBlock command="docker rm -f web" isLocal />
+
+<CommandBlock command="docker run -d --name web -p 127.0.0.1:8080:80 nginx:alpine" isLocal />
+
+The old page is back, because this is a new container. Two things can differ:
+
+- **After you leave the shell**, Docker Desktop may print a tip about another tool. You can ignore it.
+- **The number of worker processes** depends on your computer.
+
+Remove the container at the end:
+
+<CommandBlock command="docker rm -f web" isLocal />
+
+</TryLocally>
+
+## Remember
+
+- `docker exec` runs a program in a running container, and `docker exec -it web sh` opens a shell there.
+- `exit` in an `exec` shell leaves the container running. In a `run -it` shell it stops the container.
+- What you change inside is gone with the container. Go inside to look and to try.

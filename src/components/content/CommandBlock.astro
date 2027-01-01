@@ -9,11 +9,7 @@ const { command, isLocal = false } = Astro.props;
 ---
 
 <div class="command-block" data-command={command}>
-  {/* A long command scrolls sideways, so it can take the focus. */}
-  <pre
-    tabindex="0"
-    aria-label="Command"
-  ><span class="sign" aria-hidden="true">$ </span><code>{command}</code></pre>
+  <pre><span class="sign" aria-hidden="true">$ </span><code>{command}</code></pre>
   {/* The buttons need JavaScript, so they stay away without it. */}
   <div class="actions" hidden>
     {!isLocal && (
@@ -45,8 +41,12 @@ const { command, isLocal = false } = Astro.props;
   .command-block pre {
     flex: 1 1 16rem;
     min-width: 0;
-    padding: 0.75rem 1rem;
-    overflow-x: auto;
+    /* A long command goes on in the next row, as it does in the shell. A hidden end would look like
+       a complete command. The next rows start behind the dollar sign. */
+    padding: 0.75rem 1rem 0.75rem calc(1rem + 2ch);
+    overflow-wrap: anywhere;
+    text-indent: -2ch;
+    white-space: pre-wrap;
     border: 0;
     font-family: var(--font-mono);
     font-size: var(--text-small);

@@ -216,3 +216,13 @@ export function createContainerName(
     }
   }
 }
+
+/** What Docker says about a name that it does not take, or null for a good one. */
+export function describeBadName(name: string): string | null {
+  if (name.length < 2) {
+    return `invalid container name (${name}): name must be at least 2 characters`;
+  }
+  return /^[a-zA-Z0-9][a-zA-Z0-9_.-]+$/.test(name)
+    ? null
+    : `invalid container name (${name}): only [a-zA-Z0-9][a-zA-Z0-9_.-] are allowed`;
+}

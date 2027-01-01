@@ -43,6 +43,11 @@ export type StateEvent =
   | { type: 'container.paused'; containerId: string }
   | { type: 'container.unpaused'; containerId: string }
   | { type: 'container.exited'; containerId: string; atMs: number; exitCode: number }
+  /**
+   * Docker could not start the main process, so the container never ran and its status stays
+   * as it was. "error" is the daemon's message, which "docker inspect" shows.
+   */
+  | { type: 'container.start-failed'; containerId: string; exitCode: number; error: string }
   /** The main process ended, and the restart policy starts it again after a wait. */
   | {
       type: 'container.restarting';
@@ -51,6 +56,13 @@ export type StateEvent =
       exitCode: number;
       waitMs: number;
       nextStartAtMs: number;
+    }
+  /** An endless loop, the main process, has planned its round from atMs up to nextRoundAtMs. */
+  | {
+      type: 'container.round-planned';
+      containerId: string;
+      atMs: number;
+      nextRoundAtMs: number;
     }
   /** Programs took process IDs up to lastPid. "programs" are the ones that keep running. */
   | {
@@ -120,6 +132,8 @@ export type TraceEvent =
       to: PacketEnd;
       label: string;
       isDelivered: boolean;
+      /** The published port of the student's computer that it goes through, if any. */
+      throughPort: number | null;
     };
 
 export type PacketEnd =

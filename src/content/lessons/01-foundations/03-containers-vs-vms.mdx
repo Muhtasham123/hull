@@ -11,7 +11,7 @@ commands: ['docker run', 'uname']
 ---
 
 People often say that a container is a small computer inside your computer. But a computer needs a
-while to start, and your first container was done after a moment.
+while to start, and your first container was finished after a moment.
 
 So that description cannot be right. The difference decides where a container can run, and how well
 it keeps programs apart.
@@ -76,13 +76,13 @@ And this one came from the container, after the lines about the download:
 
 - **`Linux`** is the name of the kernel.
 - **The second word** is the name of the computer. The container has a name of its own, which is its
-  ID. Yours can be a different one.
+  ID. Yours can be different.
 - **`6.18.44-fc-v5796`** is the version of the kernel. It is the same in both answers.
 - **The rest** says when the kernel was built and for which kind of processor. The end differs
   a little, because each `uname` program writes it in its own way.
 
 There is only one kernel. The files in the container are different, and even its `uname` program is
-another one. But when that program asks the kernel, the kernel of the computer answers. An image
+a different one. But when that program asks the kernel, the kernel of the computer answers. An image
 has no kernel in it.
 
 ### What follows from that

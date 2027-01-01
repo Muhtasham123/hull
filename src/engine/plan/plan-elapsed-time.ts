@@ -1,5 +1,5 @@
 import { ownEndEvents } from '../commands/docker/container/container-lifecycle';
-import { restartEvents } from '../commands/docker/container/container-start';
+import { planLoopRound, restartEvents } from '../commands/docker/container/container-start';
 import { applyEvents } from '../state/apply-event';
 import type { MachineEvent } from '../types/events';
 import type { Container, Machine } from '../types/machine';
@@ -12,7 +12,7 @@ import type { Container, Machine } from '../types/machine';
  */
 
 interface DueChange {
-  kind: 'exit' | 'restart';
+  kind: 'exit' | 'restart' | 'round';
   containerId: string;
   atMs: number;
 }
@@ -33,13 +33,42 @@ export function planElapsedTime(machine: Machine, nowMs: number): MachineEvent[]
     if (due === null || due.atMs > nowMs) {
       return events;
     }
-    const next =
-      due.kind === 'exit'
-        ? exitEvents(current, due.containerId)
-        : restartEvents(current, due.containerId, due.atMs);
+    const next = eventsOf(due, current, nowMs);
     events.push(...next);
     current = applyEvents(current, next);
   }
+}
+
+function eventsOf(due: DueChange, machine: Machine, nowMs: number): MachineEvent[] {
+  switch (due.kind) {
+    case 'exit':
+      return exitEvents(machine, due.containerId);
+    case 'restart':
+      return restartEvents(machine, due.containerId, due.atMs);
+    case 'round':
+      return loopEvents(machine, due.containerId, due.atMs, nowMs);
+  }
+}
+
+/**
+ * A student who comes back after hours would wait for thousands of rounds of an endless loop.
+ * Only the newest ones are played, as if the computer had slept until then.
+ */
+const MOST_ROUNDS_AT_ONCE = 300;
+
+function loopEvents(
+  machine: Machine,
+  containerId: string,
+  atMs: number,
+  nowMs: number,
+): MachineEvent[] {
+  const { events, roundMs } = planLoopRound(machine, containerId, atMs);
+  const roundsBehind = Math.floor((nowMs - atMs) / roundMs);
+  if (roundsBehind <= MOST_ROUNDS_AT_ONCE) {
+    return events;
+  }
+  const nextRoundAtMs = atMs + (roundsBehind - MOST_ROUNDS_AT_ONCE) * roundMs;
+  return [{ type: 'container.round-planned', containerId, atMs, nextRoundAtMs }];
 }
 
 function findNextChange(machine: Machine): DueChange | null {
@@ -56,6 +85,9 @@ function changesOf(container: Container): DueChange[] {
   // A paused process is frozen, so its time does not run out until it is unpaused.
   if (container.status === 'running' && plannedExit !== null) {
     return [{ kind: 'exit', containerId, atMs: plannedExit.atMs }];
+  }
+  if (container.status === 'running' && container.nextRoundAtMs !== null) {
+    return [{ kind: 'round', containerId, atMs: container.nextRoundAtMs }];
   }
   if (container.status === 'restarting' && restarts.nextStartAtMs !== null) {
     return [{ kind: 'restart', containerId, atMs: restarts.nextStartAtMs }];

@@ -1,3 +1,5 @@
+import type { PublishedPort } from '@/engine';
+
 /*
  * The names of objects and lines in a scene. The scene, the motions and the inspector all
  * use these, so a motion always finds the object it is about.
@@ -53,4 +55,23 @@ export function plugEdgeId(containerId: string, networkId: string): string {
 /** The line from the student's computer to a container with a published port. */
 export function portEdgeId(containerId: string): string {
   return `port:${containerId}`;
+}
+
+/** A published port in the Network scene: a door in the wall of the student's computer. */
+export function doorNodeId(containerId: string, port: PublishedPort): string {
+  return `door:${nameOfPort(containerId, port)}`;
+}
+
+/** The line from a door to the port inside the container. */
+export function doorEdgeId(containerId: string, port: PublishedPort): string {
+  return `door-line:${nameOfPort(containerId, port)}`;
+}
+
+/** A port inside a container, published or not. */
+export function insidePortNodeId(containerId: string, port: number): string {
+  return `inside-port:${containerId}:${String(port)}`;
+}
+
+function nameOfPort(containerId: string, port: PublishedPort): string {
+  return `${containerId}:${port.hostIp}:${String(port.hostPort)}/${port.protocol}`;
 }

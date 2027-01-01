@@ -15,6 +15,7 @@ export { suggestCompletions } from './suggest/suggest-completions';
 export { getPrompt, getPromptParts } from './shell/prompt';
 export { readUnfinishedLine } from './shell/unfinished-line';
 export { rememberLines } from './commands/host/history';
+export { listListeningPorts } from './behaviours/listening-ports';
 export { HOST_KERNEL } from './behaviours/host-kernel';
 export { hostPidOf, listLastingProcesses } from './behaviours/processes';
 export { listCommands } from './commands/command-list';

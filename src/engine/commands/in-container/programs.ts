@@ -5,6 +5,7 @@ import { PlanBuilder } from '../../plan/plan-builder';
 import { isAssignment, splitAssignment } from '../../shell/assignment';
 import { expandWords, expandWordToText } from '../../shell/expansion';
 import type { ExpansionContext } from '../../shell/expansion';
+import { usesKeywords } from '../../shell/keywords';
 import { parseLine } from '../../shell/parser';
 import type { ListItem } from '../../shell/parser';
 import type { Word } from '../../shell/tokenizer';
@@ -30,6 +31,7 @@ import { whoamiCommand } from '../host/whoami';
 import { applyEvents } from '../../state/apply-event';
 import type { StartedProgram } from '../../types/machine';
 import { unsupportedPartOf } from '../docker/errors';
+import { readEndlessLoop } from './endless-loop';
 import { notFoundMessage } from '../shell-message';
 import { planShellResult, ShellOutput } from '../shell-output';
 import { grepCommand } from '../text-filters/grep';
@@ -58,7 +60,14 @@ import { planTopProgram } from './top';
 
 export type ProgramPlan =
   /** The plan's exit code is the program's. runsForMs is null when it never ends by itself. */
-  | { kind: 'ran'; plan: CommandPlan; runsForMs: number | null; waitingShell?: WaitingShell }
+  | {
+      kind: 'ran';
+      plan: CommandPlan;
+      runsForMs: number | null;
+      waitingShell?: WaitingShell;
+      /** Set for an endless loop. The plan is then one round of it, which takes this long. */
+      roundMs?: number;
+    }
   | { kind: 'not-found'; program: string }
   | { kind: 'unsupported'; what: string };
 
@@ -476,6 +485,10 @@ function runShellLine(name: 'sh' | 'bash', line: string, context: ProgramContext
   if (parsed.kind !== 'parsed') {
     return { kind: 'unsupported', what: `${name} -c '${line}'` };
   }
+  const loopBody = readEndlessLoop(parsed.items);
+  if (loopBody === null && usesKeywords(parsed.items)) {
+    return { kind: 'unsupported', what: `${name} -c '${line}'` };
+  }
   const run: ShellRun = {
     builder: new PlanBuilder(context.machine),
     exitCode: 0,
@@ -487,6 +500,14 @@ function runShellLine(name: 'sh' | 'bash', line: string, context: ProgramContext
     exported: exportedToShell(context),
     shell: createLineShell(name, context),
   };
+  if (loopBody !== null) {
+    return (
+      runLoopRound(name, loopBody, context, run) ?? {
+        kind: 'unsupported',
+        what: `${name} -c '${line}'`,
+      }
+    );
+  }
   for (const item of parsed.items) {
     if (!shouldRun(item.runsWhen, run.exitCode)) {
       continue;
@@ -502,12 +523,53 @@ function runShellLine(name: 'sh' | 'bash', line: string, context: ProgramContext
   return finishShell(name, run, run.exitCode, context);
 }
 
+/**
+ * One round of an endless loop, or null for a loop that the simulator cannot repeat: one that
+ * is not the main process, one that never waits, and one whose rounds are not all the same.
+ */
+function runLoopRound(
+  name: 'sh' | 'bash',
+  body: readonly ListItem[],
+  context: ProgramContext,
+  run: ShellRun,
+): ProgramPlan | null {
+  if (context.process.pid !== 1 || context.shell !== undefined) {
+    return null;
+  }
+  const { directory, exported, shell } = run;
+  for (const item of body) {
+    if (
+      shouldRun(item.runsWhen, run.exitCode) &&
+      runItem(name, item, context, run, false) !== 'go-on'
+    ) {
+      return null;
+    }
+  }
+  const changesShell =
+    run.directory !== directory || run.exported !== exported || run.shell !== shell;
+  if (changesShell || run.runsForMs === null || run.runsForMs === 0) {
+    return null;
+  }
+  return {
+    kind: 'ran',
+    plan: run.builder.succeed(),
+    runsForMs: null,
+    waitingShell: { shell: name, untilStep: Number.POSITIVE_INFINITY },
+    roundMs: run.runsForMs,
+  };
+}
+
 /** The words of a single command, or null for a pipe and for anything with a redirection. */
 function plainWordsOf(item: ListItem): readonly Word[] | null {
   const [command, ...piped] = item.pipeline.commands;
   return command === undefined || piped.length > 0 || command.redirections.length > 0
     ? null
     : command.words;
+}
+
+/** "$(date)", which would run a command inside the command. */
+function hasSubstitution(word: Word): boolean {
+  return word.parts.some((part) => part.kind === 'substitution');
 }
 
 /** Runs one part of the line, and says whether the line goes on after it. */
@@ -520,7 +582,7 @@ function runItem(
 ): 'go-on' | 'end' | 'unsupported' {
   const typedWords = plainWordsOf(item);
   const [firstWord] = typedWords ?? [];
-  if (typedWords === null || firstWord === undefined) {
+  if (typedWords === null || firstWord === undefined || typedWords.some(hasSubstitution)) {
     return 'unsupported';
   }
   const expansion = shellExpansion(context, run);

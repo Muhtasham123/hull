@@ -35,7 +35,10 @@ export const startCommand: CommandDefinition = {
       },
       {
         describeMissing: noSuchContainer,
-        describeFailures: (names) => `failed to start containers: ${names.join(', ')}`,
+        // With -a the client waits for one container, and prints only the daemon's message.
+        ...(isAttached
+          ? {}
+          : { describeFailures: (names) => `failed to start containers: ${names.join(', ')}` }),
       },
     );
     return isAttached && plan.exitCode === 0 ? { ...plan, exitCode } : plan;

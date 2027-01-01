@@ -46,7 +46,7 @@ export function planPackageSteps(
 function fetchEvents(containerId: string, label: string) {
   const container = { kind: 'container' as const, containerId };
   const internet = { kind: 'internet' as const };
-  const packet = { type: 'trace.packet' as const, isDelivered: true };
+  const packet = { type: 'trace.packet' as const, isDelivered: true, throughPort: null };
   return [
     { ...packet, from: container, to: internet, label },
     { ...packet, from: internet, to: container, label: 'reply' },

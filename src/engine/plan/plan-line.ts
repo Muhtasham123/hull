@@ -9,6 +9,7 @@ import { expandWords, expandWordToText } from '../shell/expansion';
 import type { ExpansionContext } from '../shell/expansion';
 import { fileDestinations, routeOutput } from '../shell/output-routing';
 import type { FileDestination, Routing } from '../shell/output-routing';
+import { usesKeywords } from '../shell/keywords';
 import { parseLine } from '../shell/parser';
 import type { ListItem, Pipeline, SimpleCommand } from '../shell/parser';
 import { isAssignment, splitAssignment } from '../shell/assignment';
@@ -97,6 +98,9 @@ class LineRunner {
       case 'unsupported':
         throw this.unsupported(parsed.feature);
       case 'parsed':
+        if (usesKeywords(parsed.items)) {
+          throw this.unsupported(line);
+        }
         this.runList(parsed.items, null);
         return this.finish(null);
     }

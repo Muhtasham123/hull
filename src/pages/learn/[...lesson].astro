@@ -3,6 +3,7 @@ import { getCollection, render } from 'astro:content';
 import Callout from '@/components/content/Callout.astro';
 import CommandBlock from '@/components/content/CommandBlock.astro';
 import Compare from '@/components/content/Compare.astro';
+import InlineCode from '@/components/content/InlineCode.astro';
 import Output from '@/components/content/Output.astro';
 import Term from '@/components/content/Term.astro';
 import TryLocally from '@/components/content/TryLocally.astro';
@@ -52,7 +53,17 @@ const sceneId = BUILT_SCENES.find((scene) => scene === lesson.data.scene) ?? 'ov
 ---
 
 <LessonLayout lesson={lesson} lessonCount={lessonCount} previous={previous} next={next}>
-  <Content components={{ Callout, CommandBlock, Compare, Output, Term, TryLocally }} />
+  <Content
+    components={{
+      Callout,
+      code: InlineCode,
+      CommandBlock,
+      Compare,
+      Output,
+      Term,
+      TryLocally,
+    }}
+  />
   <Workspace
     slot="workspace"
     client:only="react"

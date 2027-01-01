@@ -55,7 +55,7 @@ Priority: **M** must have for 1.0, **S** should have, **C** could have. Phase nu
 |---|---|---|---|
 | FR-10 | The shell accepts typed commands and prints output matching real Docker | M | 1, 2 |
 | FR-11 | Up and Down recall history; Tab completes commands, options and object names | M | 2 |
-| FR-12 | Ctrl+C stops the running command; Ctrl+L clears the screen | M | 2 |
+| FR-12 | Ctrl+C stops the running command, also with a button for keyboards without Ctrl; Ctrl+L clears the screen | M | 2 |
 | FR-13 | `&&`, `\|\|`, `;`, pipes, `>`, `>>`, quotes, variables and `$(...)` work | M | 1 |
 | FR-14 | `docker run -it` and `docker exec -it` open a shell inside the simulated container | M | 2 |
 | FR-15 | An unsupported command or option says so clearly and never pretends to work | M | 1 |

@@ -136,7 +136,7 @@ hull/
 │   │   ├── visualizer/
 │   │   │   ├── MachineView.tsx      The picture, and ObjectList.tsx: the same objects as words
 │   │   │   ├── follow-playback.ts   Turns the shown step into a picture and its motions
-│   │   │   ├── scenes/              overview-scene.ts, layers-scene.ts ..., load-scene.ts, build-scene.ts, slots.ts, routes.ts
+│   │   │   ├── scenes/              overview-scene.ts, layers-scene.ts ..., load-scene.ts, build-scene.ts, slots.ts, routes.ts, network-routes.ts
 │   │   │   ├── cues/                cues-for-event.ts, schedule-cues.ts, motion-settings.ts, find-scene-with-news.ts
 │   │   │   ├── motions/             What travels, fades and is outlined
 │   │   │   ├── nodes/               NodeView.tsx draws every kind; node-style.ts has the shapes and colors
@@ -149,7 +149,7 @@ hull/
 │   │
 │   ├── components/                  Small shared pieces with no app knowledge
 │   │   ├── ui/                      Panel, Splitter, Button, IconButton, ToggleButton, ChoiceGroup, Badge, Kbd, Tooltip ...
-│   │   └── content/                 Callout, CommandBlock, Compare, Output, Term, TryLocally
+│   │   └── content/                 Callout, CommandBlock, Compare, InlineCode, Output, Term, TryLocally
 │   │
 │   ├── lib/
 │   │   ├── storage.ts               The only file that touches localStorage
