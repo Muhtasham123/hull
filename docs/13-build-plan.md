@@ -18,6 +18,8 @@ The order of work, with a finish line for each phase. Do the phases in order: ea
 | 9 | Advanced topics, module 9 | 0.5 |
 | 10 | Search, export, review, launch | 1.0 |
 
+**The site goes online once, after phase 10.** The numbers in the last column are versions: tags on `main` that say how far the work is. They are not put online. No phase before the end of phase 10 prepares a deployment: [12-deployment.md](12-deployment.md).
+
 ---
 
 ## Before phase 0. Git
