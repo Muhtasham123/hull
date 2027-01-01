@@ -128,8 +128,9 @@ the container. The exit code is in the field next to it:
 Read `{{.State.Error}}` like the way to a file: in the part `State`, the field `Error`. The two pairs
 of braces belong to the option, and the quotes keep your shell from changing them.
 
-`126` is the relative of `127`. The file is there, but it is not a program. You would get it from
-`docker run alpine /etc/passwd`, because that file holds only text.
+`126` is the relative of `127`. The file is there, but it has no <Term id="permission">permission</Term>
+to run. In Linux, every file says who may read it, who may change it and who may run it. You would get
+`126` from `docker run alpine /etc/passwd`: everybody may read that file, but nobody may run it.
 
 ### Ended by force
 
