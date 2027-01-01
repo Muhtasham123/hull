@@ -179,6 +179,8 @@ export interface Container {
   status: ContainerStatus;
   health: HealthStatus;
   exitCode: number | null;
+  /** Why Docker could not start the container the last time it tried. '' when it could. */
+  startError: string;
   createdAtMs: number;
   startedAtMs: number | null;
   finishedAtMs: number | null;
@@ -388,6 +390,11 @@ export type StateEvent =
   | { type: 'container.paused'; containerId: string }
   | { type: 'container.unpaused'; containerId: string }
   | { type: 'container.exited'; containerId: string; atMs: number; exitCode: number }
+  /**
+   * Docker could not start the main process, so the container never ran and its status stays
+   * as it was. "error" is the daemon's message, which "docker inspect" shows.
+   */
+  | { type: 'container.start-failed'; containerId: string; exitCode: number; error: string }
   /** The main process ended, and the restart policy starts it again after a wait. */
   | {
       type: 'container.restarting';
@@ -659,6 +666,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       container.status = 'running';
       container.startedAtMs = event.atMs;
       container.exitCode = null;
+      container.startError = '';
       container.plannedExit = event.plannedExit;
       container.programs = { lastPid: LAST_PID_OF_START, started: [] };
       container.restarts.nextStartAtMs = null;
@@ -680,6 +688,9 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       endMainProcess(container, event);
       return;
     }
+    case 'container.start-failed':
+      failToStart(requireContainer(draft, event.containerId), event);
+      return;
     case 'container.restarting': {
       const container = requireContainer(draft, event.containerId);
       container.status = 'restarting';
@@ -1315,7 +1326,7 @@ Handlers must produce these steps in this order. The right column is what the st
 | 9 | Start the process | `container.started`, `container.logged` | The container lives as long as this process |
 | 10 | Print the ID, or attach | | `-d` returns the prompt |
 
-Failure points: name in use before step 4 (exit 125); port in use after step 4, which **leaves the container in Created state** and shows `trace.port-conflict` (exit 125), and after Docker's error comes our hint with a port that is free; command not found at step 9 (exit 127).
+Failure points: name in use before step 4 (exit 125); port in use after step 4, which **leaves the container in Created state** and shows `trace.port-conflict` (exit 125), and after Docker's error comes our hint with a port that is free; a program that the image does not have at step 9 (exit 127). In the last two cases `container.start-failed` comes instead of `container.started`: the container never runs, keeps the code 128 or 127 and the error for `docker inspect`, and gives its address back. A restart policy does not try again. Starting it once more fails in the same way, as recorded in [21-starts-loops-and-ports.md](real-output/21-starts-loops-and-ports.md).
 
 ### `docker pull nginx:alpine`
 

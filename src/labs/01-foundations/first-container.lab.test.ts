@@ -24,7 +24,9 @@ describe('the lab of the first container', () => {
         'docker start one two',
       ),
     ).toEqual(['first-run', 'second-run']);
-    expect(solveWith('docker run hello-world && docker run --name b hello-world')).toHaveLength(2);
+    expect(
+      solveWith('docker run hello-world && docker run --name second hello-world'),
+    ).toHaveLength(2);
   });
 
   it('does not count a download, another image or a mistake', () => {

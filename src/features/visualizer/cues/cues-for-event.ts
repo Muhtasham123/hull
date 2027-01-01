@@ -109,6 +109,8 @@ const CUE_TABLE: CueTable = {
   'container.unpaused': (event) => [changeStatus(event.containerId)],
   'container.health-changed': (event) => [changeStatus(event.containerId)],
   'container.exited': (event) => showEnd(event.containerId, event.exitCode),
+  // It never ran, so nothing stops. The box only shows that something went wrong.
+  'container.start-failed': (event) => [highlight(containerNodeId(event.containerId), 'error')],
   'container.restarting': (event) => showEnd(event.containerId, event.exitCode),
   // One that ends by itself is not drawn, because a picture has no clock.
   'container.programs-started': (event) =>

@@ -23,7 +23,7 @@ const KEY_START = 'lab:';
 
 /** Raise the version when the shape of Machine changes. Old copies are then dropped. */
 const FORMAT: SavedFormat<SavedLab> = {
-  version: 1,
+  version: 2,
   schema: z.object({
     machine: machineSchema.refine(isValid),
     commandHistory: z.array(z.string()),

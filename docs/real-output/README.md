@@ -24,6 +24,7 @@ These files are the ground truth for the simulated shell. They were recorded by 
 | [18-container-shells.md](18-container-shells.md) | Variables, `export`, `env` and `cd` in the shell of every catalogue image, typed and with `sh -c`; every command each image has |
 | [19-live-screens.md](19-live-screens.md) | Screens that keep changing: `docker stats`, `top`, `docker logs -f`; the question of prune and its answers; Ctrl+D; Ctrl+C in a pull and a stop |
 | [20-uname.md](20-uname.md) | `uname` and its options in an image of each kind |
+| [21-starts-loops-and-ports.md](21-starts-loops-and-ports.md) | Containers that cannot start, refused names, an endless loop with its logs, published ports the wrong way round, `curl` to a port where nothing listens |
 
 ## Oddities to know before copying
 
@@ -34,7 +35,7 @@ These files are the ground truth for the simulated shell. They were recorded by 
 5. **The capture ran as root on a small virtual machine.** Memory limits, kernel version and user names in `docker info`, `docker stats` and `docker top` are that machine's. Use the simulated host values from [08-simulator-spec.md](../08-simulator-spec.md) instead.
 6. **`docker inspect` output in the simulator may be shorter.** Keep the real key names and nesting for every field that is shown. The simulator leaves out `HostConfig.ConsoleSize`, `ImageManifestDescriptor` and the image's `Metadata`.
 7. **Long lines wrap at 160 columns** in a few places. The real output is a single line.
-8. **Files 05 to 08 were recorded in an engine with IPv6 on.** Their published ports show an extra `[::]` binding. The simulated host has no IPv6, so it prints only the `0.0.0.0` part, as in file 01.
+8. **Files 05 to 08 and 21 were recorded in an engine with IPv6 on.** Their published ports show an extra `[::]` binding. The simulated host has no IPv6, so it prints only the `0.0.0.0` part, as in file 01.
 9. **Help texts wrap at 80 columns without a terminal**, for example in `docker ps --help | head`. The simulator always prints the terminal form.
 10. **Spaces at the end of a line were not kept** in these files. nginx's `index.html` really has two lines that end in a space, as the byte-exact copy in [09-image-files.md](09-image-files.md) shows, but `cat` of it in 08 shows none.
 11. **`docker diff` prints its lines in no fixed order.** Two runs in a row can differ, as [11-container-tools.md](11-container-tools.md) shows. The simulator sorts them by path, folder by folder.

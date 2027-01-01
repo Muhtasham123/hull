@@ -170,6 +170,8 @@ export interface Container {
   status: ContainerStatus;
   health: HealthStatus;
   exitCode: number | null;
+  /** Why Docker could not start the container the last time it tried. '' when it could. */
+  startError: string;
   createdAtMs: number;
   startedAtMs: number | null;
   finishedAtMs: number | null;

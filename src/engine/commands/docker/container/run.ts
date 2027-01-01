@@ -110,6 +110,9 @@ function planRunOrCreate(parsed: ParsedCommand, context: CommandContext, mode: M
   if (built.kind === 'name-taken') {
     return errors.daemon(nameConflictMessage(request.name ?? '', built.holder));
   }
+  if (built.kind === 'bad-name') {
+    return errors.daemon(built.message);
+  }
   const { container } = built;
   if (readsOpenInput(container, image, request)) {
     return planUnsupported(context.machine, `${mode} -i with ${container.command.join(' ')}`);

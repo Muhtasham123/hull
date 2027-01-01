@@ -117,6 +117,7 @@ const container = z.object({
   status: z.enum(['created', 'running', 'paused', 'restarting', 'exited', 'dead']),
   health: z.enum(['none', 'starting', 'healthy', 'unhealthy']),
   exitCode: z.number().nullable(),
+  startError: z.string(),
   createdAtMs: z.number(),
   startedAtMs: z.number().nullable(),
   finishedAtMs: z.number().nullable(),

@@ -70,10 +70,10 @@ describe('scheduleStep', () => {
   it('never moves more than three things at once', () => {
     const player = new LinePlayer();
     const lines = [
-      'docker run -d --name a nginx',
-      'docker run -d --name b nginx',
-      'docker run -d --name c nginx',
-      'docker run -d --name d nginx',
+      'docker run -d --name web-a nginx',
+      'docker run -d --name web-b nginx',
+      'docker run -d --name web-c nginx',
+      'docker run -d --name web-d nginx',
       'docker stop a b c d',
       'docker container prune -f',
     ];

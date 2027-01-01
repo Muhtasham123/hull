@@ -23,6 +23,10 @@ const rail = `network:${endpoint.networkId}`;
 /** Each event with its motions in short: the kind, the object, and what else matters. */
 const TABLE: [MachineEvent, string[]][] = [
   [
+    { type: 'container.start-failed', containerId, exitCode: 127, error: 'no such program' },
+    [`highlight ${box} error`],
+  ],
+  [
     { type: 'trace.api-request', method: 'POST', path: '/containers/create' },
     ['travel request client > daemon "POST /containers/create"'],
   ],

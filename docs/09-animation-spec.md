@@ -161,6 +161,7 @@ Payload shapes: a request is a small arrow, a layer is a flat plate, a packet is
 | `image.added`, `container.created`, `volume.created`, `network.created` | `appear` |
 | `image.removed`, `container.removed`, `volume.removed`, `network.removed` | `disappear` |
 | `image.tagged`, `image.untagged`, `container.renamed`, `container.updated` | `highlight` |
+| `container.start-failed` | `highlight` the container with tone `error`. It never ran, so nothing starts or stops |
 | `container.started`, `paused`, `unpaused`, `exited`, `restarting`, `health-changed` | `change-status`. A non-zero exit also gives `highlight` with tone `error`. With `started`, the line of a published port appears: the port opens together with the process. In the Kernel scene the processes appear with `started`, and the main process disappears with `exited` |
 | `network.connected`, `network.disconnected` | The plug line appears or disappears |
 | `container.programs-started` | Kernel scene: the process appears, unless it ends by itself. Elsewhere none |

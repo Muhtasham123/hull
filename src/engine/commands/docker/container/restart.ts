@@ -1,7 +1,19 @@
 import type { CommandDefinition } from '../../../types/command';
 import { addStopSteps } from './container-lifecycle';
+import type { ContainerOutcome } from './each-container';
 import { noSuchContainer, planEachContainer } from './each-container';
 import { startOne } from './start';
+
+const DAEMON_ERROR = 'Error response from daemon: ';
+
+/** "docker restart" puts its own words between the prefix and the reason. */
+function explainFailure(message: string, typed: string): ContainerOutcome {
+  const reason = message.slice(DAEMON_ERROR.length);
+  return {
+    kind: 'failed',
+    message: `${DAEMON_ERROR}Cannot restart container ${typed}: ${reason}`,
+  };
+}
 
 export const restartCommand: CommandDefinition = {
   path: ['docker', 'container', 'restart'],
@@ -24,7 +36,8 @@ export const restartCommand: CommandDefinition = {
         if (stopped === undefined) {
           return { kind: 'done', printed: typed };
         }
-        return startOne(builder, stopped, typed, context, false).result;
+        const { result } = startOne(builder, stopped, typed, context, false);
+        return result.kind === 'failed' ? explainFailure(result.message, typed) : result;
       },
       { describeMissing: noSuchContainer },
     ),

@@ -36,8 +36,14 @@ import {
 /** How long the start of a main process takes at least. */
 const START_MS = 300;
 
+/** What "docker inspect" shows for a container whose process was never tried. */
+const NO_START_EXIT_CODE = 128;
+const PROGRAM_NOT_FOUND_EXIT_CODE = 127;
+
 /** How wide the terminal is for a program nobody watches. */
 const DEFAULT_TERMINAL_COLUMNS = 80;
+
+type RunningProgram = Extract<ProgramPlan, { kind: 'ran' }>;
 
 interface StartOptions {
   nowMs: number;
@@ -124,18 +130,25 @@ function findPortConflict(builder: PlanBuilder, container: Container): StartResu
       builder.machine.eventCount,
       `endpoint:${container.id}`,
     );
+    const daemonMessage = `failed to set up container networking: driver failed programming external connectivity on endpoint ${container.name} (${endpointId}): Bind for ${port.hostIp}:${String(port.hostPort)} failed: port is already allocated`;
     builder.addStep({
       title: 'Port already taken',
       narration: `Host port ${String(port.hostPort)} already belongs to ${holder.name}, so this container cannot use it.`,
       events: [
         { type: 'trace.port-conflict', hostPort: port.hostPort, holderContainerId: holder.id },
+        {
+          type: 'container.start-failed',
+          containerId: container.id,
+          exitCode: NO_START_EXIT_CODE,
+          error: daemonMessage,
+        },
       ],
       durationMs: 300,
     });
     return {
       kind: 'failed',
       exitCode: 125,
-      daemonMessage: `failed to set up container networking: driver failed programming external connectivity on endpoint ${container.name} (${endpointId}): Bind for ${port.hostIp}:${String(port.hostPort)} failed: port is already allocated`,
+      daemonMessage,
       hint: `${holder.name} uses port ${String(port.hostPort)}. Choose another number before the colon, as in -p ${String(findNextFreePort(builder, port))}:${String(port.containerPort)}, or remove ${holder.name} first.`,
     };
   }
@@ -328,6 +341,12 @@ function startProgram(
       listBeside: () => [],
     },
   });
+  if (result.kind === 'unsupported') {
+    return result;
+  }
+  if (result.kind === 'not-found') {
+    return failToStart(builder, container, result.program);
+  }
   const plannedExit = readPlannedExit(result, options.nowMs);
   builder.addStep({
     title: 'Start the process',
@@ -335,9 +354,6 @@ function startProgram(
     events: [{ ...started, plannedExit }],
     durationMs: START_MS,
   });
-  if (result.kind !== 'ran') {
-    return describeFailedProgram(result);
-  }
   const output = result.plan.steps.flatMap((step) => step.output);
   addProgramSteps(builder, container.id, result, options);
   if (plannedExit !== null && (options.isAttached || plannedExit.atMs === options.nowMs)) {
@@ -369,12 +385,11 @@ function startWaitingShell(
   return { kind: 'started', output: [], hasEnded: false, exitCode: 0 };
 }
 
-/** When the program ends by itself. Null when it does not, or did not even start. */
-function readPlannedExit(result: ProgramPlan, startMs: number): PlannedExit | null {
-  if (result.kind !== 'ran' || result.runsForMs === null) {
-    return null;
-  }
-  return { atMs: startMs + result.runsForMs, exitCode: result.plan.exitCode };
+/** When the program ends by itself. Null when it does not. */
+function readPlannedExit(program: RunningProgram, startMs: number): PlannedExit | null {
+  return program.runsForMs === null
+    ? null
+    : { atMs: startMs + program.runsForMs, exitCode: program.plan.exitCode };
 }
 
 /**
@@ -384,7 +399,7 @@ function readPlannedExit(result: ProgramPlan, startMs: number): PlannedExit | nu
 function addProgramSteps(
   builder: PlanBuilder,
   containerId: string,
-  program: Extract<ProgramPlan, { kind: 'ran' }>,
+  program: RunningProgram,
   options: { nowMs: number; isAttached: boolean },
 ): void {
   const { waitingShell } = program;
@@ -403,13 +418,21 @@ function addProgramSteps(
   });
 }
 
-function describeFailedProgram(result: Exclude<ProgramPlan, { kind: 'ran' }>): StartResult {
-  if (result.kind === 'unsupported') {
-    return result;
-  }
-  return {
-    kind: 'failed',
-    exitCode: 127,
-    daemonMessage: `failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: "${result.program}": executable file not found in $PATH`,
-  };
+/** The image has no such program, so no process ever runs and the container does not start. */
+function failToStart(builder: PlanBuilder, container: Container, program: string): StartResult {
+  const daemonMessage = `failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: "${program}": executable file not found in $PATH`;
+  builder.addStep({
+    title: 'No such program',
+    narration: `The image has no program called ${program}, so the container cannot start. It never ran.`,
+    events: [
+      {
+        type: 'container.start-failed',
+        containerId: container.id,
+        exitCode: PROGRAM_NOT_FOUND_EXIT_CODE,
+        error: daemonMessage,
+      },
+    ],
+    durationMs: START_MS,
+  });
+  return { kind: 'failed', exitCode: PROGRAM_NOT_FOUND_EXIT_CODE, daemonMessage };
 }

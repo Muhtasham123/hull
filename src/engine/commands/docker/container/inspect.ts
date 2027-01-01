@@ -113,7 +113,7 @@ function unsupportedPart(container: Container, machine: Machine): string | null 
 
 export function containerInspectData(container: Container, machine: Machine): TemplateValue {
   const [path = '', ...args] = container.command;
-  const hasStarted = container.startedAtMs !== null;
+  const hasStarted = wasPrepared(container);
   return {
     Id: container.id,
     Created: goTimeNano(container.createdAtMs),
@@ -151,11 +151,16 @@ function stateData(container: Container): TemplateValue {
     Dead: false,
     Pid: mainProcessPid(container),
     ExitCode: container.exitCode ?? 0,
-    Error: '',
+    Error: container.startError,
     StartedAt: container.startedAtMs === null ? ZERO_TIME : goTimeNano(container.startedAtMs),
     FinishedAt: container.finishedAtMs === null ? ZERO_TIME : goTimeNano(container.finishedAtMs),
     Health: OMITTED_POINTER,
   });
+}
+
+/** Docker makes the container's own files when it starts it, also when that then fails. */
+function wasPrepared(container: Container): boolean {
+  return container.startedAtMs !== null || container.startError !== '';
 }
 
 function containerFilePath(container: Container, file: string): string {
@@ -219,8 +224,8 @@ function hostConfigData(container: Container): TemplateValue {
     // With only --memory, Docker lets the container use as much swap again.
     MemorySwap: container.limits.memorySwapBytes ?? memoryBytes * 2,
     MemorySwappiness: GO_NIL_POINTER,
-    // Recorded as false for a container that never started, and as null once it has.
-    OomKillDisable: container.startedAtMs === null ? false : GO_NIL_POINTER,
+    // Recorded as false for a container that nobody started, and as null once somebody did.
+    OomKillDisable: wasPrepared(container) ? GO_NIL_POINTER : false,
     PidsLimit: container.limits.pids ?? GO_NIL_POINTER,
     Ulimits: GO_NIL_LIST,
     CpuCount: 0,

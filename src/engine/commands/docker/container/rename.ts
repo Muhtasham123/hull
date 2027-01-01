@@ -2,11 +2,10 @@ import { PlanBuilder } from '../../../plan/plan-builder';
 import { listContainers, lookUpContainer } from '../../../state/selectors';
 import type { CommandDefinition } from '../../../types/command';
 import { planUnsupported } from '../errors';
+import { describeBadName } from '../../../format/container-name';
 import { nameConflictMessage } from './container-lifecycle';
 
 const PREFIX = 'failed to rename container: Error response from daemon:';
-/** Docker's rule for container names. Its message for a bad name was not recorded. */
-const VALID_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_.-]+$/;
 
 export const renameCommand: CommandDefinition = {
   path: ['docker', 'container', 'rename'],
@@ -37,15 +36,16 @@ export const renameCommand: CommandDefinition = {
         1,
       );
     }
+    const nameProblem = describeBadName(newName);
+    if (nameProblem !== null) {
+      return builder.fail(`${PREFIX} Error when allocating new name: ${nameProblem}`, 1);
+    }
     const holder = listContainers(context.machine).find((candidate) => candidate.name === newName);
     if (holder !== undefined) {
       return builder.fail(
         `${PREFIX} Error when allocating new name: ${nameConflictMessage(newName, holder)}`,
         1,
       );
-    }
-    if (!VALID_NAME.test(newName)) {
-      return planUnsupported(context.machine, `the container name ${newName}`);
     }
     builder.addStep({
       title: 'Rename',

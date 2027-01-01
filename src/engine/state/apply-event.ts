@@ -68,6 +68,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       container.startedAtMs = event.atMs;
       // Docker keeps the time of the last exit, which "docker inspect" still shows.
       container.exitCode = null;
+      container.startError = '';
       container.plannedExit = event.plannedExit;
       container.programs = { lastPid: LAST_PID_OF_START, started: [] };
       container.restarts.nextStartAtMs = null;
@@ -89,6 +90,9 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       endMainProcess(container, event);
       return;
     }
+    case 'container.start-failed':
+      failToStart(requireContainer(draft, event.containerId), event);
+      return;
     case 'container.restarting': {
       const container = requireContainer(draft, event.containerId);
       container.status = 'restarting';
@@ -245,6 +249,25 @@ function endMainProcess(container: Container, end: { atMs: number; exitCode: num
     container.logs.pop();
   }
   // A stopped container keeps its networks but gives its addresses back.
+  for (const endpoint of container.endpoints) {
+    endpoint.ipAddress = '';
+  }
+}
+
+/**
+ * As recorded in docs/real-output/21-starts-loops-and-ports.md: a created container keeps
+ * the code of its failed start, and one that ran before keeps the code of its last run,
+ * unless that was 0.
+ */
+function failToStart(container: Container, failure: { exitCode: number; error: string }): void {
+  container.startError = failure.error;
+  if (container.startedAtMs === null) {
+    container.exitCode = failure.exitCode;
+    // It was never on its network, so "docker inspect" shows no network ID either.
+    container.endpoints = [];
+    return;
+  }
+  container.exitCode = container.exitCode === 0 ? failure.exitCode : container.exitCode;
   for (const endpoint of container.endpoints) {
     endpoint.ipAddress = '';
   }
