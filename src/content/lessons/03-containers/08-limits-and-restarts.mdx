@@ -1,0 +1,279 @@
+---
+title: Restarting and limits
+summary: Set how much memory and CPU a container may use, and let Docker start it again when it ends.
+module: containers
+order: 8
+minutes: 18
+level: beginner
+scene: kernel
+labId: containers/limits-and-restarts
+commands: ['docker run', 'docker stats', 'docker inspect', 'docker logs', 'docker ps', 'docker stop', 'docker kill', 'docker rm']
+---
+
+One of your containers has a fault. It takes more and more memory, until the whole computer is slow
+and the other programs suffer.
+
+Another one ends in the night, for a small reason. It would have worked again after a new start, but
+you were asleep.
+
+Docker can help with both, if you tell it what to do **when you make the container**.
+
+## The idea
+
+A <Term id="container">container</Term> can use all the <Term id="memory">memory</Term> and every
+<Term id="cpu">CPU</Term> of the computer, unless you set a limit. The two limits work in different
+ways:
+
+| Option | What it limits | What happens at the limit |
+|---|---|---|
+| `--memory 64m` | Memory, here 64 MB | The program is **ended** |
+| `--cpus 0.5` | Calculating time, here half of one CPU | The program gets **slower** |
+
+The reason is that time can be shared out again and again. A full memory has no room, and waiting
+does not change that.
+
+A third option, `--restart`, says whether Docker starts the container again after its end.
+
+## See it
+
+The picture on this page shows the <Term id="kernel">kernel</Term>, the innermost part of the
+system. All containers use the same one, and it also watches over their limits. Two containers are
+here already. They belong to the lab.
+
+Start a web server that may use 64 MB:
+
+<CommandBlock command="docker run -d --name web --memory 64m nginx:alpine" />
+
+Its box has a bar with the word `memory`. The bar is filled only a little, and says `3.3MiB / 64MiB`:
+the use, and the limit. `MiB` is a way to count megabytes.
+
+Now a program that wants too much. Watch its bar:
+
+<CommandBlock command="docker run --name big --memory 64m alpine tail /dev/zero" />
+
+`tail` prints the end of a file. But `/dev/zero` is a special file of Linux that never ends, so
+`tail` goes on reading and keeps what it has read in memory. The bar fills. At the limit the kernel
+ends the program at once. The bar says `full / 64MiB`, the <Term id="process">process</Term> is gone,
+and the container is `exited (137)`.
+
+In the shell you see nothing. The program had no time to print a message. And `web`? It is still
+running, because the limit of `big` protected it.
+
+## How it works
+
+### Read the use in numbers
+
+`docker stats` shows what the running containers use now:
+
+<CommandBlock command="docker stats --no-stream web" />
+
+<Output
+  isTable
+  lines={[
+    "CONTAINER ID   NAME      CPU %     MEM USAGE / LIMIT   MEM %     NET I/O    BLOCK I/O     PIDS",
+    "e87a2d1b3b5f   web       0.00%     3.293MiB / 64MiB    5.15%     0B / 84B   0B / 12.3kB   5",
+  ]}
+/>
+
+`MEM USAGE / LIMIT` has the same numbers as the bar. Without `--no-stream`, the table is renewed all
+the time, until you press Ctrl+C.
+
+### Prove that it was the memory
+
+You know 137 from the last lesson: the program was ended by force. But by whom? Docker keeps the
+answer in the field `OOMKilled`. OOM stands for "out of memory":
+
+<CommandBlock command="docker inspect --format '{{.State.OOMKilled}}' big" />
+
+<Output lines={["true"]} />
+
+Now end `web` by hand, and ask the same:
+
+<CommandBlock command="docker kill web" />
+
+<CommandBlock command="docker inspect --format '{{.State.ExitCode}} {{.State.OOMKilled}}' web" />
+
+<Output lines={["137 false"]} />
+
+The same exit code, and a different reason. So 137 alone **does not prove** that the memory was full.
+Look at the picture too: the bar of `web` is empty, and the bar of `big` is full.
+
+### Too much CPU
+
+Make room, and start two containers that calculate without a pause. The second one may use only half
+of a CPU:
+
+<CommandBlock command="docker rm web big" />
+
+<CommandBlock command="docker run -d --name busy alpine sh -c 'while true; do :; done'" />
+
+<CommandBlock command="docker run -d --name half --cpus 0.5 alpine sh -c 'while true; do :; done'" />
+
+The `:` is a command that does nothing, so this loop goes round as fast as it can. Compare the two:
+
+<CommandBlock command="docker stats --no-stream" />
+
+<Output
+  isTable
+  lines={[
+    "CONTAINER ID   NAME      CPU %     MEM USAGE / LIMIT   MEM %     NET I/O    BLOCK I/O   PIDS",
+    "26017da8b865   half      49.91%    356KiB / 8GiB       0.00%     0B / 84B   0B / 0B     1",
+    "6dafa304f5d7   busy      99.82%    356KiB / 8GiB       0.00%     0B / 84B   0B / 0B     1",
+  ]}
+/>
+
+Look at `CPU %`. 100 % means one whole CPU. `busy` takes nearly all of one, and `half` nearly half.
+Both are still running. The limit made `half` slower, and did not end it.
+
+Under `LIMIT` both have `8GiB`. That is all the memory of this computer, because they have no limit
+of their own.
+
+<CommandBlock command="docker rm -f busy half" />
+
+### Start again after the end
+
+`--restart` sets the <Term id="restart-policy">restart policy</Term>. There are four:
+
+| Policy | Docker starts the container again |
+|---|---|
+| `no` | Never. This is what you get without the option |
+| `on-failure:3` | When its exit code is not zero, and at most three times |
+| `always` | After every end |
+| `unless-stopped` | After every end, like `always`. The difference is below |
+
+This container fails at once, because a file is missing. Docker may try it three more times:
+
+<CommandBlock command="docker run -d --name try --restart on-failure:3 alpine cat /settings.txt" />
+
+<CommandBlock command="docker logs try" />
+
+<Output
+  lines={[
+    "cat: can't open '/settings.txt': No such file or directory",
+    "cat: can't open '/settings.txt': No such file or directory",
+    "cat: can't open '/settings.txt': No such file or directory",
+    "cat: can't open '/settings.txt': No such file or directory",
+  ]}
+/>
+
+Four times the same line: the first start, and three more. Before each new start, Docker waits a
+little longer. Now it has given up, and the container stays `exited (1)`.
+
+### When you stop it yourself
+
+Does `always` mean that you cannot stop a container? Try it:
+
+<CommandBlock command="docker run -d --name keep --restart always nginx:alpine" />
+
+<CommandBlock command="docker stop keep" />
+
+<CommandBlock command="docker ps -a --last 1" />
+
+<Output
+  isTable
+  lines={[
+    "CONTAINER ID   IMAGE          COMMAND                  CREATED          STATUS                      PORTS     NAMES",
+    "cd16f4dfa02e   nginx:alpine   \"/docker-entrypoint.…\"   22 seconds ago   Exited (0) 10 seconds ago             keep",
+  ]}
+/>
+
+It stays stopped. Docker knows that you wanted it, and does not start it again at once. This is the
+same with every policy.
+
+The difference between the last two policies shows only later, when **Docker itself** starts again,
+for example after the computer was switched off:
+
+- `always` starts the container, **even if you had stopped it** before.
+- `unless-stopped` remembers that you stopped it, and leaves it alone.
+
+This simulator cannot show that, because its Docker never restarts.
+
+<Callout kind="note">
+  A restart can only help against a problem that goes away. When the cause is still there, the
+  container fails again each time.
+</Callout>
+
+Remove both containers:
+
+<CommandBlock command="docker rm try keep" />
+
+## Break it
+
+Start a container with `always` that cannot work:
+
+<CommandBlock command="docker run -d --name loop --restart always alpine sh -c 'echo Starting; cat /settings.txt'" />
+
+<CommandBlock command="docker ps" />
+
+<Output
+  isTable
+  lines={[
+    "CONTAINER ID   IMAGE     COMMAND                  CREATED          STATUS                        PORTS     NAMES",
+    "4a84bc4ccf00   alpine    \"sh -c 'echo Startin…\"   11 seconds ago   Restarting (1) 1 second ago             loop",
+  ]}
+/>
+
+`STATUS` says `Restarting (1)`, with the exit code in brackets. If you look at another moment, you can
+see `Up` for a short time. Both are misleading. The container seems to be alive, and it does nothing
+useful.
+
+Restarting does not tell you why. The log does:
+
+<CommandBlock command="docker logs --tail 2 loop" />
+
+<Output
+  lines={[
+    "Starting",
+    "cat: can't open '/settings.txt': No such file or directory",
+  ]}
+/>
+
+The last run got as far as `Starting`. Then the file `/settings.txt` was missing. That will be the
+same at the next start, and at the one after it. You have to repair the cause: give the container
+this file, or a command that does not need it.
+
+First end the loop. `docker rm -f` stops and removes the container:
+
+<CommandBlock command="docker rm -f loop" />
+
+## Lab
+
+Let the kernel end a container of your own, and watch the bar.
+
+Then look at `morning` and `evening`. Both have ended with 137, but only one of them because of its
+memory. Find the proof. At the end, make a web server with a limit and a good restart policy.
+
+<TryLocally>
+
+Always set a limit when you try this on your own computer. Without one, the program takes all the
+memory it can get, and other programs may be ended.
+
+<CommandBlock command="docker run --name big --memory 64m alpine tail /dev/zero" isLocal />
+
+<CommandBlock command="docker inspect --format '{{.State.ExitCode}} {{.State.OOMKilled}}' big" isLocal />
+
+This can take longer than here. One reason is <Term id="swap">swap</Term>, a part of the disk that is
+used when the memory is full. If your computer has swap, a container with `--memory 64m` gets up to
+64 MB of it as well. So the program can use twice as much before it is ended, and the disk is slow.
+To allow no swap, set `--memory-swap` to the same number as the memory:
+
+<CommandBlock command="docker run --name big2 --memory 64m --memory-swap 64m alpine tail /dev/zero" isLocal />
+
+Now the other limit. Watch the numbers, and press Ctrl+C to leave the table:
+
+<CommandBlock command="docker run -d --name half --memory 64m --cpus 0.5 alpine sh -c 'while true; do :; done'" isLocal />
+
+<CommandBlock command="docker stats half" isLocal />
+
+The numbers move up and down around 50 %. Do not forget to remove this container, because it uses
+your CPU all the time:
+
+<CommandBlock command="docker rm -f big big2 half" isLocal />
+
+</TryLocally>
+
+## Remember
+
+- Too much memory ends the program. Too much CPU only makes it slower.
+- `137` says "ended by force". Only `OOMKilled` proves that the memory was the reason.
+- `--restart` starts a container again after its end, but not at once after you stopped it. Find the cause of a restart loop in its log.
