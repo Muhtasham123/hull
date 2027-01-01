@@ -20,7 +20,7 @@ hull/
 ├── vitest.config.ts
 ├── playwright.config.ts
 │
-├── scripts/                         Checks of the built site: check-page-size.ts
+├── scripts/                         Checks: page sizes, and the parts of the browser tests
 │
 ├── public/
 │   ├── _headers                     Response headers for the host

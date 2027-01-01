@@ -71,7 +71,7 @@ Git for Windows and VS Code open a browser window to sign in the first time. If 
 In the repository, open Settings, then Rules, then Rulesets, and create a branch ruleset for the default branch:
 
 - Require a pull request before merging. Required approvals: 0 while you work alone.
-- Require status checks to pass, and choose `verify`.
+- Require status checks to pass, and choose `verify` and `browser-tests`. The second one stands for all parts of the browser tests.
 - Block force pushes, and restrict deletions.
 
 In Settings, General, allow only squash merging and turn on "Automatically delete head branches". On a free private repository the ruleset is not enforced, so follow the same rules by habit.

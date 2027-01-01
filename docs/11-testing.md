@@ -154,5 +154,5 @@ Automatic tools find only some problems. Before each release:
 |---|---|
 | While working | `npm run test:watch` |
 | Before each push | `npm run verify` |
-| On every pull request and on `main` | `verify`, then Playwright on Chromium |
+| On every pull request and on `main` | `verify`, and next to it Playwright on Chromium in parts that run side by side: one for each module, and one for all other pages. Each should take less than half of its 20 minutes ([12-deployment.md](12-deployment.md#4-automatic-checks)) |
 | Before a release | Everything, in all three browsers, plus the checks by hand |
