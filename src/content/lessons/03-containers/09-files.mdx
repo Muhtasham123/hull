@@ -1,0 +1,273 @@
+---
+title: Copying and comparing files
+summary: Copy files between your computer and a container, and list what a container has changed.
+module: containers
+order: 9
+minutes: 14
+level: beginner
+scene: layers
+labId: containers/files
+commands: ['docker cp', 'docker diff', 'docker run', 'docker exec', 'curl', 'cat']
+---
+
+You want to change one setting of a web server. The file with the settings is in the container, and
+your editor is on your computer. With `docker exec` you can look at the file, but a small container
+has no good editor.
+
+It would help to take the file out, work on it here, and put it back. And later you may want to know
+what has changed in there.
+
+## The idea
+
+Your computer and each <Term id="container">container</Term> have files of their own. Two commands
+help you with them:
+
+| Command | What it does |
+|---|---|
+| `docker cp` | Copies a file from a container to your computer, or the other way |
+| `docker diff` | Lists what is different from the <Term id="image">image</Term> |
+
+`docker cp` needs two places, first from where and then to where. A place in a container has the name
+of the container, a colon, and the <Term id="path">path</Term> inside: `web:/etc/nginx/nginx.conf`. A
+place without a colon is on your computer.
+
+## See it
+
+The picture on this page shows an image as a stack of <Term id="layer">layers</Term>, and above it
+the containers that use it. Start one more:
+
+<CommandBlock command="docker run -d --name web -p 9000:80 nginx:alpine" />
+
+Take its page out. The dot at the end means "here", the <Term id="directory">directory</Term> you
+are in:
+
+<CommandBlock command="docker cp web:/usr/share/nginx/html/index.html ." />
+
+<Output lines={["Successfully copied 896B (transferred 2.56kB) to /home/student/."]} />
+
+The file is on your computer now. The first size is that of the file, and the second counts what
+Docker packed around it for the way. The file in the container is still there, because this is a
+copy.
+
+Write a page of your own over it, and put that one in:
+
+<CommandBlock command="echo 'Made on my computer' > index.html" />
+
+<CommandBlock command="docker cp index.html web:/usr/share/nginx/html/index.html" />
+
+Now `web:` stands in the second place, so the file goes into the container. Ask for the page:
+
+<CommandBlock command="curl localhost:9000" />
+
+<Output lines={["Made on my computer"]} />
+
+nginx sends the new page at once. It reads the file again for every visitor.
+
+## How it works
+
+### What has changed
+
+In the picture, `web` shows `19 changes`. They are in its
+<Term id="writable-layer">writable layer</Term>, the only part that belongs to the container. The
+layers of the image below did not change. `docker diff` lists the changes:
+
+<CommandBlock command="docker diff web" />
+
+<Output
+  lines={[
+    "C /etc",
+    "C /etc/nginx",
+    "C /etc/nginx/conf.d",
+    "C /etc/nginx/conf.d/default.conf",
+    "C /run",
+    "A /run/nginx.pid",
+    "C /usr",
+    "C /usr/share",
+    "C /usr/share/nginx",
+    "C /usr/share/nginx/html",
+    "C /usr/share/nginx/html/index.html",
+    "C /var",
+    "C /var/cache",
+    "C /var/cache/nginx",
+    "A /var/cache/nginx/client_temp",
+    "A /var/cache/nginx/fastcgi_temp",
+    "A /var/cache/nginx/proxy_temp",
+    "A /var/cache/nginx/scgi_temp",
+    "A /var/cache/nginx/uwsgi_temp",
+  ]}
+/>
+
+Each line has a letter and a path:
+
+| Letter | Meaning |
+|---|---|
+| `A` | Added. This path is new |
+| `C` | Changed. It was in the image, and is different now |
+| `D` | Deleted. It was in the image, and is gone here |
+
+Look for `C /usr/share/nginx/html/index.html`. That is your page. The directories above it are in the
+list as well, because something in them has changed.
+
+### Changes you did not make
+
+But what about the other lines? You never touched `/run/nginx.pid`. Look at the container `shop`,
+which is here for the lab. Nobody has changed anything in it:
+
+<CommandBlock command="docker diff shop" />
+
+<Output
+  lines={[
+    "C /etc",
+    "C /etc/nginx",
+    "C /etc/nginx/conf.d",
+    "C /etc/nginx/conf.d/default.conf",
+    "C /run",
+    "A /run/nginx.pid",
+    "C /var",
+    "C /var/cache",
+    "C /var/cache/nginx",
+    "A /var/cache/nginx/client_temp",
+    "A /var/cache/nginx/fastcgi_temp",
+    "A /var/cache/nginx/proxy_temp",
+    "A /var/cache/nginx/scgi_temp",
+    "A /var/cache/nginx/uwsgi_temp",
+  ]}
+/>
+
+nginx did this itself, when it started:
+
+- It writes the number of its main <Term id="process">process</Term> into `/run/nginx.pid`.
+- It makes a few directories under `/var/cache/nginx`, where it can put data for a short time.
+- A small program in the image adds a line to `default.conf`, so that nginx also listens on
+  addresses of the newer kind, IPv6.
+
+This is normal. Most programs write some files while they run. When you look for your own change, do
+not be surprised by theirs.
+
+### All three letters
+
+This container adds a file, changes one and deletes one:
+
+<CommandBlock command="docker run --name abc alpine sh -c 'touch /new.txt; echo Hello > /etc/motd; rm /etc/issue'" />
+
+<CommandBlock command="docker diff abc" />
+
+<Output
+  lines={[
+    "C /etc",
+    "D /etc/issue",
+    "C /etc/motd",
+    "A /new.txt",
+  ]}
+/>
+
+The picture has moved to the image `alpine`, with `abc` above it and its `4 changes`. The file
+`/etc/issue` is deleted only for `abc`. In the image it is still there, and the next
+container from `alpine` has it again.
+
+### It works with a stopped container
+
+`abc` has ended already, and `docker diff` could read it. `docker cp` can do that too:
+
+<CommandBlock command="docker cp abc:/etc/motd ." />
+
+<CommandBlock command="cat motd" />
+
+<Output lines={["Hello"]} />
+
+`docker exec` cannot help here, because it needs a running container. So when a container fails at
+every start, `docker cp` is the way to take out a file and look at it, or to put in a better one.
+
+<Callout kind="careful">
+  A file you copied in is **gone when the container is removed**. It was only in the writable layer.
+  Later modules show two ways that last: an image of your own with the file in it, and a volume, a
+  place for data outside the container.
+</Callout>
+
+## Break it
+
+You want the settings of nginx, and remember the path only roughly:
+
+<CommandBlock command="docker cp web:/etc/nginx/default.conf ." />
+
+<Output
+  lines={[
+    "Error response from daemon: Could not find the file /etc/nginx/default.conf in container web",
+  ]}
+/>
+
+There is no file with this path in the container. The message repeats the path, so compare it with
+what is really there. `docker exec` can list the directory:
+
+<CommandBlock command="docker exec web ls /etc/nginx" />
+
+<Output
+  lines={[
+    "conf.d",
+    "fastcgi.conf",
+    "fastcgi_params",
+    "mime.types",
+    "modules",
+    "nginx.conf",
+    "scgi_params",
+    "uwsgi_params",
+  ]}
+/>
+
+No `default.conf` here, but a directory `conf.d`. The `.d` is a common name for a directory with
+parts of a configuration. The file is in there:
+
+<CommandBlock command="docker cp web:/etc/nginx/conf.d/default.conf ." />
+
+The other direction has its own mistake. Here `html` is mistyped:
+
+<CommandBlock command="docker cp index.html web:/usr/share/nginx/htlm/index.html" />
+
+<Output
+  lines={[
+    "Error response from daemon: Could not find the file /usr/share/nginx/htlm in container web",
+  ]}
+/>
+
+`docker cp` makes the new file, but not the directories on the way to it. This time the message names
+the directory that is missing.
+
+## Lab
+
+The container `shop` is a web server on port 8080. Take its file with settings out first, and give it
+another name on your computer.
+
+Then write a page of your own, put it into `shop`, and get it with `curl`.
+
+<TryLocally>
+
+<CommandBlock command="docker run -d --name web -p 127.0.0.1:8080:80 nginx:alpine" isLocal />
+
+<CommandBlock command="docker cp web:/usr/share/nginx/html/index.html ." isLocal />
+
+Open `index.html` in an editor, change a few words and save it. Then put it back:
+
+<CommandBlock command="docker cp index.html web:/usr/share/nginx/html/index.html" isLocal />
+
+Open `http://localhost:8080` in your browser, and load the page again if you see the old one. Then
+look at the changes:
+
+<CommandBlock command="docker diff web" isLocal />
+
+Three things can differ:
+
+- **The message of `docker cp`** has other sizes, and its form depends on your version of Docker.
+- **The order of the lines** of `docker diff` can be another one.
+- **On Windows**, a path in the container still has the slash `/`, and not `\`.
+
+Remove the container, and delete `index.html` if you do not need it:
+
+<CommandBlock command="docker rm -f web" isLocal />
+
+</TryLocally>
+
+## Remember
+
+- `docker cp` copies in both directions, also with a stopped container. The place in a container is `name:/path`.
+- `docker diff` shows what was added (`A`), changed (`C`) and deleted (`D`). Some changes come from the program itself.
+- Files you copy in are gone with the container.
