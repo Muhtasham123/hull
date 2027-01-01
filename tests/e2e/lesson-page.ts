@@ -15,6 +15,11 @@ export const LESSON_PATHS = [
   '/learn/images/listing',
   '/learn/images/tags-and-digests',
   '/learn/images/cleanup',
+  '/learn/containers/lifecycle',
+  '/learn/containers/detached',
+  '/learn/containers/logs',
+  '/learn/containers/ports',
+  '/learn/containers/exec',
 ];
 
 /** The lesson page with its text, its machine view, its shell and its tasks. */
