@@ -1596,3 +1596,6 @@ If the version is older, run a migration. Settings and labs that do not match th
 | `listListeningPorts(machine, container)` | The ports the main program of a running container waits on, for the Network scene |
 | `hostPidOf(container, process)` | The number a process of a container has on the computer |
 | `formatDecimalSize(sizeBytes)` | A size as Docker prints it, such as `103MB`, for the machine view |
+| `formatBinarySize(sizeBytes)` | The same with the units of memory, such as `64MiB`, for the memory bar |
+| `measureUsage(container, image)` | What `docker stats` measures for a running container. Null when it was not recorded, or while a program fills the memory |
+| `listChanges(container)` | The lines of `docker diff`, which the Layers scene counts. Null when a file is not known well enough |
