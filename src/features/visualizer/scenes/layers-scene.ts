@@ -19,7 +19,8 @@ import { countOf } from './summary';
  */
 
 const CONTAINER_ROW = { x: 24, y: 6, width: 280, height: 100, stepX: 300 };
-const WRITABLE_LAYER = { y: 110, height: 38 };
+/** High enough to press beside the text of a lesson, where the picture is small. */
+const WRITABLE_LAYER = { y: 110, height: 50 };
 const IMAGE_BOX: Box = { x: 24, y: 188, width: 880, height: 522 };
 const PLATES_BOX: Box = { x: 40, y: 238, width: 848, height: 460 };
 const OTHER_IMAGES = { x: 944, y: 188, width: 232, height: 84, stepY: 110 };

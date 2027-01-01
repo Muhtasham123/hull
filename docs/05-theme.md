@@ -270,8 +270,8 @@ This file is the single source for every color, size and font. Components never 
   white-space: nowrap;
 }
 
-/* A column is narrow, so there a command may break between its words. */
-.prose :is(th, td) code.is-short {
+/* A column is narrow, so there a command may break between its words. One word stays whole. */
+.prose :is(th, td) code.is-short:not(.is-one-word) {
   white-space: normal;
 }
 

@@ -258,6 +258,13 @@ describe('the layers scene', () => {
     expect(graph.summary).toBe('Image nginx:latest: 7 layers, used by 2 containers');
   });
 
+  it('makes the writable layer high enough to press in a small picture', () => {
+    const graph = buildScene(machineAfter('docker run -d --name web nginx'), LAYERS_SCENE);
+
+    // The picture has about half its size beside the text, and a target needs 24 px.
+    expect(nodeOf(graph, 'writable layer').height).toBeGreaterThanOrEqual(48);
+  });
+
   it('names the writable layer in full and counts the changes of its container', () => {
     const graph = buildScene(machineAfter('docker run -d --name web nginx'), LAYERS_SCENE);
     const layer = nodeOf(graph, 'writable layer');

@@ -8,6 +8,7 @@ const LONGEST_UNBROKEN_TEXT = 24;
 const html = await Astro.slots.render('default');
 const text = html.replace(/&[^;]+;/g, '?').trim();
 const isShort = text.length <= LONGEST_UNBROKEN_TEXT;
+const isOneWord = !text.includes(' ');
 ---
 
-<code class:list={[{ 'is-short': isShort }]} set:html={html} />
+<code class:list={[{ 'is-short': isShort, 'is-one-word': isOneWord }]} set:html={html} />

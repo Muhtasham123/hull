@@ -28,7 +28,7 @@ help you with them:
 | `docker diff` | Lists what is different from the <Term id="image">image</Term> |
 
 `docker cp` needs two places, first from where and then to where. A place in a container has the name
-of the container, a colon, and the <Term id="path">path</Term> inside: `web:/etc/nginx/nginx.conf`. A
+of the container, a colon, and the <Term id="path">path</Term> inside: `web:/etc/motd`. A
 place without a colon is on your computer.
 
 ## See it
@@ -105,7 +105,7 @@ Each line has a letter and a path:
 | `C` | Changed. It was in the image, and is different now |
 | `D` | Deleted. It was in the image, and is gone here |
 
-Look for `C /usr/share/nginx/html/index.html`. That is your page. The directories above it are in the
+Look for the line that ends with `index.html`. That is your page. The directories above it are in the
 list as well, because something in them has changed.
 
 ### Changes you did not make
