@@ -1,0 +1,228 @@
+---
+title: Publishing ports
+summary: Open a door from your computer into a container, and know which number is which.
+module: containers
+order: 4
+minutes: 14
+level: beginner
+scene: network
+labId: containers/ports
+commands: ['docker run', 'docker port', 'curl', 'docker ps', 'docker rm']
+---
+
+You start nginx in the background. `docker ps` says `Up`, and the log shows no mistake. But when you
+open its page, there is no answer.
+
+nginx is waiting for visitors, as it should. They cannot reach it, because the
+<Term id="container">container</Term> is in a <Term id="network">network</Term> of its own, and has
+no door to your computer yet.
+
+## The idea
+
+In a network, every computer and every container has an <Term id="ip-address">IP address</Term>. One
+address can have many programs, so each of them waits on a <Term id="port">port</Term>, a number.
+nginx waits on port 80.
+
+Your computer has ports, and each container has ports **of its own**. Port 80 in a container is not
+port 80 of your computer. To join the two, you **publish** a port with the option `-p`:
+
+| In `-p 8080:80` | Whose port it is | Who uses it |
+|---|---|---|
+| `8080`, before the colon | This **computer** | You, when you open the page |
+| `80`, after the colon | The **container** | The program inside, which waits on it |
+
+Think of a door with the number 8080 on the outside. Behind it is a way to port 80 in the container.
+Unlike a real door, you can only make it together with the container.
+
+## See it
+
+The picture on this page is new. At the left is this computer, and at the right is the network of
+the containers. In the middle are the containers, each with an address and the port its program
+waits on. Somebody has already made two containers here. You need them for the lab.
+
+Start a web server without a door:
+
+<CommandBlock command="docker run -d --name web nginx:alpine" />
+
+In the picture, `web` has `80 open` inside: nginx waits there. Now ask for its page. `curl` is a
+command that gets a web page and prints it. <Term id="localhost">`localhost`</Term> is the name of
+this computer for itself:
+
+<CommandBlock command="curl localhost:80" />
+
+<Output
+  lines={[
+    "curl: (7) Failed to connect to localhost port 80 after 0 ms: Couldn't connect to server",
+  ]}
+/>
+
+Watch the small square. It stops at the wall of the computer. Nothing on **this computer** waits on
+port 80, and the port in the container is a different one.
+
+## How it works
+
+### Publish the port
+
+There is no command that adds a port to a container you already have. `docker start` has no option
+`-p`, and `docker run` always makes a new container. So remove this one and make it again, with a
+door:
+
+<CommandBlock command="docker rm -f web" />
+
+<CommandBlock command="docker run -d --name web -p 9000:80 nginx:alpine" />
+
+Now the wall has a door with the number `9000`, and a line leads from it to port 80 of `web`. Ask
+for the page again. Use the number of the computer, because that is where you are:
+
+<CommandBlock command="curl localhost:9000" />
+
+The answer is the page of nginx, as text. It is long, so here are only the first four lines:
+
+<Output
+  lines={[
+    "<!DOCTYPE html>",
+    "<html>",
+    "<head>",
+    "<title>Welcome to nginx!</title>",
+  ]}
+/>
+
+In the picture, the request goes through the door and the answer comes back the same way. Port 80 is
+now a <Term id="published-port">published port</Term>.
+
+### Ask which door it has
+
+After some days you will not remember the number. `docker port` shows it:
+
+<CommandBlock command="docker port web" />
+
+<Output lines={["80/tcp -> 0.0.0.0:9000"]} />
+
+Here the container comes **first**: port 80 in the container, then the arrow, then port 9000 of the
+computer. The order is the other way round than in `-p`. `tcp` is the usual way to send data to a
+port.
+
+The column `PORTS` of `docker ps` writes it like `-p` does, with the computer first:
+
+<CommandBlock command="docker ps" />
+
+<Output
+  isTable
+  lines={[
+    "CONTAINER ID   IMAGE          COMMAND                  CREATED          STATUS          PORTS                  NAMES",
+    "1be7ae0f2fba   nginx:alpine   \"/docker-entrypoint.…\"   31 seconds ago   Up 30 seconds   0.0.0.0:9000->80/tcp   web",
+    "6199c7cb78a8   nginx:alpine   \"/docker-entrypoint.…\"   2 minutes ago    Up 2 minutes    0.0.0.0:8080->80/tcp   shop",
+  ]}
+/>
+
+Both containers have a door. Without one, this column says only `80/tcp`, as you saw in "The life of
+a container". That is the exposed port of the image: a note, and not a way in.
+
+### Who can use the door
+
+`0.0.0.0` means: every address of this computer. So a published port normally accepts connections
+from **other computers** too, for example from those in the same Wi-Fi.
+
+To keep the door for yourself, write the address `127.0.0.1` in front. It always means "this
+computer itself":
+
+`docker run -d -p 127.0.0.1:8080:80 nginx:alpine`
+
+<Callout kind="careful">
+  Use `127.0.0.1` for everything that nobody else should see, such as a page you are still working
+  on.
+</Callout>
+
+### One door for each number
+
+Only one container can have a port of the computer. Here `shop` has 8080, and `blog` wants it too:
+
+<CommandBlock command="docker start blog" />
+
+The message is long. The words that matter are at the end of its first line:
+`Bind for 0.0.0.0:8080 failed: port is already allocated`. "Allocated" means that somebody has it. In
+the picture, `shop` and its door light up, because `shop` is the one that has the port.
+
+`blog` still exists. It is `Created`, keeps its name, and still wants port 8080. You deal with it
+in the lab.
+
+## Break it
+
+You want to open a page on port 9001, and you write the two numbers the wrong way round:
+
+<CommandBlock command="docker run -d --name swapped -p 80:9001 nginx:alpine" />
+
+Docker does not complain, because this is a correct command. Open the page:
+
+<CommandBlock command="curl localhost:9001" />
+
+<Output
+  lines={[
+    "curl: (7) Failed to connect to localhost port 9001 after 0 ms: Couldn't connect to server",
+  ]}
+/>
+
+You have seen this message before: there is no door with that number. Look at the picture. The door
+says `80`, and it leads to port 9001 in the container, which is `closed`. Go through that door:
+
+<CommandBlock command="curl localhost:80" />
+
+<Output lines={["curl: (56) Recv failure: Connection reset by peer"]} />
+
+This is a **different** message. The door exists, and the request went into the container. But nginx
+waits on port 80 there, and not on 9001. So the connection was closed again.
+
+The two messages tell you where to look:
+
+- **Couldn't connect**: this computer has no such door. Check the number before the colon.
+- **Connection reset**: the door leads to a port where nobody waits. Check the number after the
+  colon.
+
+## Lab
+
+The container `shop` has been running for some minutes. Get its page first.
+
+Then help `blog`. It failed, because `shop` has port 8080. It cannot change its port, but a new
+container with the same name can have another one. Remember that the old `blog` still has the name.
+
+<TryLocally>
+
+Start nginx with a door for this computer only:
+
+<CommandBlock command="docker run -d --name web -p 127.0.0.1:8080:80 nginx:alpine" isLocal />
+
+Open `http://localhost:8080` in your browser. You see the same page, this time drawn. You can also
+use `curl`. In older versions of PowerShell, type `curl.exe`, because `curl` is another command
+there:
+
+<CommandBlock command="curl http://localhost:8080" isLocal />
+
+<CommandBlock command="docker port web" isLocal />
+
+Now try it without the address:
+
+<CommandBlock command="docker rm -f web" isLocal />
+
+<CommandBlock command="docker run -d --name web -p 8080:80 nginx:alpine" isLocal />
+
+<CommandBlock command="docker port web" isLocal />
+
+Two things can differ:
+
+- **A second line with `[::]`**, such as `80/tcp -> [::]:8080`. Your computer can have two kinds of
+  addresses, the older IPv4 and the newer IPv6. `0.0.0.0` means all addresses of the older kind, and
+  `[::]` all of the newer kind. It is the same door.
+- **The message for the wrong way round.** `curl` can also print `Empty reply from server`. It means
+  the same: nobody waits behind the door.
+
+Remove the container at the end:
+
+<CommandBlock command="docker rm -f web" isLocal />
+
+</TryLocally>
+
+## Remember
+
+- In `-p 8080:80`, the first number is your computer and the second is the container.
+- A port is chosen when the container is made. To change it, make a new container.
+- A published port is open to other computers too, unless you write `127.0.0.1` in front.
