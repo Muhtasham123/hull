@@ -18,6 +18,9 @@ const picture = `image:${image.id}`;
 const host = 'docker.io';
 const digest = 'sha256:abc';
 const plug = `plug:${containerId}:${endpoint.networkId}`;
+const inside = `inside-port:${containerId}:80`;
+const door = `door:${containerId}:0.0.0.0:8080/tcp`;
+const doorLine = `door-line:${containerId}:0.0.0.0:8080/tcp`;
 const rail = `network:${endpoint.networkId}`;
 
 /** Each event with its motions in short: the kind, the object, and what else matters. */
@@ -75,7 +78,7 @@ const TABLE: [MachineEvent, string[]][] = [
   ],
   [
     { type: 'trace.port-conflict', hostPort: 8080, holderContainerId: containerId },
-    [`highlight ${box} error`],
+    [`highlight ${box} error`, `highlight ${door} error`],
   ],
   [
     { type: 'trace.dns-lookup', containerId, name: 'db', answer: '172.18.0.2' },
@@ -95,6 +98,28 @@ const TABLE: [MachineEvent, string[]][] = [
       throughPort: null,
     },
     [`travel packet client > ${box} "GET /"`],
+  ],
+  [
+    {
+      type: 'trace.packet',
+      from: { kind: 'container', containerId },
+      to: { kind: 'host' },
+      label: '200 OK',
+      isDelivered: true,
+      throughPort: 8080,
+    },
+    [`travel packet ${box} > client through ${door} and ${inside} "200 OK"`],
+  ],
+  [
+    {
+      type: 'trace.packet',
+      from: { kind: 'host' },
+      to: { kind: 'host' },
+      label: 'port 8081',
+      isDelivered: false,
+      throughPort: null,
+    },
+    ['travel packet client > client "port 8081" lost'],
   ],
   [
     {
@@ -125,6 +150,7 @@ const TABLE: [MachineEvent, string[]][] = [
     [
       `change-status ${box}`,
       `appear port:${containerId}`,
+      ...[inside, door, doorLine].map((id) => `appear ${id}`),
       ...[1, 20, 21, 22, 23].map((pid) => `appear process:${containerId}:${String(pid)}`),
     ],
   ],
@@ -132,11 +158,20 @@ const TABLE: [MachineEvent, string[]][] = [
   [{ type: 'container.unpaused', containerId }, [`change-status ${box}`]],
   [
     { type: 'container.exited', containerId, atMs: TEST_NOW_MS, exitCode: 0 },
-    [`disappear process:${containerId}:1`, `change-status ${box}`],
+    [
+      ...[inside, door, doorLine].map((id) => `disappear ${id}`),
+      `disappear process:${containerId}:1`,
+      `change-status ${box}`,
+    ],
   ],
   [
     { type: 'container.exited', containerId, atMs: TEST_NOW_MS, exitCode: 137 },
-    [`disappear process:${containerId}:1`, `change-status ${box}`, `highlight ${box} error`],
+    [
+      ...[inside, door, doorLine].map((id) => `disappear ${id}`),
+      `disappear process:${containerId}:1`,
+      `change-status ${box}`,
+      `highlight ${box} error`,
+    ],
   ],
   [{ type: 'container.health-changed', containerId, health: 'healthy' }, [`change-status ${box}`]],
   [{ type: 'container.logged', containerId, lines: [] }, []],
@@ -163,7 +198,9 @@ function describeCue(cue: ReturnType<typeof cuesForEvent>[number]): string {
   if (cue.kind === 'travel') {
     const label = cue.label === null ? '' : ` "${cue.label}"`;
     const end = cue.arrives ? '' : ' lost';
-    return `travel ${cue.payload} ${cue.fromNodeId} > ${cue.toNodeId}${label}${end}`;
+    const way =
+      cue.throughNodeIds === undefined ? '' : ` through ${cue.throughNodeIds.join(' and ')}`;
+    return `travel ${cue.payload} ${cue.fromNodeId} > ${cue.toNodeId}${way}${label}${end}`;
   }
   return `${cue.kind} ${cue.nodeId}${cue.kind === 'highlight' ? ` ${cue.tone}` : ''}`;
 }

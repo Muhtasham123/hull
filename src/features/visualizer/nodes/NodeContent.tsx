@@ -95,6 +95,8 @@ const MARK_BY_KIND: Readonly<Record<NodeKind, MarkKind>> = {
   layer: 'plate',
   image: 'image',
   network: 'row-icon',
+  door: 'row-icon',
+  port: 'none',
   volume: 'row-icon',
   'host-folder': 'row-icon',
   client: 'top-icon',

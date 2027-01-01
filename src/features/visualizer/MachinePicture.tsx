@@ -5,9 +5,16 @@ import { EdgeView } from './nodes/EdgeView';
 import { NodeView } from './nodes/NodeView';
 import { SceneText } from './nodes/SceneText';
 import { measureText } from './scenes/fit-text';
-import { HOST_FRAME, HOST_LABEL, OWN_PROCESSES_LABEL } from './scenes/host-frame';
+import {
+  COMPUTER_FRAME,
+  COMPUTER_LABEL,
+  HOST_FRAME,
+  HOST_LABEL,
+  OWN_PROCESSES_LABEL,
+} from './scenes/host-frame';
+import { isFrame } from './scenes/node-texts';
 import { findRoute } from './scenes/routes';
-import type { MoreMarker, SceneGraph } from './visualizer-types';
+import type { MoreMarker, SceneGraph, SceneNode } from './visualizer-types';
 
 export interface MachinePictureProps {
   graph: SceneGraph;
@@ -16,6 +23,15 @@ export interface MachinePictureProps {
 
 /** Draws a scene. All it knows about Docker is what the scene says. */
 export function MachinePicture({ graph, motions }: MachinePictureProps) {
+  const drawNode = (node: SceneNode) => (
+    <NodeView
+      key={node.id}
+      node={node}
+      appear={findMotion(motions, 'appear', node.id)}
+      fill={findMotion(motions, 'fill', node.id)}
+      statusChange={findMotion(motions, 'change-status', node.id)}
+    />
+  );
   return (
     <LazyMotion features={domAnimation} strict>
       <svg
@@ -25,6 +41,7 @@ export function MachinePicture({ graph, motions }: MachinePictureProps) {
         className="block w-full"
       >
         {graph.sceneId === 'overview' && <HostFrame />}
+        {graph.sceneId === 'network' && <ComputerFrame />}
         {graph.sceneId === 'kernel' && (
           <SceneText
             text={OWN_PROCESSES_LABEL.text}
@@ -32,6 +49,8 @@ export function MachinePicture({ graph, motions }: MachinePictureProps) {
             colorClass="fill-muted"
           />
         )}
+        {/* A frame is under the lines, because a line can lead to an object inside it. */}
+        {graph.nodes.filter(isFrame).map(drawNode)}
         {graph.edges.map((edge) => (
           <EdgeView
             key={edge.id}
@@ -40,15 +59,7 @@ export function MachinePicture({ graph, motions }: MachinePictureProps) {
             appear={findMotion(motions, 'appear', edge.id)}
           />
         ))}
-        {graph.nodes.map((node) => (
-          <NodeView
-            key={node.id}
-            node={node}
-            appear={findMotion(motions, 'appear', node.id)}
-            fill={findMotion(motions, 'fill', node.id)}
-            statusChange={findMotion(motions, 'change-status', node.id)}
-          />
-        ))}
+        {graph.nodes.filter((node) => !isFrame(node)).map(drawNode)}
         {graph.markers.map((marker) => (
           <Marker key={marker.id} marker={marker} />
         ))}
@@ -90,6 +101,24 @@ function HostFrame() {
         className="fill-void stroke-line-strong"
       />
       <SceneText text={HOST_LABEL.text} box={HOST_LABEL} colorClass="fill-muted" />
+    </g>
+  );
+}
+
+/** The student's computer. The doors in its right side are the published ports. */
+function ComputerFrame() {
+  const { left, wallX, top, bottom } = COMPUTER_FRAME;
+  return (
+    <g>
+      <rect
+        x={left}
+        y={top}
+        width={wallX - left}
+        height={bottom - top}
+        strokeWidth={2}
+        className="fill-void stroke-line-strong"
+      />
+      <SceneText text={COMPUTER_LABEL.text} box={COMPUTER_LABEL} colorClass="fill-muted" />
     </g>
   );
 }

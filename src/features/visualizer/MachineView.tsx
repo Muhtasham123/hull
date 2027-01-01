@@ -13,6 +13,7 @@ import type { SceneGraph, SceneId } from './visualizer-types';
 
 const SCENES: readonly { value: SceneId; label: string }[] = [
   { value: 'overview', label: 'Overview' },
+  { value: 'network', label: 'Network' },
   { value: 'layers', label: 'Layers' },
   { value: 'kernel', label: 'Kernel' },
 ];
@@ -61,7 +62,7 @@ export function MachineView({ onSelect }: MachineViewProps) {
       <div className="relative mx-auto w-[min(100cqw,100cqh*5/3)] min-w-148.5">
         <MachinePicture graph={graph} motions={motions} />
         <ObjectList graph={graph} selectedId={selectedId} onSelect={onSelect} />
-        {isEmpty(graph) && !isBusy && <EmptyNote />}
+        {isEmpty(graph) && !isBusy && <EmptyNote sceneId={graph.sceneId} />}
       </div>
     </div>
   );
@@ -92,10 +93,16 @@ function isEmpty({ nodes }: SceneGraph): boolean {
   return nodes.every(({ kind }) => !['image', 'layer', 'container', 'volume'].includes(kind));
 }
 
-function EmptyNote() {
+function EmptyNote({ sceneId }: { sceneId: SceneId }) {
   return (
     // Inside the box of the host, and on a phone in the part that shows without scrolling.
-    <p className="pointer-events-none absolute top-2/5 left-[17%] w-52 text-small text-balance text-muted sm:right-[4%] sm:w-auto sm:text-center">
+    <p
+      className={clsx(
+        'pointer-events-none absolute top-2/5 w-52 text-small text-balance text-muted sm:w-auto sm:text-center',
+        // In the Network scene it stands between the wall of the computer and the network.
+        sceneId === 'network' ? 'left-[36%] sm:right-[19%]' : 'left-[17%] sm:right-[4%]',
+      )}
+    >
       Nothing here yet. Run a command in the shell, and watch here what it does.
     </p>
   );

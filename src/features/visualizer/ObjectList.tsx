@@ -11,6 +11,8 @@ export const KIND_NAMES: Readonly<Record<NodeKind, string>> = {
   layer: 'layer',
   container: 'container',
   network: 'network',
+  door: 'published port',
+  port: 'port in the container',
   volume: 'volume',
   'host-folder': 'folder',
   registry: 'registry',

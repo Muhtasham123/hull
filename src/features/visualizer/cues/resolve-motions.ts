@@ -1,4 +1,5 @@
-import { findNode, findRoute, placeTravelLabel } from '../scenes/routes';
+import { placePacketLabel } from '../scenes/network-routes';
+import { findNode, findRoute, findTravelRoute, placeTravelLabel } from '../scenes/routes';
 import type { Point } from '../scenes/routes';
 import type {
   AnimationCue,
@@ -88,16 +89,25 @@ function resolveCue(
     case 'disappear':
       return resolveDisappear(cue.nodeId, base, before);
     case 'travel': {
-      const route = findRoute(after, cue.fromNodeId, cue.toNodeId);
+      const route = findTravelRoute(after, cue);
       if (route === null) {
         return null;
       }
       const { payload, arrives } = cue;
-      const label =
-        cue.label === null ? null : { text: cue.label, box: placeTravelLabel(route, cue.label) };
+      const label = cue.label === null ? null : placeLabel(after, route, cue.label);
       return { ...base, kind: 'travel', route, payload, label, arrives };
     }
   }
+}
+
+function placeLabel(
+  { sceneId }: SceneGraph,
+  route: readonly Point[],
+  text: string,
+): { text: string; box: Box } {
+  return sceneId === 'network'
+    ? placePacketLabel(text)
+    : { text, box: placeTravelLabel(route, text) };
 }
 
 function resolveDisappear(id: string, base: MotionBase, before: SceneGraph): Motion | null {

@@ -338,6 +338,8 @@ This file is the single source for every color, size and font. Components never 
 | Container | `container` | Box with a notch and a status strip | `Box` |
 | Volume | `volume` | Cylinder | `Database` |
 | Network | `network` | Horizontal rail that containers plug into | `Network` |
+| Published port | `network` | Small box in the wall of the computer | `DoorOpen` |
+| Port in a container | none: `line-strong` outline | Small box with its number and "open" or "closed" | none, the word says it |
 | Registry | `registry` | Hexagon | `Warehouse` |
 | Process | none: `line-strong` outline | Flat bar | `Activity` |
 | Kernel | none: `muted` outline | Wide bar under everything | `Cpu` |

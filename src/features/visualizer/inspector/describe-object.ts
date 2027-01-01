@@ -1,5 +1,11 @@
-import { formatDecimalSize, HOST_KERNEL, hostPidOf, listLastingProcesses } from '@/engine';
-import type { Container, Image, ImageLayer, Machine, Mount } from '@/engine';
+import {
+  formatDecimalSize,
+  HOST_KERNEL,
+  hostPidOf,
+  listLastingProcesses,
+  listListeningPorts,
+} from '@/engine';
+import type { Container, Image, ImageLayer, Machine, Mount, PublishedPort } from '@/engine';
 import { describeStatus, formatPort, listOpenPorts } from '../scenes/describe-container';
 import { NO_NAME } from '../scenes/image-tile';
 import {
@@ -7,7 +13,9 @@ import {
   containerNodeId,
   DAEMON_ID,
   DAEMON_PROCESS_ID,
+  doorNodeId,
   imageNodeId,
+  insidePortNodeId,
   INTERNET_ID,
   KERNEL_ID,
   layerNodeId,
@@ -47,6 +55,7 @@ export function describeObject(nodeId: string, machine: Machine): ObjectDetails 
   return (
     describeFixedPart(nodeId) ??
     describeContainerObject(nodeId, machine) ??
+    describePort(nodeId, machine) ??
     describeProcess(nodeId, machine) ??
     describeImageObject(nodeId, machine) ??
     describeNetwork(nodeId, machine) ??
@@ -61,7 +70,8 @@ function describeFixedPart(nodeId: string): ObjectDetails | null {
       return {
         kind: 'Command line',
         name: 'Client',
-        explanation: 'The docker command you type. It only sends requests to the Docker daemon.',
+        explanation:
+          'The commands you type. docker only sends requests to the Docker daemon, and curl asks for a web page.',
         facts: [],
       };
     case DAEMON_ID:
@@ -105,6 +115,60 @@ function describeFixedPart(nodeId: string): ObjectDetails | null {
     default:
       return null;
   }
+}
+
+/** A door of the Network scene, or a port inside a container. */
+function describePort(nodeId: string, machine: Machine): ObjectDetails | null {
+  for (const container of Object.values(machine.containers)) {
+    const door = listOpenPorts(container).find((port) => doorNodeId(container.id, port) === nodeId);
+    if (door !== undefined) {
+      return describeDoor(door, container);
+    }
+    const waiting = listListeningPorts(machine, container);
+    const published = listOpenPorts(container).map(({ containerPort }) => containerPort);
+    const inside = [...published, ...waiting].find(
+      (port) => insidePortNodeId(container.id, port) === nodeId,
+    );
+    if (inside !== undefined) {
+      return describeInsidePort(inside, container, waiting.includes(inside));
+    }
+  }
+  return null;
+}
+
+function describeDoor(port: PublishedPort, container: Container): ObjectDetails {
+  return {
+    kind: 'Published port',
+    name: String(port.hostPort),
+    explanation:
+      'A port of this computer that leads into a container. What arrives here is sent on to the port inside.',
+    facts: [
+      { name: 'Leads to', value: `port ${String(port.containerPort)} of ${container.name}` },
+      {
+        name: 'Open to',
+        value:
+          port.hostIp === '127.0.0.1' ? 'this computer only' : 'this computer and other computers',
+      },
+    ],
+  };
+}
+
+function describeInsidePort(
+  port: number,
+  container: Container,
+  isWaitedOn: boolean,
+): ObjectDetails {
+  return {
+    kind: 'Port in a container',
+    name: String(port),
+    explanation: isWaitedOn
+      ? 'A program in the container waits for connections here.'
+      : 'No program in the container waits here, so a connection to it is refused.',
+    facts: [
+      { name: 'Container', value: container.name },
+      { name: 'Status', value: isWaitedOn ? 'open' : 'closed' },
+    ],
+  };
 }
 
 function describeProcess(nodeId: string, machine: Machine): ObjectDetails | null {

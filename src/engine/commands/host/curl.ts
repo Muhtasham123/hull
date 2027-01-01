@@ -69,6 +69,7 @@ function planCurl(words: readonly string[], context: ShellCommandContext): Comma
     return finish(context, options, {
       error: `curl: (7) Failed to connect to ${target.host} port ${String(target.port)} after 0 ms: Couldn't connect to server`,
       exitCode: 7,
+      narration: `Nothing on this computer waits on port ${String(target.port)}, so the request gets no further.`,
       // Nothing waits behind this port, so the request never leaves the computer.
       events: [
         {

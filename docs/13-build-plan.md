@@ -97,7 +97,7 @@ Every phase starts on a new branch from an up-to-date `main` and ends with a mer
 - [x] Content components
 - [x] Lab loader, task list, hints, reset
 - [x] Progress and settings, saved safely
-- [ ] Kernel scene (simple version) and Network scene (one container and the host) (built: Kernel)
+- [x] Kernel scene (simple version) and Network scene (one container and the host)
 - [ ] 19 lessons: modules 1 to 3 (written: modules 1 and 2, ten lessons)
 - [ ] Glossary terms used in them (written: those of modules 1 and 2)
 - [x] Journeys 1 to 7 and 10 to 13

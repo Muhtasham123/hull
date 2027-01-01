@@ -4,7 +4,7 @@
  */
 
 /** The scenes that are built. A later phase adds its scene here. */
-export const BUILT_SCENES = ['overview', 'layers', 'kernel'] as const;
+export const BUILT_SCENES = ['overview', 'network', 'layers', 'kernel'] as const;
 export type SceneId = (typeof BUILT_SCENES)[number];
 
 export type NodeKind =
@@ -14,6 +14,8 @@ export type NodeKind =
   | 'layer'
   | 'container'
   | 'network'
+  | 'door'
+  | 'port'
   | 'volume'
   | 'host-folder'
   | 'registry'
@@ -94,6 +96,8 @@ export type AnimationCue =
       kind: 'travel';
       fromNodeId: string;
       toNodeId: string;
+      /** What it passes on the way, for a scene that draws it: a door, then a port. */
+      throughNodeIds?: readonly string[];
       payload: TravelPayload;
       label: string | null;
       /** False when it is lost on the way: it stops halfway and turns into a cross. */

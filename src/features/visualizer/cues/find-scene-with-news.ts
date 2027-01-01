@@ -13,6 +13,7 @@ export const DRAWN_KINDS: Readonly<Record<SceneId, readonly string[]>> = {
     ...['client', 'daemon', 'internet', 'registry', 'container', 'image', 'layer'],
     ...['network', 'volume', 'plug', 'port'],
   ],
+  network: ['client', 'container', 'network', 'plug', 'door', 'door-line', 'inside-port'],
   layers: ['container', 'image', 'layer'],
   kernel: ['kernel', 'container', 'process'],
 };
