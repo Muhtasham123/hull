@@ -1467,7 +1467,7 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 
 ### Host shell
 
-`ls cd pwd cat echo mkdir touch rm cp mv clear history whoami hostname uname date env export curl help exit`, plus `nano`, `vi`, `vim` and `code`, which open the file editor.
+`ls cd pwd cat echo mkdir touch rm cp mv clear history whoami hostname uname date env printenv export curl help exit`, plus `nano`, `vi`, `vim` and `code`, which open the file editor.
 
 **`uname`** takes `-a -s -n -r -v -m -o`, alone or together, on the computer and in every image. Both report the release that `docker info` shows, `HOST_KERNEL` in `src/engine/behaviours/host-kernel.ts`, because a container uses the kernel of its computer. The texts are in `docs/real-output/20-uname.md`.
 

@@ -21,6 +21,7 @@ import { catCommand } from '../host/cat';
 import { cdCommand } from '../host/cd';
 import { cpCommand } from '../host/cp';
 import { echoCommand } from '../host/echo';
+import { planPrintValues } from '../host/env';
 import { exportCommand } from '../host/export';
 import { hostnameCommand } from '../host/hostname';
 import { lsCommand } from '../host/ls';
@@ -470,13 +471,10 @@ function planPrintenv(
   if (names.length === 0) {
     return listVariables('printenv', context, isFromBash);
   }
-  if (names.some((name) => name.startsWith('-') || name === '_')) {
-    return { kind: 'unsupported', what: ['printenv', ...names].join(' ') };
-  }
-  const values = names.flatMap((name) => context.env[name] ?? []);
-  const output = new ShellOutput();
-  output.out(values.map((value) => `${value}\n`).join(''));
-  return ranWith(context, output, values.length === names.length ? 0 : 1);
+  const plan = planPrintValues(names, context);
+  return plan === null
+    ? { kind: 'unsupported', what: ['printenv', ...names].join(' ') }
+    : { kind: 'ran', plan, runsForMs: 0 };
 }
 
 function listVariables(
