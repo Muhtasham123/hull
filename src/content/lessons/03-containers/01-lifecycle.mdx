@@ -1,0 +1,202 @@
+---
+title: The life of a container
+summary: Create, start, stop and remove a container, and read its state at every moment.
+module: containers
+order: 1
+minutes: 12
+level: beginner
+scene: overview
+labId: containers/lifecycle
+commands: ['docker create', 'docker start', 'docker stop', 'docker rm', 'docker ps']
+---
+
+Yesterday you ran a container. Today `docker ps` shows an empty list, so you think it is gone. You
+make a new one, and Docker says that the name is already in use.
+
+The old container was never gone. It is only in a different state, and that list does not show it.
+
+## The idea
+
+A <Term id="container">container</Term> can be in three states that you meet all the time. Docker
+writes them in the column `STATUS`:
+
+| State | What it means | What brings it there |
+|---|---|---|
+| `Created` | It exists, but its program was never started | `docker create` |
+| `Up` | Its program is running | `docker start` |
+| `Exited` | Its program has ended. The container is still there | `docker stop`, or the program ends by itself |
+
+From `Exited` it can go back to `Up`, as often as you like. Only `docker rm` takes the container
+away.
+
+You already know `docker run`. It does two of these steps at once: create, then start.
+
+## See it
+
+Do the two steps one by one. First make a container, without starting it:
+
+<CommandBlock command="docker create --name web nginx:alpine" />
+
+`docker create` takes the same options as `docker run`. The <Term id="image">image</Term> is not
+here yet, so Docker pulls it first. The long number at the end is the ID of the new container.
+
+In the picture, the container `web` appears with the status `created`. Ask the
+<Term id="shell">shell</Term> too:
+
+<CommandBlock command="docker ps -a" />
+
+<Output
+  isTable
+  lines={[
+    "CONTAINER ID   IMAGE          COMMAND                  CREATED          STATUS    PORTS     NAMES",
+    "8b2cd67c4d01   nginx:alpine   \"/docker-entrypoint.…\"   10 seconds ago   Created             web",
+  ]}
+/>
+
+Now start it:
+
+<CommandBlock command="docker start web" />
+
+The answer is only the name, `web`. Docker prints it to say: done. In the picture the status changes
+to `running`. `docker ps` calls it `Up`, and says for how long:
+
+<CommandBlock command="docker ps" />
+
+<Output
+  isTable
+  lines={[
+    "CONTAINER ID   IMAGE          COMMAND                  CREATED          STATUS          PORTS     NAMES",
+    "8b2cd67c4d01   nginx:alpine   \"/docker-entrypoint.…\"   31 seconds ago   Up 10 seconds   80/tcp    web",
+  ]}
+/>
+
+## How it works
+
+### Stop it
+
+<CommandBlock command="docker stop web" />
+
+Watch the picture. Docker sends the program in the container a
+<Term id="signal">signal</Term>, a short message that asks it to end. nginx ends, and the status
+becomes `exited (0)`.
+
+Ask for the list again, without and with `-a`:
+
+<CommandBlock command="docker ps" />
+
+<Output lines={["CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES"]} />
+
+<CommandBlock command="docker ps -a" />
+
+<Output
+  isTable
+  lines={[
+    "CONTAINER ID   IMAGE          COMMAND                  CREATED              STATUS                      PORTS     NAMES",
+    "8b2cd67c4d01   nginx:alpine   \"/docker-entrypoint.…\"   About a minute ago   Exited (0) 20 seconds ago             web",
+  ]}
+/>
+
+The first list has only its header. This is the list that looked empty at the start of this lesson.
+`docker ps` shows what is running now, and nothing else.
+
+<Callout kind="note">
+  Some containers need **ten seconds** to stop. Docker asks the program to end and waits that long.
+  A program that does not react is then ended by force. nginx reacts at once.
+</Callout>
+
+### It keeps its files
+
+A stopped container still has everything it wrote. You can see that with a container that looks for
+a file, and then makes it:
+
+<CommandBlock command="docker run --name memory alpine sh -c 'ls /note.txt; touch /note.txt'" />
+
+<Output lines={["ls: /note.txt: No such file or directory"]} />
+
+`sh -c` runs the text in quotes as a line for a shell, and `;` stands between two commands. So
+`ls` did not find the file, and then `touch` made it. After that the container ended.
+
+Now start the **same** container again:
+
+<CommandBlock command="docker start -a memory" />
+
+<Output lines={["/note.txt"]} />
+
+It ran the same two commands. This time `ls` found the file from the first run. The option `-a`, for
+"attach", shows you what the program prints. Without it, `docker start` prints only the name.
+
+Compare this with `docker run`, which would make a new container without the file.
+
+### Remove it
+
+`docker rm` takes the container away, with the files it wrote:
+
+<CommandBlock command="docker rm memory" />
+
+In the picture `memory` leaves. The image `alpine` stays, because you removed only the container.
+
+## Break it
+
+Start `web` again, and try to remove it while it is running:
+
+<CommandBlock command="docker start web" />
+
+<CommandBlock command="docker rm web" />
+
+<Output
+  lines={[
+    "Error response from daemon: cannot remove container \"web\": container is running: stop the container before removing or force remove",
+  ]}
+/>
+
+The important words are `container is running`. Docker protects a program that may be in use. The
+message also names two ways out:
+
+- **Stop it first**, then remove it. The program can finish its work. This is the normal way.
+- **Force it** with `docker rm -f web`. The program is ended at once, without being asked. Use it
+  for containers that do nothing important.
+
+Take the normal way:
+
+<CommandBlock command="docker stop web" />
+
+<CommandBlock command="docker rm web" />
+
+Now `web` is gone from the picture, and its name is free again.
+
+## Lab
+
+Take one container, `box`, through every state: created, running, stopped, removed. Watch the
+picture after each command. The word on the container always says where you are.
+
+`docker run` is too fast for the first task, because it does not stop at `Created`.
+
+<TryLocally>
+
+Type these one after the other. After each one, look with `docker ps -a`:
+
+<CommandBlock command="docker create --name web nginx:alpine" isLocal />
+
+<CommandBlock command="docker start web" isLocal />
+
+<CommandBlock command="docker stop web" isLocal />
+
+<CommandBlock command="docker rm web" isLocal />
+
+You can also see the ten seconds. This container only waits, and it does not react to the signal:
+
+<CommandBlock command="docker run -d --name slow alpine sleep 600" isLocal />
+
+<CommandBlock command="docker stop slow" isLocal />
+
+The option `-d` starts it in the background, which is the subject of the next lesson. Afterwards
+`docker ps -a` shows `Exited (137)`. That is the <Term id="exit-code">exit code</Term> of a program
+that was ended by force. Remove it with `docker rm slow`.
+
+</TryLocally>
+
+## Remember
+
+- A container is `Created`, `Up` or `Exited`. `docker ps` shows only those that are `Up`, and `-a` shows all.
+- A stopped container keeps its files and its name, and `docker start` runs it again.
+- `docker rm` takes the container away with its files. Stop it first.
