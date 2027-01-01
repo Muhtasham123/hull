@@ -1,0 +1,211 @@
+---
+title: Foreground and background
+summary: Keep a container running while you go on working in the same shell.
+module: containers
+order: 2
+minutes: 11
+level: beginner
+scene: overview
+labId: containers/detached
+commands: ['docker run', 'docker ps', 'docker start']
+---
+
+You start a web server with `docker run`. It prints some lines, and then your shell does not react
+any more. You press Enter, and nothing happens.
+
+Nothing is broken. The server is running and holds your shell. You want the server **and** the
+shell.
+
+## The idea
+
+There are two ways to run a <Term id="container">container</Term>, in the
+<Term id="foreground">foreground</Term> and in the <Term id="background">background</Term>:
+
+<Compare leftTitle="Foreground" rightTitle="Background">
+  <Fragment slot="left">
+    The normal way of `docker run`. Your shell shows what the program prints, and waits until it
+    ends. You get no <Term id="prompt">prompt</Term> until then.
+  </Fragment>
+  <Fragment slot="right">
+    With the option `-d`. Docker starts the container, and you get the prompt back at once. The
+    program goes on without your shell.
+  </Fragment>
+</Compare>
+
+The letter `d` stands for "detached". The container is not attached to your shell.
+
+One rule is the same for both. A container has one <Term id="main-program">main program</Term>, the
+one it was started for. The container runs exactly as long as that program.
+
+## See it
+
+Run nginx in the foreground first. nginx is a web server, so it waits for visitors and never ends
+by itself:
+
+<CommandBlock command="docker run --name front nginx:alpine" />
+
+After the download, nginx prints many lines about its start. The last ones look like this:
+
+<Output
+  lines={[
+    "2027/01/01 00:00:06 [notice] 1#1: start worker processes",
+    "2027/01/01 00:00:06 [notice] 1#1: start worker process 20",
+  ]}
+/>
+
+Then it waits, and there is no prompt. In the picture, `front` is `running`.
+
+To get your shell back, press **Ctrl+C**: hold the key Ctrl and press C. On a phone, press the
+button **Ctrl+C** under the shell.
+
+nginx prints that it got a <Term id="signal">signal</Term>, and ends. The signal is called `SIGINT`,
+which is short for "interrupt". Now look at the list:
+
+<CommandBlock command="docker ps -a" />
+
+<Output
+  isTable
+  lines={[
+    "CONTAINER ID   IMAGE          COMMAND                  CREATED          STATUS                              PORTS     NAMES",
+    "cc13370ad853   nginx:alpine   \"/docker-entrypoint.…\"   12 seconds ago   Exited (0) Less than a second ago             front",
+  ]}
+/>
+
+You have the shell back, but the web server is stopped. Ctrl+C ended the main program, so the
+container ended too.
+
+## How it works
+
+### Start it in the background
+
+Now with `-d`:
+
+<CommandBlock command="docker run -d --name back nginx:alpine" />
+
+<Output lines={["0aa024d62dd0de2393c6a349a66183463fa5ed9d8be53e78e25cea56dd6d6880"]} />
+
+Docker prints only the ID of the new container, and the prompt is back at once. None of nginx's
+lines are here. They still exist, and the next lesson shows where.
+
+The container is running. In the picture `back` is `running`, and `docker ps` says so too:
+
+<CommandBlock command="docker ps" />
+
+<Output
+  isTable
+  lines={[
+    "CONTAINER ID   IMAGE          COMMAND                  CREATED          STATUS          PORTS     NAMES",
+    "0aa024d62dd0   nginx:alpine   \"/docker-entrypoint.…\"   11 seconds ago   Up 10 seconds   80/tcp    back",
+  ]}
+/>
+
+Ctrl+C at the prompt does nothing to `back`, because your shell is not attached to it. You stop such
+a container with `docker stop`.
+
+### The main program decides
+
+nginx runs until someone stops it. Other programs are done quickly:
+
+<CommandBlock command="docker run --name talk ubuntu echo done" />
+
+`ubuntu` is the image of another Linux system, so there is a download first. Then the program prints
+its line:
+
+<Output lines={["done"]} />
+
+`echo` was the main program. It printed one word and ended, and the container `talk` ended with it.
+
+This has nothing to do with foreground or background. `-d` only says whether **your shell** waits.
+It does not keep a container alive.
+
+<Callout kind="note">
+  A container that you stopped can be started again in the background. `docker start front` does
+  that, because `docker start` always gives the prompt back unless you add `-a`.
+</Callout>
+
+## Break it
+
+You want an Ubuntu system that stays in the background, so that you can use it later:
+
+<CommandBlock command="docker run -d ubuntu" />
+
+<Output lines={["6fcd0d99ad332ec809ffe39da32763a5a400e4e4b54aadfc04437f3e3aab0405"]} />
+
+There is an ID and no error. Now look for it:
+
+<CommandBlock command="docker ps" />
+
+<Output
+  isTable
+  lines={[
+    "CONTAINER ID   IMAGE          COMMAND                  CREATED          STATUS          PORTS     NAMES",
+    "0aa024d62dd0   nginx:alpine   \"/docker-entrypoint.…\"   47 seconds ago   Up 46 seconds   80/tcp    back",
+  ]}
+/>
+
+Only `back` is there. The new one is in the long list:
+
+<CommandBlock command="docker ps -a" />
+
+<Output
+  isTable
+  lines={[
+    "CONTAINER ID   IMAGE          COMMAND                  CREATED              STATUS                          PORTS     NAMES",
+    "6fcd0d99ad33   ubuntu         \"/bin/bash\"              21 seconds ago       Exited (0) 20 seconds ago                 laughing_payne",
+    "fc80cc3f95d1   ubuntu         \"echo done\"              33 seconds ago       Exited (0) 32 seconds ago                 talk",
+    "0aa024d62dd0   nginx:alpine   \"/docker-entrypoint.…\"   57 seconds ago       Up 56 seconds                   80/tcp    back",
+    "cc13370ad853   nginx:alpine   \"/docker-entrypoint.…\"   About a minute ago   Exited (0) About a minute ago             front",
+  ]}
+/>
+
+It ended at once. Read its line:
+
+- `COMMAND` is `/bin/bash`, a <Term id="shell">shell</Term>. That is the main program that the image
+  suggests.
+- `STATUS` is `Exited (0)`, so nothing went wrong.
+
+A shell reads what someone types. In the background nobody types, so it has nothing to do and ends.
+The container ends with it.
+
+Docker did what you asked. A container is not a computer that stays on by itself. It needs a main
+program that keeps running, such as a web server.
+
+## Lab
+
+Run two web servers in the background, both at the same time. The prompt must come back after each
+one.
+
+Then solve the problem from "Break it": make a container from `ubuntu` that stays. It needs a main
+program that takes long. `sleep 600` waits for 600 seconds and does nothing else.
+
+If your shell is stuck on the way, Ctrl+C brings the prompt back.
+
+<TryLocally>
+
+Start nginx in the foreground, and end it with Ctrl+C. On a Mac that is the key Control too, and not
+Command:
+
+<CommandBlock command="docker run --name front nginx:alpine" isLocal />
+
+Then start one in the background, and one that ends at once:
+
+<CommandBlock command="docker run -d --name back nginx:alpine" isLocal />
+
+<CommandBlock command="docker run -d --name short ubuntu" isLocal />
+
+<CommandBlock command="docker ps -a" isLocal />
+
+`back` is up, and the other two have exited. Do not forget that `back` goes on running, also when
+you close the window of the shell. Stop it, and remove all three:
+
+<CommandBlock command="docker stop back" isLocal />
+
+<CommandBlock command="docker rm front back short" isLocal />
+
+</TryLocally>
+
+## Remember
+
+- `docker run` holds your shell until the program ends. With `-d` it runs in the background.
+- Ctrl+C in the foreground ends the main program, and with it the container.
+- A container runs as long as its main program. `-d` does not change that.
