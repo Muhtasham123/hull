@@ -1,5 +1,6 @@
 import { findCatalogueImageById } from '../catalogue/catalogue';
-import type { Image } from '../types/machine';
+import { isBusyLoop } from '../commands/in-container/endless-loop';
+import type { Container, Image } from '../types/machine';
 
 /*
  * What "docker stats" measures for a running container. Real numbers change all the
@@ -7,7 +8,8 @@ import type { Image } from '../types/machine';
  * docs/real-output/11-container-tools.md measured for each catalogue image, a few
  * seconds after it started. The network numbers of that engine grew with IPv6 traffic
  * the simulated host does not have, so they come from file 01, which measured a new
- * nginx container on a host without it.
+ * nginx container on a host without it. The busy loop comes from
+ * docs/real-output/22-memory-settings-and-paths.md.
  */
 
 export interface ResourceUsage {
@@ -56,8 +58,38 @@ function usage(
   };
 }
 
+/** A loop without a pause keeps one CPU busy, or as much of it as "--cpus" allows. */
+const BUSY_LOOP = usage(99.82, 356 * KIB, 0, 0);
+
+/**
+ * What a running container uses now. Null when that was not measured: for an image outside the
+ * recording, and for a program that is filling the memory.
+ */
+export function measureUsage(container: Container, image: Image): ResourceUsage | null {
+  if (container.plannedExit?.isOutOfMemory === true) {
+    return null;
+  }
+  const words = container.command.slice(image.config.entrypoint.length);
+  const recorded = isBusyLoop(words) ? BUSY_LOOP : recordedUsageOf(image);
+  if (recorded === null) {
+    return null;
+  }
+  const { cpus, memoryBytes } = container.limits;
+  // A paused container's processes are frozen, so they use no CPU.
+  const cpuShare = container.status === 'paused' ? 0 : Math.min(1, cpus ?? 1);
+  return {
+    ...recorded,
+    // The servers need so little CPU that a limit does not slow them.
+    cpuPercent:
+      recorded === BUSY_LOOP
+        ? recorded.cpuPercent * cpuShare
+        : Math.min(recorded.cpuPercent, cpuShare * 100),
+    memoryBytes: Math.min(recorded.memoryBytes, memoryBytes ?? recorded.memoryBytes),
+  };
+}
+
 /** The recorded usage of the image's containers, or null for an image that was not measured. */
-export function recordedUsageOf(image: Image): ResourceUsage | null {
+function recordedUsageOf(image: Image): ResourceUsage | null {
   const entry = findCatalogueImageById(image.id);
   if (entry === null) {
     return null;

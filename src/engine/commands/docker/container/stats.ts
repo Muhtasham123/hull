@@ -2,7 +2,7 @@ import { listProcesses } from '../../../behaviours/processes';
 import {
   NETWORK_RECEIVED_BYTES,
   NETWORK_SENT_BYTES,
-  recordedUsageOf,
+  measureUsage,
 } from '../../../behaviours/resource-usage';
 import { readEscapes, renderTemplate } from '../../../format/go-template';
 import { shortenId } from '../../../format/id';
@@ -227,19 +227,16 @@ function measure(
       PIDs: '0',
     };
   }
-  // The numbers of a container that is filling its memory change too fast to have been recorded.
-  const usage = container.plannedExit?.isOutOfMemory === true ? null : recordedUsageOf(image);
+  const usage = measureUsage(container, image);
   const processes = listProcesses(machine, container, image, nowMs);
   if (usage === null || processes.kind !== 'listed') {
     return null;
   }
   const limit = container.limits.memoryBytes ?? HOST_MEMORY_BYTES;
   const isConnected = container.endpoints.length > 0;
-  // A paused container's processes are frozen, so they use no CPU.
-  const cpuPercent = container.status === 'paused' ? 0 : usage.cpuPercent;
   return {
     ...identity,
-    CPUPerc: `${cpuPercent.toFixed(2)}%`,
+    CPUPerc: `${usage.cpuPercent.toFixed(2)}%`,
     MemUsage: `${formatBinarySize(usage.memoryBytes)} / ${formatBinarySize(limit)}`,
     MemPerc: `${((usage.memoryBytes / limit) * 100).toFixed(2)}%`,
     NetIO: isConnected

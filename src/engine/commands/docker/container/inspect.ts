@@ -10,6 +10,7 @@ import {
   OMITTED_MAP,
   OMITTED_POINTER,
   OMITTED_TEXT,
+  UnknownValue,
 } from '../../../format/go-template';
 import type { TemplateValue } from '../../../format/go-template';
 import { createId, shortenId } from '../../../format/id';
@@ -90,7 +91,19 @@ export function findContainerObject(
   if (unsupported !== null) {
     return { kind: 'unsupported', what: `docker inspect of ${unsupported}` };
   }
-  return { kind: 'found', data: containerInspectData(found.value, machine), apiPath };
+  const data = containerInspectData(found.value, machine);
+  return hasVolumes(found.value, machine)
+    ? { kind: 'found', data, apiPath, partlyUnknown: 'docker inspect of a container with volumes' }
+    : { kind: 'found', data, apiPath };
+}
+
+/** Where volumes are mounted comes with phase 6. Until then a template can read the rest. */
+function hasVolumes(container: Container, machine: Machine): boolean {
+  return container.mounts.length > 0 || volumePathsOf(container, machine).length > 0;
+}
+
+function volumePathsOf(container: Container, machine: Machine): readonly string[] {
+  return machine.images[container.imageId]?.config.volumePaths ?? [];
 }
 
 /** What this container has that was never recorded in "docker inspect", or null. */
@@ -100,10 +113,6 @@ function unsupportedPart(container: Container, machine: Machine): string | null 
   }
   if (container.health !== 'none') {
     return 'a container with a health check';
-  }
-  const image = machine.images[container.imageId];
-  if (container.mounts.length > 0 || (image?.config.volumePaths.length ?? 0) > 0) {
-    return 'a container with volumes';
   }
   const otherNetwork = container.endpoints.find(
     (endpoint) => machine.networks[endpoint.networkId]?.name !== 'bridge',
@@ -135,7 +144,7 @@ export function containerInspectData(container: Container, machine: Machine): Te
     ExecIDs: GO_NIL_LIST,
     HostConfig: hostConfigData(container),
     Storage: { RootFS: { Snapshot: { Name: 'overlayfs' } } },
-    Mounts: [],
+    Mounts: hasVolumes(container, machine) ? new UnknownValue() : [],
     Config: configData(container, machine),
     NetworkSettings: networkSettingsData(container, machine),
   };
@@ -170,7 +179,7 @@ function containerFilePath(container: Container, file: string): string {
 function hostConfigData(container: Container): TemplateValue {
   const memoryBytes = container.limits.memoryBytes ?? 0;
   return {
-    Binds: GO_NIL_LIST,
+    Binds: container.mounts.length > 0 ? new UnknownValue() : GO_NIL_LIST,
     ContainerIDFile: '',
     LogConfig: { Type: 'json-file', Config: goMap({}) },
     NetworkMode: 'bridge',
@@ -265,6 +274,7 @@ function configData(container: Container, machine: Machine): TemplateValue {
   const entrypoint = image?.config.entrypoint ?? [];
   const stopSignal = findCatalogueImageById(container.imageId)?.inspect.stopSignal ?? '';
   const exposed = exposedPortsOf(container, machine);
+  const volumePaths = volumePathsOf(container, machine);
   return {
     Hostname: container.hostname,
     Domainname: '',
@@ -279,7 +289,7 @@ function configData(container: Container, machine: Machine): TemplateValue {
     Env: Object.entries(container.env).map(([name, value]) => `${name}=${value}`),
     Cmd: container.command.slice(entrypoint.length),
     Image: container.imageReference,
-    Volumes: GO_NIL_MAP,
+    Volumes: volumePaths.length === 0 ? GO_NIL_MAP : goSet(volumePaths),
     WorkingDir: container.workingDir,
     Entrypoint: entrypoint.length === 0 ? GO_NIL_LIST : [...entrypoint],
     Labels: goMap(container.labels),

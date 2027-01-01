@@ -32,6 +32,13 @@ export class GoValue {
   }
 }
 
+/** A value the simulator does not know. A template that asks for it is not supported. */
+export class UnknownValue {
+  toJSON(): never {
+    throw new TemplateStop();
+  }
+}
+
 export const GO_NIL_LIST = new GoValue(null, '[]', 'null');
 export const GO_NIL_MAP = new GoValue(null, 'map[]', 'null');
 export const GO_NIL_POINTER = new GoValue(null, '<nil>', 'null');
@@ -265,7 +272,7 @@ function readPath(path: string, position: number, data: TemplateValue): Template
   const keys = path.slice(1).split('.');
   let value: TemplateValue = data;
   for (const [index, key] of keys.entries()) {
-    if (!isRecord(value) || value instanceof GoValue) {
+    if (!isRecord(value) || value instanceof GoValue || value instanceof UnknownValue) {
       throw new TemplateStop();
     }
     if (!(key in value)) {

@@ -35,7 +35,7 @@ import { whoamiCommand } from '../host/whoami';
 import { applyEvents } from '../../state/apply-event';
 import type { StartedProgram } from '../../types/machine';
 import { unsupportedPartOf } from '../docker/errors';
-import { readEndlessLoop } from './endless-loop';
+import { isBusyRound, readEndlessLoop } from './endless-loop';
 import { notFoundMessage } from '../shell-message';
 import { joinLines, planShellResult, ShellOutput } from '../shell-output';
 import { grepCommand } from '../text-filters/grep';
@@ -216,6 +216,10 @@ function planKnownProgram(words: readonly string[], context: ProgramContext): Pr
       return planId(argumentsAfter, shellContext);
     case 'sleep':
       return planSleep(argumentsAfter, shellContext);
+    case ':':
+      return context.shell === undefined
+        ? { kind: 'not-found', program: name }
+        : ranWith(shellContext, new ShellOutput(), 0);
     case 'true':
       return ranWith(shellContext, new ShellOutput(), 0);
     case 'false':
@@ -265,7 +269,7 @@ function planEndlessTail(context: ShellCommandContext): ProgramPlan {
 const SHELL_CHANGES: readonly ShellCommand[] = [cdCommand, exportCommand];
 
 /** Commands that are part of the shell, so they run without a process of their own. */
-const SHELL_BUILTINS = new Set(['cd', 'echo', 'exit', 'export', 'false', 'pwd', 'true']);
+const SHELL_BUILTINS = new Set([':', 'cd', 'echo', 'exit', 'export', 'false', 'pwd', 'true']);
 
 export function isShellBuiltin(name: string): boolean {
   return SHELL_BUILTINS.has(name);
@@ -609,6 +613,9 @@ function runLoopRound(
   if (context.process.pid !== 1 || isInsideShell(context)) {
     return null;
   }
+  if (isBusyRound(body)) {
+    return planBusyLoop(run.builder);
+  }
   const { directory, exported, shell } = run;
   for (const item of body) {
     if (
@@ -630,6 +637,15 @@ function runLoopRound(
     waitingShell: { shell: name, untilStep: Number.POSITIVE_INFINITY },
     roundMs: run.runsForMs,
   };
+}
+
+/** No command runs next to the shell, so nothing is left for Ctrl+C: process 1 ignores it. */
+function planBusyLoop(builder: PlanBuilder): ProgramPlan {
+  builder.addStep({
+    title: 'Keep a CPU busy',
+    narration: 'The loop never waits, so it takes all the CPU time it can get.',
+  });
+  return { kind: 'ran', plan: builder.succeed(), runsForMs: null };
 }
 
 /** "sh -c 'sh -c ...'", but not the shell that an image's start script turns into. */

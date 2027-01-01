@@ -3135,3 +3135,133 @@ Error: Database is uninitialized and superuser password is not specified.
        https://www.postgresql.org/docs/current/auth-trust.html
 [exit 1]
 ```
+
+# A busy loop
+
+## `docker run -d --name busy alpine sh -c "while true; do :; done"`
+
+```text
+3390910f4b6f62a28d10b0b8628e51dbf7d181cf35fface179803eda8975dbac
+[exit 0]
+```
+
+## `docker stats --no-stream busy`
+
+```text
+CONTAINER ID   NAME      CPU %     MEM USAGE / LIMIT   MEM %     NET I/O       BLOCK I/O   PIDS
+3390910f4b6f   busy      100.80%   356KiB / 3.292GiB   0.01%     806B / 126B   0B / 0B     1
+[exit 0]
+```
+
+## `docker stats --no-stream busy`
+
+```text
+CONTAINER ID   NAME      CPU %     MEM USAGE / LIMIT   MEM %     NET I/O       BLOCK I/O   PIDS
+3390910f4b6f   busy      99.82%    356KiB / 3.292GiB   0.01%     806B / 126B   0B / 0B     1
+[exit 0]
+```
+
+## `docker stats --no-stream busy`
+
+```text
+CONTAINER ID   NAME      CPU %     MEM USAGE / LIMIT   MEM %     NET I/O       BLOCK I/O   PIDS
+3390910f4b6f   busy      98.82%    356KiB / 3.292GiB   0.01%     806B / 126B   0B / 0B     1
+[exit 0]
+```
+
+## `docker top busy`
+
+```text
+PID                 USER                TIME                COMMAND
+27539               root                0:13                sh -c while true; do :; done
+[exit 0]
+```
+
+## `docker logs busy`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker stop -t 1 busy`
+
+```text
+busy
+[exit 0]
+```
+
+## `docker inspect busy --format '{{.State.ExitCode}} {{.State.OOMKilled}}'`
+
+```text
+137 false
+[exit 0]
+```
+
+## `docker run -d --name half --cpus 0.5 alpine sh -c "while true; do :; done"`
+
+```text
+e9f2b187b974b37a1d8f1f77678a38e4c2d92b3cf10ca7f34da6b47271a4e4a2
+[exit 0]
+```
+
+## `docker stats --no-stream half`
+
+```text
+CONTAINER ID   NAME      CPU %     MEM USAGE / LIMIT   MEM %     NET I/O       BLOCK I/O   PIDS
+e9f2b187b974   half      61.03%    360KiB / 3.292GiB   0.01%     806B / 126B   0B / 0B     1
+[exit 0]
+```
+
+## `docker stats --no-stream half`
+
+```text
+CONTAINER ID   NAME      CPU %     MEM USAGE / LIMIT   MEM %     NET I/O       BLOCK I/O   PIDS
+e9f2b187b974   half      51.95%    360KiB / 3.292GiB   0.01%     806B / 126B   0B / 0B     1
+[exit 0]
+```
+
+## `docker stats --no-stream half`
+
+```text
+CONTAINER ID   NAME      CPU %     MEM USAGE / LIMIT   MEM %     NET I/O       BLOCK I/O   PIDS
+e9f2b187b974   half      50.92%    360KiB / 3.292GiB   0.01%     876B / 126B   0B / 0B     1
+[exit 0]
+```
+
+## `docker update --cpus 0.25 half`
+
+```text
+half
+[exit 0]
+```
+
+## `docker stats --no-stream half`
+
+```text
+CONTAINER ID   NAME      CPU %     MEM USAGE / LIMIT   MEM %     NET I/O       BLOCK I/O   PIDS
+e9f2b187b974   half      25.35%    360KiB / 3.292GiB   0.01%     876B / 126B   0B / 0B     1
+[exit 0]
+```
+
+## `docker stats --no-stream half`
+
+```text
+CONTAINER ID   NAME      CPU %     MEM USAGE / LIMIT   MEM %     NET I/O       BLOCK I/O   PIDS
+e9f2b187b974   half      24.95%    360KiB / 3.292GiB   0.01%     876B / 126B   0B / 0B     1
+[exit 0]
+```
+
+## `docker kill half`
+
+```text
+half
+[exit 0]
+```
+
+## `docker inspect half --format '{{.State.ExitCode}} {{.State.OOMKilled}}'`
+
+```text
+137 false
+[exit 0]
+```

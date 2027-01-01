@@ -14,7 +14,13 @@ import { planUnsupported } from './errors';
 
 /** "apiPath" is the daemon's address for the object, which the machine view shows. */
 export type InspectLookup =
-  | { kind: 'found'; data: TemplateValue; apiPath: string }
+  | {
+      kind: 'found';
+      data: TemplateValue;
+      apiPath: string;
+      /** Why the whole object cannot be shown, though a template can read parts of it. */
+      partlyUnknown?: string;
+    }
   | { kind: 'missing'; message: string; apiPath: string }
   | { kind: 'unsupported'; what: string };
 
@@ -35,6 +41,8 @@ export function planInspect(
   context: CommandContext,
   findObject: FindObject,
 ): CommandPlan {
+  const format = typeof parsed.options['format'] === 'string' ? parsed.options['format'] : '';
+  const showsAll = format === '' || format === 'json';
   const found: TemplateValue[] = [];
   const errors: string[] = [];
   const apiPaths: string[] = [];
@@ -43,6 +51,9 @@ export function planInspect(
     if (lookup.kind === 'unsupported') {
       return planUnsupported(context.machine, lookup.what);
     }
+    if (showsAll && lookup.kind === 'found' && lookup.partlyUnknown !== undefined) {
+      return planUnsupported(context.machine, lookup.partlyUnknown);
+    }
     apiPaths.push(lookup.apiPath);
     if (lookup.kind === 'found') {
       found.push(lookup.data);
@@ -50,7 +61,6 @@ export function planInspect(
       errors.push(lookup.message);
     }
   }
-  const format = typeof parsed.options['format'] === 'string' ? parsed.options['format'] : '';
   const printed = printObjects(found, format);
   if (printed.kind === 'unsupported') {
     return planUnsupported(context.machine, `${context.commandPath} --format ${format}`);
