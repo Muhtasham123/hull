@@ -30,7 +30,7 @@ The shell shows the folder in the prompt: `student@hull:~$`. The `~` is the shor
 | `ls` | Lists what is in the folder | list |
 | `cd` | Goes to another folder | change directory |
 | `mkdir` | Makes a folder | make directory |
-| `echo` | Prints the text behind it | |
+| `echo` | Prints the text after it | |
 | `cat` | Prints what is in a file | concatenate, which means join |
 
 ## See it
@@ -148,8 +148,13 @@ add the pipe, and add the file at the end. The Up arrow key brings your last lin
 
 <TryLocally>
 
-On **Linux** and on a **Mac** (in Terminal), everything on this page works in the same way. Only the
-prompt looks different.
+On **Linux**, everything on this page works in the same way. Only the prompt looks different.
+
+On a **Mac** (in Terminal), the same commands work, but a few more things differ:
+
+- Your home directory is under `/Users` and not under `/home`. `pwd` shows it.
+- `wc -l` puts spaces before the number.
+- File names usually ignore capital letters. `list.txt` and `List.txt` are then the same file.
 
 On **Windows**, PowerShell knows many of the same names, but behind them are other commands:
 

@@ -1,0 +1,167 @@
+---
+title: Names, tags and digests
+summary: Read a full image name, give an image a second name, and learn what latest really means.
+module: images
+order: 4
+minutes: 11
+level: beginner
+scene: layers
+labId: images/tags-and-digests
+commands: ['docker tag', 'docker images', 'docker pull']
+---
+
+Your program works on Monday. On Friday a new colleague runs the same command with the same image
+name, and for them it fails.
+
+Nobody made a mistake. The name stayed the same, but in between it was given to another image.
+
+## The idea
+
+A short name like `alpine` is only a part of a longer one. Docker fills in the rest, and gets
+`docker.io/library/alpine:latest`. A full name has four parts:
+
+| Part | What it is | If you leave it out |
+|---|---|---|
+| `docker.io` | The <Term id="registry">registry</Term>, here Docker Hub | Docker Hub |
+| `library` | Who the image belongs to. `library` holds Docker's official images | `library` |
+| `alpine` | The <Term id="repository">repository</Term>: all versions of one image | You must always write it |
+| `latest` | The <Term id="tag">tag</Term>, which picks one version | `latest` |
+
+A tag is a label, like a sticker on a box. Somebody can take it off and put it on another box.
+
+A <Term id="digest">digest</Term> is different. Docker works it out from the content of the image,
+so it is more like a fingerprint. Other content has another digest. **A tag can move to another
+image. A digest cannot.**
+
+## See it
+
+Get one image by its tag:
+
+<CommandBlock command="docker pull alpine:3.24" />
+
+Look at the last three lines of the answer. They show the digest, what happened, and the full name:
+
+<Output
+  lines={[
+    "Digest: sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf",
+    "Status: Downloaded newer image for alpine:3.24",
+    "docker.io/library/alpine:3.24",
+  ]}
+/>
+
+Now give the image a second name of your own. First comes the name it has, then the new one:
+
+<CommandBlock command="docker tag alpine:3.24 base:stable" />
+
+The command prints nothing. Look at the picture: the image now has both names, and it still has one
+<Term id="layer">layer</Term>. Nothing was copied.
+
+## How it works
+
+### Two names, one image
+
+<CommandBlock command="docker images" />
+
+<Output
+  isTable
+  lines={[
+    "IMAGE         ID             DISK USAGE   CONTENT SIZE   EXTRA",
+    "alpine:3.24   f59abe656b69         13MB         3.94MB",
+    "base:stable   f59abe656b69         13MB         3.94MB",
+  ]}
+/>
+
+There are two lines, but the `ID` is the same in both. It is one image, stored once. The ID is also
+the start of the digest you saw in the answer of `docker pull`.
+
+### A tag can move
+
+Pull another version of Alpine, and give it the name `base:stable`:
+
+<CommandBlock command="docker pull alpine" />
+
+<CommandBlock command="docker tag alpine base:stable" />
+
+<CommandBlock command="docker images" />
+
+<Output
+  isTable
+  lines={[
+    "IMAGE           ID             DISK USAGE   CONTENT SIZE   EXTRA",
+    "alpine:3.24     f59abe656b69         13MB         3.94MB",
+    "alpine:latest   deacde40308b       13.1MB         3.97MB",
+    "base:stable     deacde40308b       13.1MB         3.97MB",
+  ]}
+/>
+
+`base:stable` has another ID now. Docker moved the name and printed no warning. The same thing
+happens in a registry when somebody publishes a new image under an old tag. That is what happened
+between Monday and Friday.
+
+If you need exactly the same image each time, use its digest. The name then looks like
+`alpine@sha256:f59abe65…`, here with a shortened number. This simulated shell does not take such a
+name yet, but real Docker does.
+
+### What latest means
+
+Without a tag, Docker takes `latest`. That is all the word does. It is the default tag, **not a
+promise that you get the newest version**:
+
+- The makers of an image decide which version gets the tag `latest`. It can be an old one.
+- The image on your computer keeps the name `latest`, even when a newer one is in the registry.
+  `docker run` uses the one you have. Only `docker pull` asks the registry again.
+
+<Callout kind="note">
+  For your own work, write a version, such as `alpine:3.24`. Then you can see in the command which
+  version you mean.
+</Callout>
+
+## Break it
+
+Two digits in the wrong order, and the tag does not exist:
+
+<CommandBlock command="docker pull alpine:3.42" />
+
+<Output
+  lines={[
+    "Error response from daemon: failed to resolve reference \"docker.io/library/alpine:3.42\": docker.io/library/alpine:3.42: not found",
+  ]}
+/>
+
+You typed `alpine:3.42`, and the message shows the full name. Go through its parts: the registry,
+`library` and `alpine` are right. So the tag must be wrong.
+
+Docker does not suggest another tag. On the website of Docker Hub, each repository has a page that
+lists its tags.
+
+## Lab
+
+Give one image two names. Then move the new name to another image.
+
+Watch the picture after each command. Names come and go, but no layer is copied. In the end each
+image has a name, and `my-web:v1` is on the second one.
+
+<TryLocally>
+
+Give an image a second name with your own Docker:
+
+<CommandBlock command="docker pull alpine:3.24" isLocal />
+
+<CommandBlock command="docker tag alpine:3.24 base:stable" isLocal />
+
+<CommandBlock command="docker images --digests" isLocal />
+
+The option `--digests` adds the full digest of each image. Your digest for `alpine:3.24` can differ
+from the one here, because that tag moves too. It moves when the makers repair something in 3.24.
+
+To take the second name away again, type this. The image itself stays:
+
+<CommandBlock command="docker rmi base:stable" isLocal />
+
+</TryLocally>
+
+## Remember
+
+- A full name has a registry, an owner, a repository and a tag. Docker fills in what you leave out.
+- A tag can move to another image. A digest always means the same content.
+- `latest` is only the default tag, not a promise of the newest version.

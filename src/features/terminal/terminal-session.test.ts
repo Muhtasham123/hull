@@ -330,6 +330,47 @@ describe('a command from the lesson text', () => {
     expect((await readScreen()).rows.at(-1)).toBe(`${PROMPT} docker images`);
     expect(store().playbackStatus).toBe('idle');
   });
+
+  it('waits while the terminal changes its size', async () => {
+    session.resize(() => {
+      terminal.resize(30, 24);
+    });
+    expect(session.insertLine('docker images')).toBe(false);
+    expect((await readScreen()).rows).toEqual([`${PROMPT} docker images`]);
+  });
+
+  it('comes before an Enter that was pressed after it', async () => {
+    session.resize(() => {
+      terminal.resize(60, 24);
+    });
+    session.insertLine('echo one');
+    type('\r');
+    await readScreen();
+    playAll();
+    expect((await readScreen()).rows).toEqual([`${PROMPT} echo one`, 'one', PROMPT]);
+    expect(store().commandHistory).toEqual(['echo one']);
+
+    type('docker pull alpine\r');
+    session.insertLine('echo two');
+    type(' three\r');
+    playAll();
+    playAll();
+    expect((await readScreen()).rows.slice(-3)).toEqual([
+      `${PROMPT} echo two three`,
+      'two three',
+      PROMPT,
+    ]);
+  });
+
+  it('is still there after Ctrl+C stopped what it waited for', async () => {
+    type('docker run nginx\r');
+    playAll();
+    type('typed ahead');
+    session.insertLine('docker ps -a');
+    type(CONTROL_C);
+    playAll();
+    expect((await readScreen()).rows.at(-1)).toBe(`${PROMPT} docker ps -a`);
+  });
 });
 
 describe('a machine from an earlier visit', () => {

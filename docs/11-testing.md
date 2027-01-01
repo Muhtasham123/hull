@@ -109,6 +109,7 @@ For each lab, check that **no task is done at the start** and that **every task 
 14. Search finds a lesson (phase 10)
 15. Export and import progress (phase 10)
 16. Module 1: all lessons in order, once with the mouse and once with only the keyboard, and each lab on a phone
+17. Module 2: the same as journey 16. In a small window, a shared layer and a new container show without scrolling
 
 ```ts title="tests/e2e/accessibility.spec.ts"
 import AxeBuilder from '@axe-core/playwright';

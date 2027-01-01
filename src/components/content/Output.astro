@@ -5,12 +5,27 @@
  */
 interface Props {
   lines: readonly string[];
+  /** A table keeps its columns. It scrolls sideways where it is too wide. */
+  isTable?: boolean;
+  /** A table that only older Docker versions print. It says so, because the shell does not. */
+  olderDocker?: boolean;
 }
 
-const { lines } = Astro.props;
+const { lines, isTable = false, olderDocker = false } = Astro.props;
+const keepsColumns = isTable || olderDocker;
 ---
 
-<pre class="output" aria-label="Output">{lines.join('\n')}</pre>
+{olderDocker && (
+  <p class="older">
+    From older Docker versions. The command <code>docker images</code> in this shell does not print
+    this table.
+  </p>
+)}
+<pre
+  class:list={['output', { 'keeps-columns': keepsColumns }]}
+  aria-label={olderDocker ? 'Output of older Docker versions' : 'Output'}
+  tabindex={keepsColumns ? 0 : undefined}
+>{lines.join('\n')}</pre>
 
 <style>
   .output {
@@ -25,5 +40,30 @@ const { lines } = Astro.props;
     font-size: var(--text-small);
     font-variant-ligatures: none;
     line-height: var(--text-small--line-height);
+  }
+
+  /* Not the name "table": Tailwind has a class for that, which makes the box grow. */
+  .output.keeps-columns {
+    /* Small enough for the list of images to fit beside the workspace at 1440 px. */
+    padding-inline: 0.5rem;
+    font-size: var(--text-label);
+    line-height: var(--text-label--line-height);
+    overflow-x: auto;
+    overflow-wrap: normal;
+    white-space: pre;
+  }
+
+  /* The note is part of the table: the same frame, and no gap between them. */
+  .older {
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--color-line);
+    border-bottom: 0;
+    background: var(--color-raised);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+  }
+
+  .older + .output {
+    margin-top: 0;
   }
 </style>

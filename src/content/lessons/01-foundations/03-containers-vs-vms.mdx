@@ -121,7 +121,9 @@ People often forget the name of the image:
 You have seen this message before, when a letter was missing. Here nothing is spelled wrong. The
 name in the message, `uname`, tells you what happened: Docker took your program for an image.
 
-The order is always the same: `docker run`, then the image, then the program and its options.
+The image always comes before the program, and the options of the program come after it.
+`docker run` can have options of its own too. Those go before the image, because everything after the
+image belongs to the program.
 
 ## Lab
 

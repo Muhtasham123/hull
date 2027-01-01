@@ -1,0 +1,213 @@
+---
+title: Cleaning up images
+summary: Find out what takes space, and remove images without breaking anything.
+module: images
+order: 5
+minutes: 12
+level: beginner
+scene: layers
+labId: images/cleanup
+commands: ['docker rmi', 'docker image prune', 'docker system df', 'docker rm']
+---
+
+Each image you try stays on your disk. After some months there are many of them, and you no longer
+know which ones you need.
+
+You try to remove one, and Docker refuses. The message even names a way to force it. Before you use
+force, find out why Docker said no.
+
+## The idea
+
+An <Term id="image">image</Term> can go when nobody needs it any more. Two things can still need it:
+
+- **A name.** An image can have more than one. As long as one is left, the image stays.
+- **A <Term id="container">container</Term>.** It uses the <Term id="layer">layers</Term> of its
+  image, even when it is stopped.
+
+So the safe order is always the same: first the container, then the image.
+
+## See it
+
+The computer on this page has been used before. It already has a few images and one container. Ask
+how much space they take:
+
+<CommandBlock command="docker system df" />
+
+<Output
+  isTable
+  lines={[
+    "TYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE",
+    "Images          4         1         123MB     19.92MB (16%)",
+    "Containers      1         0         77.82kB   77.82kB (100%)",
+    "Local Volumes   0         0         0B        0B",
+    "Build Cache     0         0         0B        0B",
+  ]}
+/>
+
+Read the line `Images`. `TOTAL` counts the images, and `ACTIVE` counts those that a container uses.
+`RECLAIMABLE` is the space you could get back. The other lines are for later modules.
+
+Now remove an image that no container uses:
+
+<CommandBlock command="docker rmi hello-world" />
+
+<Output
+  lines={[
+    "Untagged: hello-world:latest",
+    "Deleted: sha256:8c1bdbe92e92a6c632bd8ece95b3547a40c7607df1e44fd91f649a030a4abdd1",
+  ]}
+/>
+
+In the picture, `hello-world` leaves.
+
+## How it works
+
+### Untagged and Deleted
+
+The answer has two lines, because two things happened:
+
+- **Untagged**: the image lost this name.
+- **Deleted**: it was the last name, so the image itself went too, with the layers that no other
+  image uses.
+
+You can see the difference with an image that has two names. Give `busybox`, another small Linux
+system, a second name. Then remove that name:
+
+<CommandBlock command="docker tag busybox tool:1" />
+
+<CommandBlock command="docker rmi tool:1" />
+
+<Output lines={["Untagged: tool:1"]} />
+
+This time there is no line with `Deleted`. The image still has the name `busybox:latest`, so it
+stays. `docker rmi` takes a name away first, and deletes the image only when no name is left.
+
+### Images without a name
+
+In the lesson before, you moved a name from one image to another. What if that was its only name?
+Then the image has none. `docker images` does not list it, but with `-a` it does:
+
+<CommandBlock command="docker images -a" />
+
+<Output
+  isTable
+  lines={[
+    "IMAGE            ID             DISK USAGE   CONTENT SIZE   EXTRA",
+    "busybox:latest   850f8d5ddea5        6.8MB         2.23MB",
+    "nginx:alpine     25a0ee122bb0        103MB         29.7MB    U",
+    "<untagged>       deacde40308b       13.1MB         3.97MB",
+  ]}
+/>
+
+The last line is such an image. It is called a <Term id="dangling-image">dangling image</Term>: it
+has no name, and no container uses it. It only takes space. `docker image prune` removes all images
+of this kind:
+
+<CommandBlock command="docker image prune" />
+
+Docker asks first. Type `y` for yes and press Enter. Any other answer changes nothing.
+
+<Output
+  lines={[
+    "Deleted Images:",
+    "untagged: sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e",
+    "deleted: sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e",
+    "deleted: sha256:4982316723c1242097cdb63f1362899011d8f95168da8a619a774453b7d9e1c1",
+    "deleted: sha256:614757873d93bbdde45e69e11b283aecbc5ead507eb1a0b48123bb19b0603c7e",
+    "",
+    "Total reclaimed space: 13.1MB",
+  ]}
+/>
+
+The long numbers are the image and its parts. The last line is the space you got back.
+
+### With and without -a
+
+One letter makes a big difference:
+
+| Command | What it removes |
+|---|---|
+| `docker image prune` | Only dangling images: without a name, and not used by a container |
+| `docker image prune -a` | **Every** image that no container uses, also those with a name |
+
+Neither of them removes an image that a container uses, even when that container is stopped.
+
+<Callout kind="careful">
+  With `-a` you also lose images that you only did not use today. You can pull most of them again,
+  but not an image that exists on your computer alone.
+</Callout>
+
+## Break it
+
+Make a container from `busybox`. It ends at once and stays, as a stopped container:
+
+<CommandBlock command="docker run --name trial busybox" />
+
+Now try to remove its image:
+
+<CommandBlock command="docker rmi busybox" />
+
+<Output
+  lines={[
+    "Error response from daemon: conflict: unable to delete busybox:latest (must be forced) - container 35387fea1517 is using its referenced image 850f8d5ddea5",
+  ]}
+/>
+
+Read the end first: `container … is using its referenced image`. The container `trial` is stopped,
+but you could start it again, and then it needs its image. So Docker protects the image.
+
+In the middle stands `must be forced`. That sounds like advice, but it is only a possibility. The
+option `-f` tells Docker to remove the image although a container needs it. You would still have the
+container, without the image it was made from. And you would not have asked what the container was
+for. This simulated shell does not do it.
+
+Do it in the right order. The container goes first:
+
+<CommandBlock command="docker rm trial" />
+
+<CommandBlock command="docker rmi busybox" />
+
+<Output
+  lines={[
+    "Untagged: busybox:latest",
+    "Deleted: sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5",
+  ]}
+/>
+
+No force was needed.
+
+## Lab
+
+Somebody tried a web server on this computer and forgot about it. The image `nginx:alpine` is still
+here, and a stopped container uses it.
+
+Find the container, and remove both in the right order. `docker ps -a` lists stopped containers too.
+
+<TryLocally>
+
+This part removes things from your own computer, so go slowly. Look first. This command changes
+nothing:
+
+<CommandBlock command="docker system df" isLocal />
+
+If you ran `hello-world` on your computer, its containers are still there. List them:
+
+<CommandBlock command="docker ps -a" isLocal />
+
+Remove each container of `hello-world` with `docker rm` and its name. Then remove the image:
+
+<CommandBlock command="docker rmi hello-world" isLocal />
+
+`docker image prune` asks before it removes anything. If you are not sure, answer `n`. Do not use
+`-a` on a computer whose images you do not know.
+
+Your answers can have more lines that start with `Deleted`. Older Docker versions print one for each
+layer.
+
+</TryLocally>
+
+## Remember
+
+- `docker rmi` takes a name away. The image goes when it was the last name and no container uses it.
+- If a container uses the image, remove the container first. Force is not the first answer.
+- `image prune` removes images without a name. With `-a` it removes every image that no container uses.

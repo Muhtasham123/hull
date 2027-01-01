@@ -30,7 +30,7 @@ export const CONTAINER_CAPACITY = 12;
 export const IMAGE_CAPACITY = 4;
 export const NETWORK_CAPACITY = 2;
 export const VOLUME_CAPACITY = 2;
-export const CONTAINERS_OF_IMAGE_CAPACITY = 4;
+export const CONTAINERS_OF_IMAGE_CAPACITY = 3;
 
 /** The places after the machine changed. Without places so far, creation time decides. */
 export function updateSlots(previous: Slots, machine: Machine): Slots {

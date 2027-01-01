@@ -10,6 +10,7 @@ const EDGE_CLASS: Readonly<Record<SceneEdge['kind'], string>> = {
   network: 'stroke-network',
   mount: 'stroke-volume',
   'uses-image': 'stroke-image',
+  'shares-layer': 'stroke-image',
   'depends-on': 'stroke-line-strong',
 };
 

@@ -1397,6 +1397,7 @@ The commands above are built, but these parts of them are not. Each one gives th
 | `apk` inside a container | Everything but `apk update` and `apk add` of `curl`, with or without `--no-cache` |
 | `apt-get` inside a container | Everything but `apt-get update` and `apt-get install -y` of `curl` and `iputils-ping`. So also `apt`, other packages, and `install` without `-y`, which asks a question |
 | `apk`, `apt-get` | A user other than root, and a container without a way out: `--network none` or an internal network |
+| `cat` of a directory | In Alpine and BusyBox images. What it prints there was not recorded |
 | Installed files | Listing or reading the files a package wrote. `docker diff` names them, and the installed programs work. The size of such a container in `ps -s`, `system df` and prune |
 | `curl` inside a container | Addresses outside the machine, servers other than nginx on port 80, and options other than `-s`, `-I`, `-o`, `-w` and `--version` in their recorded forms |
 | `ping` inside a container | A run without `-c`, a count other than 1 or 2, and addresses that no container has |

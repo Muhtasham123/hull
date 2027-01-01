@@ -141,8 +141,10 @@ Now ask for something that the client knows but the daemon cannot do:
 looked for a container named `web` and found none. The words **Error response from daemon** tell you
 who is talking.
 
-- **Without these words**, look at what you typed first.
 - **With these words**, the request arrived. Look at the names of the images and containers.
+- **With `failed to connect to the docker API`**, the client works, but it cannot reach the daemon.
+  What you typed can be right. Check that Docker is running.
+- **With neither**, the client stopped by itself. Look at what you typed.
 
 ## Lab
 

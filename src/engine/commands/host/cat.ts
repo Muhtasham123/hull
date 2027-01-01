@@ -26,11 +26,16 @@ export const catCommand: ShellCommand = {
         return planUnsupported(context.machine, `cat ${typed}`);
       }
       if (found.kind === 'missing') {
-        output.error(`cat: ${typed}: No such file or directory`);
+        const name = context.tools === 'busybox' ? `can't open '${typed}'` : typed;
+        output.error(`cat: ${name}: No such file or directory`);
         exitCode = 1;
         continue;
       }
       if (found.entry.kind === 'directory') {
+        if (context.tools === 'busybox') {
+          // What it prints there was not recorded.
+          return planUnsupported(context.machine, `cat ${typed}`);
+        }
         output.error(`cat: ${typed}: Is a directory`);
         exitCode = 1;
         continue;

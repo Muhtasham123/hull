@@ -19,7 +19,7 @@ export function findImageOfEvents(
     if (event.type === 'image.added') {
       return [event.image.id];
     }
-    if (event.type === 'image.tagged') {
+    if (event.type === 'image.tagged' || event.type === 'image.untagged') {
       return [event.imageId];
     }
     if (event.type === 'container.created') {

@@ -1,3 +1,6 @@
+import { clsx } from 'clsx';
+import { useLayoutEffect, useRef } from 'react';
+import type { RefObject } from 'react';
 import { ChoiceGroup } from '@/components/ui/ChoiceGroup';
 import { isPlanRunning } from '@/stores/playback-state';
 import { useWorkspaceStore } from '@/stores/workspace-store';
@@ -5,6 +8,7 @@ import type { PlaybackFollower } from './follow-playback';
 import { useMachineViewStore } from './machine-view-store';
 import { MachinePicture } from './MachinePicture';
 import { ObjectList } from './ObjectList';
+import { findScrollTop } from './scroll-to-news';
 import type { SceneGraph, SceneId } from './visualizer-types';
 
 const SCENES: readonly { value: SceneId; label: string }[] = [
@@ -42,8 +46,17 @@ export function MachineView({ onSelect }: MachineViewProps) {
   const selectedId = useMachineViewStore((state) => state.selectedId);
   // While a command plays, the note would tell the student to do what they just did.
   const isBusy = useWorkspaceStore(isPlanRunning);
+  const roomRef = useRef<HTMLDivElement>(null);
+  useScrollToNews(roomRef, graph);
   return (
-    <div className="@container-size h-full overflow-auto">
+    <div
+      ref={roomRef}
+      // An empty picture has nothing to scroll to, and nothing in it that Tab could reach.
+      className={clsx(
+        '@container-size h-full',
+        graph.nodes.length === 0 ? 'overflow-hidden' : 'overflow-auto',
+      )}
+    >
       {/* As wide as its height allows: the drawing is 1200 by 720. */}
       <div className="relative mx-auto w-[min(100cqw,100cqh*5/3)] min-w-148.5">
         <MachinePicture graph={graph} motions={motions} />
@@ -52,6 +65,27 @@ export function MachineView({ onSelect }: MachineViewProps) {
       </div>
     </div>
   );
+}
+
+/** Keeps what a step changes in sight when the picture is higher than its room. */
+function useScrollToNews(roomRef: RefObject<HTMLDivElement | null>, graph: SceneGraph): void {
+  const lastGraph = useRef(graph);
+  useLayoutEffect(() => {
+    const before = lastGraph.current;
+    lastGraph.current = graph;
+    const room = roomRef.current;
+    if (room === null || room.scrollHeight <= room.clientHeight) {
+      return;
+    }
+    const scale = room.scrollHeight / graph.height;
+    const top = findScrollTop(before, graph, {
+      top: room.scrollTop / scale,
+      height: room.clientHeight / scale,
+    });
+    if (top !== null) {
+      room.scrollTop = top * scale;
+    }
+  }, [roomRef, graph]);
 }
 
 function isEmpty({ nodes }: SceneGraph): boolean {

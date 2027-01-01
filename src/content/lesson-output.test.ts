@@ -1,27 +1,36 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { z } from 'astro/zod';
-import { applyEvents, planLine } from '@/engine';
+import { applyEvents, planAnswer, planLine } from '@/engine';
+import type { CommandPlan } from '@/engine';
 import { loadLab } from '@/labs/load-lab';
 
 /*
  * A lesson may show only output that the simulator really prints. This runs the commands of
- * each lesson in order, and looks for every <Output> in what they printed.
+ * each lesson in order, and looks for every <Output> in what they printed. The one exception
+ * is a table of older Docker versions, which the page labels as such.
  */
 
 const LESSONS_FOLDER = new URL('./lessons/', import.meta.url);
 const NOW_MS = Date.UTC(2027, 0, 1);
+/** Time to read and to type before the next command, so that a table shows real ages. */
+const PAUSE_MS = 10_000;
+/** The new table and the older one come from the same command. Only this option brings it back. */
+const OLDER_TABLE_COMMAND = 'docker images --format table';
 
 interface LessonParts {
   labId: string | null;
   commands: string[];
   outputs: string[];
+  /** Tables that are labelled as output of older Docker versions. */
+  olderOutputs: string[];
   /** The mistakes of "Break it", each with the output that the lesson shows for it. */
   mistakes: { command: string; output: string }[];
 }
 
 /** The lines are written as JSON, apart from the comma after the last one. */
-const OUTPUT = /<Output\s+lines=\{(\[[\s\S]*?\])\}\s*\/>/;
+const OUTPUT = /<Output\s+(?:isTable\s+)?lines=\{(\[[\s\S]*?\])\}\s*\/>/;
 const OUTPUTS = new RegExp(OUTPUT, 'g');
+const OLDER_OUTPUTS = /<Output\s+olderDocker\s+lines=\{(\[[\s\S]*?\])\}\s*\/>/g;
 const COMMAND_THEN_OUTPUT = new RegExp(
   `<CommandBlock command="([^"]+)" />\\s*${OUTPUT.source}`,
   'g',
@@ -43,6 +52,7 @@ function readLesson(path: string): LessonParts {
       (match) => match[1] ?? '',
     ),
     outputs: [...text.matchAll(OUTPUTS)].map((match) => readOutput(match[1])),
+    olderOutputs: [...text.matchAll(OLDER_OUTPUTS)].map((match) => readOutput(match[1])),
     mistakes: [...readSection(text, 'Break it').matchAll(COMMAND_THEN_OUTPUT)].map(
       ([, command = '', output]) => ({ command, output: readOutput(output) }),
     ),
@@ -64,15 +74,26 @@ async function printCommands({ labId, commands }: LessonParts): Promise<PrintedC
     return [];
   }
   let machine = (await loadLab(labId)).createStartingMachine(NOW_MS);
+  let nowMs = NOW_MS;
+
+  function play({ steps }: CommandPlan): string[] {
+    return steps.flatMap((step) => {
+      machine = applyEvents(machine, step.events);
+      nowMs += step.durationMs;
+      return step.output.map(({ text }) => text);
+    });
+  }
+
   const printed: PrintedCommand[] = [];
   for (const command of commands) {
-    const { steps } = planLine(command, machine, NOW_MS);
-    machine = applyEvents(
-      machine,
-      steps.flatMap((step) => step.events),
-    );
-    const lines = steps.flatMap((step) => step.output.map(({ text }) => text));
+    const plan = planLine(command, machine, nowMs);
+    const lines = play(plan);
+    if (plan.attachment?.kind === 'question') {
+      // Every lesson that shows a question tells the student to say yes.
+      lines.push(...play(planAnswer(plan.attachment, 'y', machine, nowMs)));
+    }
     printed.push({ command, text: lines.join('\n') });
+    nowMs += PAUSE_MS;
   }
   return printed;
 }
@@ -86,6 +107,17 @@ describe.each(lessonFiles)('%s', (path) => {
     const lesson = readLesson(path);
     const printed = (await printCommands(lesson)).map(({ text }) => text).join('\n');
     for (const output of lesson.outputs) {
+      expect(printed).toContain(output);
+    }
+  });
+
+  it('labels a table of older Docker versions, and gives it the values of this machine', async () => {
+    const { olderOutputs, ...lesson } = readLesson(path);
+    const commands = lesson.commands.flatMap((command) => [command, OLDER_TABLE_COMMAND]);
+    const printed = (await printCommands({ ...lesson, olderOutputs, commands })).map(
+      ({ text }) => text,
+    );
+    for (const output of olderOutputs) {
       expect(printed).toContain(output);
     }
   });
@@ -104,6 +136,7 @@ describe.each(lessonFiles)('%s', (path) => {
 
   it('writes each <Output> in the form that this test can read', () => {
     const text = readFileSync(new URL(path, LESSONS_FOLDER), 'utf8');
-    expect(readLesson(path).outputs).toHaveLength([...text.matchAll(/<Output\b/g)].length);
+    const { outputs, olderOutputs } = readLesson(path);
+    expect(outputs.length + olderOutputs.length).toBe([...text.matchAll(/<Output\b/g)].length);
   });
 });

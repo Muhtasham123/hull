@@ -10,6 +10,11 @@ export const LESSON_PATHS = [
   '/learn/foundations/containers-vs-vms',
   '/learn/foundations/architecture',
   '/learn/foundations/shell-basics',
+  '/learn/images/image-vs-container',
+  '/learn/images/layers',
+  '/learn/images/listing',
+  '/learn/images/tags-and-digests',
+  '/learn/images/cleanup',
 ];
 
 /** The lesson page with its text, its machine view, its shell and its tasks. */

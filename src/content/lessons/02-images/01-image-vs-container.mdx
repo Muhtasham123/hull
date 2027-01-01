@@ -1,0 +1,177 @@
+---
+title: Images and containers
+summary: Make several containers from one image, and see what belongs to each of them.
+module: images
+order: 1
+minutes: 10
+level: beginner
+scene: overview
+labId: images/image-vs-container
+commands: ['docker run', 'docker pull', 'docker ps']
+---
+
+You run a container and it writes a file. Later you type the same command again and look for the
+file. It is gone, and there is no error.
+
+Nothing was deleted. You are looking into another container.
+
+## The idea
+
+An <Term id="image">image</Term> never changes. Each `docker run` makes a **new**
+<Term id="container">container</Term> from it, even when you type the same command twice.
+
+All containers of an image start in the same way. From then on, each one has these things for
+itself:
+
+| Its own | What that means |
+|---|---|
+| ID | A long number that Docker gives it. No other container has the same one |
+| Name | A word for people. You can choose it, or Docker makes one up |
+| Files | It starts with the files of the image. What it writes stays in this container |
+| Status | One container can run while another one is stopped |
+
+## See it
+
+Get an image first. Alpine is a very small Linux system, and you have used it before:
+
+<CommandBlock command="docker pull alpine" />
+
+Now make a container that writes a file:
+
+<CommandBlock command="docker run --name first alpine touch /note.txt" />
+
+Read the command from left to right:
+
+- `docker run` makes a new container and starts it.
+- `--name first` is an option for `docker run`. It gives the container the name `first`.
+- `alpine` is the image. Options for `docker run` go before it.
+- `touch /note.txt` is the program that runs in the container. `touch` makes an empty file. The
+  `/` at the start is the top <Term id="directory">directory</Term>, which holds all the others.
+
+`touch` prints nothing when all went well. In the picture, the container `first` appears and stops,
+because its program has ended.
+
+Look for the file in a second container from the same image:
+
+<CommandBlock command="docker run --name second alpine ls /note.txt" />
+
+<Output lines={["ls: /note.txt: No such file or directory"]} />
+
+The file is not there. Look at the picture: there is one image on the right, and there are two
+containers in the middle. On a phone, move the picture sideways to see all of it. The file is in
+`first`, and `second` never had it.
+
+## How it works
+
+### Ask for the list
+
+`docker ps` lists containers. By itself it shows only the running ones. The option
+`-a`, for "all", shows the stopped ones too:
+
+<CommandBlock command="docker ps -a" />
+
+<Output
+  isTable
+  lines={[
+    "CONTAINER ID   IMAGE     COMMAND             CREATED          STATUS                      PORTS     NAMES",
+    "b6569102b0fc   alpine    \"ls /note.txt\"      11 seconds ago   Exited (1) 10 seconds ago             second",
+    "6b9dff2ca83b   alpine    \"touch /note.txt\"   23 seconds ago   Exited (0) 22 seconds ago             first",
+  ]}
+/>
+
+Your IDs and times can be other ones.
+
+In the shell, a long row goes on in the next line. The table above keeps its columns, so move it
+sideways to see all of them. These are the ones to know now:
+
+- **CONTAINER ID** is the start of the long ID. That is enough to tell containers apart.
+- **IMAGE** is the same for both, because both were made from `alpine`.
+- **COMMAND** is the program that ran in the container.
+- **STATUS** says `Exited`, and in brackets the <Term id="exit-code">exit code</Term>. `ls` did not
+  find the file, so its code is not zero.
+- **NAMES** is the last column, with the names you chose.
+
+`PORTS` is empty. It becomes useful in the next module.
+
+### A container without a name of your own
+
+Leave `--name` out, and see what Docker does:
+
+<CommandBlock command="docker run alpine" />
+
+A third container appears in the picture. Docker made up its name from two words with a `_`
+between them. Every container has a name, so you can always say which one you mean.
+
+This time you named no program either. Then the container runs the one that the image suggests.
+For `alpine` that is a <Term id="shell">shell</Term>. Nobody can type into it here, so it ends at
+once.
+
+### The image stays the same
+
+You have made three containers, and one of them wrote a file. The image is still exactly what you
+pulled. That is why `second` started without the file, and the next container will too.
+
+<Callout kind="careful">
+  The files that a container wrote belong to that container. When you remove it, they are gone. A
+  later module shows how to keep data in a safe place.
+</Callout>
+
+## Break it
+
+You want to use the container `first` again, so you type its name once more:
+
+<CommandBlock command="docker run --name first alpine" />
+
+<Output
+  lines={[
+    "docker: Error response from daemon: Conflict. The container name \"/first\" is already in use by container \"6b9dff2ca83bd222df73628edf92019410cce40b962b1517bc9f94560b3317d9\". You have to remove (or rename) that container to be able to reuse that name.",
+    "",
+    "Run 'docker run --help' for more information",
+  ]}
+/>
+
+The important words are `is already in use`. `docker run` does not go back to an old container. It
+always makes a new one, and two containers cannot have the same name.
+
+The container `first` is stopped, but it still exists and keeps its name. You have two ways out:
+
+- Choose another name for the new container.
+- Remove the old one with `docker rm first`, if you do not need its files.
+
+The long number in the message is the ID of the container that has the name. You do not have to
+type it.
+
+## Lab
+
+Make three containers from one image. Containers you made on this page count too, so some tasks may
+be done already.
+
+For the last task, exactly one container may have the file. Watch the picture on the way: the
+number of containers grows, and the number of images does not.
+
+<TryLocally>
+
+Type these with your own Docker, one after the other:
+
+<CommandBlock command="docker run --name first alpine touch /note.txt" isLocal />
+
+<CommandBlock command="docker run --name second alpine ls /note.txt" isLocal />
+
+<CommandBlock command="docker ps -a" isLocal />
+
+Two things differ:
+
+- **The IDs** are other ones. Your list can also show containers from earlier.
+- **The image comes first.** If you do not have `alpine` yet, `docker run` pulls it and prints that.
+
+Remove the two containers when you are done:
+
+<CommandBlock command="docker rm first second" isLocal />
+
+</TryLocally>
+
+## Remember
+
+- One image can have many containers, and the image never changes.
+- Each container has its own ID, name and files.
+- `docker run` always makes a new container. `docker ps -a` lists all of them, also the stopped ones.

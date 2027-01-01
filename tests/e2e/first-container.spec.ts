@@ -154,6 +154,18 @@ test('moves the lines between the parts with the mouse and the keys', async ({ p
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 360, height: 740 } });
 
+  test('gives the shell the keyboard after Insert with reduced motion too', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const lesson = new LessonPage(page);
+    await lesson.open();
+    await page
+      .getByRole('button', { name: /^Insert command/ })
+      .first()
+      .click();
+    await expect(lesson.view('Shell')).toHaveAttribute('aria-pressed', 'true');
+    await expect(lesson.shell.input).toBeFocused();
+  });
+
   test('shows one part at a time and still finishes the lab', async ({ page }) => {
     await page.goto('/learn/foundations/first-container');
     await expect(lesson.view('Lesson')).toHaveAttribute('aria-pressed', 'true');
