@@ -69,6 +69,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       // Docker keeps the time of the last exit, which "docker inspect" still shows.
       container.exitCode = null;
       container.startError = '';
+      container.isOomKilled = false;
       container.plannedExit = event.plannedExit;
       container.nextRoundAtMs = null;
       container.programs = { lastPid: LAST_PID_OF_START, started: [] };
@@ -83,6 +84,9 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       return;
     case 'container.unpaused':
       requireContainer(draft, event.containerId).status = 'running';
+      return;
+    case 'container.memory-exhausted':
+      requireContainer(draft, event.containerId).isOomKilled = true;
       return;
     case 'container.exited': {
       const container = requireContainer(draft, event.containerId);

@@ -25,6 +25,7 @@ These files are the ground truth for the simulated shell. They were recorded by 
 | [19-live-screens.md](19-live-screens.md) | Screens that keep changing: `docker stats`, `top`, `docker logs -f`; the question of prune and its answers; Ctrl+D; Ctrl+C in a pull and a stop |
 | [20-uname.md](20-uname.md) | `uname` and its options in an image of each kind |
 | [21-starts-loops-and-ports.md](21-starts-loops-and-ports.md) | Containers that cannot start, refused names, an endless loop with its logs, published ports the wrong way round, `curl` to a port where nothing listens |
+| [22-memory-settings-and-paths.md](22-memory-settings-and-paths.md) | Containers that run out of memory, nginx with a broken configuration, paths that are no program, `printenv`, redirection in `sh -c`, env files, a busy loop in `docker stats`, `docker cp` into a folder that does not exist |
 
 ## Oddities to know before copying
 

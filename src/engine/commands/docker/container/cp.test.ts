@@ -5,6 +5,7 @@ import type { Container } from '../../../types/machine';
 
 const TOOLS = '11-container-tools.md';
 const FLAGS = '06-help-and-flags.md';
+const SETTINGS = '22-memory-settings-and-paths.md';
 /** When web started in 11-container-tools.md. */
 const RECORDING_MS = Date.UTC(2026, 11, 28, 18, 5, 53);
 
@@ -167,6 +168,19 @@ describe('docker cp', () => {
 
     for (const command of ['docker cp a', 'docker cp a b']) {
       expectRecorded(session, findRecordedBlock(FLAGS, command));
+    }
+  });
+
+  it('makes no folder on the way to a new file, and says which one is missing', () => {
+    const session = startSession();
+    session.run('echo hi > index.html');
+
+    for (const command of [
+      'docker cp index.html web:/usr/share/nginx/htlm/index.html',
+      'docker cp index.html web:/usr/share/ngnix/html/',
+      'docker cp index.html web:/nosuch/index.html',
+    ]) {
+      expectRecorded(session, findRecordedBlock(SETTINGS, command));
     }
   });
 

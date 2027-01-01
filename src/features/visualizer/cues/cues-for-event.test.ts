@@ -137,6 +137,17 @@ const TABLE: [MachineEvent, string[]][] = [
   [{ type: 'image.tagged', imageId: image.id, tag: 'a:b' }, [`highlight ${picture} accent`]],
   [{ type: 'image.untagged', imageId: image.id, tag: 'a:b' }, [`highlight ${picture} accent`]],
   [{ type: 'container.created', container }, [`appear ${box}`]],
+  [
+    {
+      type: 'container.created',
+      container: { ...container, limits: { ...container.limits, memoryBytes: 64 * 1024 * 1024 } },
+    },
+    [`appear ${box}`, `appear memory:${containerId}`],
+  ],
+  [
+    { type: 'container.memory-exhausted', containerId },
+    [`fill memory:${containerId}`, `highlight memory:${containerId} error`],
+  ],
   [{ type: 'container.removed', containerId }, [`disappear ${box}`]],
   [{ type: 'container.renamed', containerId, name: 'x' }, [`highlight ${box} accent`]],
   [

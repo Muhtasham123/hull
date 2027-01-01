@@ -105,12 +105,15 @@ function exitEvents(machine: Machine, containerId: string): MachineEvent[] {
   const openShells = machine.sessions.filter(
     (session) => session.kind === 'container' && session.containerId === containerId,
   );
-  const { atMs, exitCode } = container.plannedExit;
+  const { atMs, exitCode, isOutOfMemory } = container.plannedExit;
   return [
     ...openShells.flatMap((): MachineEvent[] => [
       { type: 'session.closed' },
       { type: 'session.exit-code-set', exitCode: KILLED_WITH_CONTAINER_EXIT_CODE },
     ]),
+    ...(isOutOfMemory === true
+      ? [{ type: 'container.memory-exhausted' as const, containerId }]
+      : []),
     ...ownEndEvents(container, atMs, exitCode),
   ];
 }

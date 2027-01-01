@@ -121,7 +121,10 @@ const container = z.object({
   createdAtMs: z.number(),
   startedAtMs: z.number().nullable(),
   finishedAtMs: z.number().nullable(),
-  plannedExit: z.object({ atMs: z.number(), exitCode: z.number() }).nullable(),
+  isOomKilled: z.boolean(),
+  plannedExit: z
+    .object({ atMs: z.number(), exitCode: z.number(), isOutOfMemory: z.boolean().optional() })
+    .nullable(),
   nextRoundAtMs: z.number().nullable(),
   env: texts,
   workingDir: z.string(),

@@ -1,4 +1,8 @@
-import { runsDefaultCommand, startServer } from '../../../behaviours/main-process';
+import {
+  hasPostgresPassword,
+  runsDefaultCommand,
+  startServer,
+} from '../../../behaviours/main-process';
 import type { ServerStart } from '../../../behaviours/main-process';
 import { mainTerminalOf } from '../../../behaviours/processes';
 import { serverStartEvents } from '../../../behaviours/server-files';
@@ -19,9 +23,17 @@ import type {
 import type { ForegroundContainer, OutputLine } from '../../../types/plan';
 import { isInteractiveShell, planProgram } from '../../in-container/programs';
 import type { ProgramPlan } from '../../in-container/programs';
+import { describePathProblem, exitCodeOfProblem } from '../../in-container/program-path';
+import type { StartScript } from '../../in-container/start-scripts';
+import {
+  describeScriptFailure,
+  shellOfScript,
+  startScriptOf,
+} from '../../in-container/start-scripts';
 import {
   addExitStep,
   exitEvents,
+  KILLED_EXIT_CODE,
   logToOutput,
   requireContainer,
   requireImage,
@@ -118,7 +130,30 @@ function startMainProcess(
   if (runsDefaultCommand(container, image) && image.behaviourId !== 'interactive-shell') {
     return startDefaultProcess(builder, container, image, options);
   }
+  const [firstWord = ''] = container.command.slice(image.config.entrypoint.length);
+  if (firstWord.startsWith('-') && image.behaviourId !== 'web-server' && startScriptOf(image)) {
+    return startServerWithOptions(builder, container, image, options);
+  }
   return startProgram(builder, container, image, options);
+}
+
+/**
+ * "docker run postgres -e NAME=value": the scripts of postgres and redis hand words that start
+ * with "-" to their server. The simulator knows only how postgres gives up before it.
+ */
+function startServerWithOptions(
+  builder: PlanBuilder,
+  container: Container,
+  image: Image,
+  options: ProcessOptions,
+): StartResult {
+  const givesUpFirst = image.behaviourId === 'database' && !hasPostgresPassword(container);
+  return givesUpFirst
+    ? startDefaultProcess(builder, container, image, options)
+    : {
+        kind: 'unsupported',
+        what: `${container.imageReference} with the options "${container.command.slice(1).join(' ')}"`,
+      };
 }
 
 function findPortConflict(builder: PlanBuilder, container: Container): StartResult | null {
@@ -215,10 +250,9 @@ function startDefaultProcess(
   options: ProcessOptions,
 ): StartResult {
   const { nowMs, isAttached } = options;
-  const timesStarted = container.startedAtMs === null ? 0 : 1;
-  const server = startServer(container, image, nowMs, timesStarted);
-  if (server === null) {
-    return { kind: 'unsupported', what: describeUnsupportedStart(container) };
+  const server = startServer(container, image, nowMs);
+  if ('unsupported' in server) {
+    return { kind: 'unsupported', what: server.unsupported };
   }
   const plannedExit = readServerExit(server, nowMs);
   const hasEnded = server.exitsAfterMs === 0;
@@ -236,8 +270,7 @@ function startDefaultProcess(
         startedBy: options.startedBy,
       },
       { type: 'container.logged', containerId: container.id, lines: server.logs },
-      // A server that keeps running writes its files; one that gives up straight away does not.
-      ...(plannedExit === null ? serverStartEvents(container, image, server.logs) : []),
+      ...serverStartEvents(container, image, server.logs, plannedExit !== null),
     ],
     output: isAttached && hasEnded ? server.logs.map(logToOutput) : [],
     durationMs: showsLinesLater ? 0 : START_MS,
@@ -301,13 +334,6 @@ export function foregroundOf(
   };
 }
 
-/** The only server start that is not simulated is one after a setup that never finished. */
-function describeUnsupportedStart(container: Container): string {
-  return container.startedAtMs === null
-    ? `starting ${container.imageReference}`
-    : `starting ${container.imageReference} again after its setup was interrupted`;
-}
-
 function startProgram(
   builder: PlanBuilder,
   container: Container,
@@ -315,10 +341,6 @@ function startProgram(
   options: ProcessOptions,
 ): StartResult {
   const words = container.command.slice(image.config.entrypoint.length);
-  // With its input open, through a terminal or -i alone, a shell waits for commands.
-  if ((container.hasTty || container.isInteractive) && isInteractiveShell(words)) {
-    return startWaitingShell(builder, container, options);
-  }
   const started: MachineEvent = {
     type: 'container.started',
     containerId: container.id,
@@ -328,12 +350,31 @@ function startProgram(
   };
   // The program is planned on the machine as it finds it: with its container running.
   const machine = applyEvents(builder.machine, [started]);
-  const result = planMainProgram(machine, container.id, words, options);
+  const result = failInScript(
+    planMainProgram(machine, container.id, words, options),
+    machine,
+    image,
+  );
   if (result.kind === 'unsupported') {
     return result;
   }
   if (result.kind === 'not-found') {
-    return failToStart(builder, container, result.program);
+    return failToStart(builder, container, {
+      reason: `exec: "${result.program}": executable file not found in $PATH`,
+      exitCode: PROGRAM_NOT_FOUND_EXIT_CODE,
+      narration: `The image has no program called ${result.program}, so the container cannot start. It never ran.`,
+    });
+  }
+  if (result.kind === 'bad-path') {
+    return failToStart(builder, container, {
+      reason: describePathProblem(result.path, result.problem),
+      exitCode: exitCodeOfProblem(result.problem),
+      narration: `There is no program to run at ${result.path}, so the container cannot start. It never ran.`,
+    });
+  }
+  // With its input open, through a terminal or -i alone, a shell waits for commands.
+  if ((container.hasTty || container.isInteractive) && isInteractiveShell(words)) {
+    return startWaitingShell(builder, container, options);
   }
   if (result.roundMs !== undefined) {
     return startLoop(
@@ -360,6 +401,34 @@ function startProgram(
   return { kind: 'started', output, hasEnded: false, exitCode: 0 };
 }
 
+/** In an image with a start script, that script runs first, and says what it cannot start. */
+function failInScript(result: ProgramPlan, machine: Machine, image: Image): ProgramPlan {
+  const script = startScriptOf(image);
+  if (script === null || (result.kind !== 'not-found' && result.kind !== 'bad-path')) {
+    return result;
+  }
+  const [program, problem] =
+    result.kind === 'bad-path'
+      ? ([result.path, result.problem] as const)
+      : ([result.program, 'not-found'] as const);
+  if (script.shellKind === 'ash' && program.startsWith('-')) {
+    return failAtOption(script, program, machine);
+  }
+  const exitCode =
+    problem === 'not-found' ? PROGRAM_NOT_FOUND_EXIT_CODE : exitCodeOfProblem(problem);
+  const message = describeScriptFailure(script, program, problem).join('\n');
+  return { kind: 'ran', plan: new PlanBuilder(machine).fail(message, exitCode), runsForMs: 0 };
+}
+
+/** ash reads "-e" as an option of its own "exec". */
+function failAtOption(script: StartScript, option: string, machine: Machine): ProgramPlan {
+  if (!/^-[b-z]$/.test(option)) {
+    return { kind: 'unsupported', what: `${option} after the image name` };
+  }
+  const message = `${script.path}: exec: line ${String(script.line)}: illegal option ${option}`;
+  return { kind: 'ran', plan: new PlanBuilder(machine).fail(message, 2), runsForMs: 0 };
+}
+
 /** Plans the program on a machine where its container already runs. */
 function planMainProgram(
   machine: Machine,
@@ -368,9 +437,11 @@ function planMainProgram(
   options: { nowMs: number; terminalColumns: number },
 ): ProgramPlan {
   const container = requireContainer(machine, containerId);
+  const script = startScriptOf(requireImage(machine, container));
   return planProgram(words, {
     machine,
     container,
+    ...(script === null ? {} : { shell: shellOfScript(script) }),
     nowMs: options.nowMs,
     isTerminal: container.hasTty,
     terminalColumns: options.terminalColumns,
@@ -480,9 +551,20 @@ function startWaitingShell(
 
 /** When the program ends by itself. Null when it does not. */
 function readPlannedExit(program: RunningProgram, startMs: number): PlannedExit | null {
-  return program.runsForMs === null
-    ? null
-    : { atMs: startMs + program.runsForMs, exitCode: program.plan.exitCode };
+  if (program.runsForMs === null) {
+    return null;
+  }
+  const end = { atMs: startMs + program.runsForMs, exitCode: program.plan.exitCode };
+  return endsOutOfMemory(program) ? { ...end, isOutOfMemory: true } : end;
+}
+
+/** True when the end of the program itself comes from a full memory, not that of a helper. */
+function endsOutOfMemory({ plan }: RunningProgram): boolean {
+  return plan.exitCode === KILLED_EXIT_CODE && plan.steps.some(hasFullMemory);
+}
+
+function hasFullMemory(step: { events: readonly MachineEvent[] }): boolean {
+  return step.events.some(({ type }) => type === 'container.memory-exhausted');
 }
 
 /**
@@ -496,13 +578,18 @@ function addProgramSteps(
   options: { nowMs: number; isAttached: boolean },
 ): void {
   const { waitingShell } = program;
+  // In the background the memory is not full yet: the event comes with the planned end.
+  const waitsForEnd = !options.isAttached && endsOutOfMemory(program);
   let atMs = options.nowMs;
   program.plan.steps.forEach((step, index) => {
     const lines: LogLine[] = step.output.map(({ stream, text }) => ({ atMs, stream, text }));
     const isShellWaiting = waitingShell !== undefined && index < waitingShell.untilStep;
+    const events = step.events.filter(
+      ({ type }) => !waitsForEnd || type !== 'container.memory-exhausted',
+    );
     builder.addStep({
-      title: 'Run the program',
-      events: [...step.events, { type: 'container.logged', containerId, lines }],
+      ...(hasFullMemory(step) ? step : { title: 'Run the program' }),
+      events: [...events, { type: 'container.logged', containerId, lines }],
       output: options.isAttached ? step.output : [],
       durationMs: options.isAttached ? step.durationMs : 0,
       attachment: foregroundOf(containerId, isShellWaiting ? waitingShell.shell : null),
@@ -511,21 +598,26 @@ function addProgramSteps(
   });
 }
 
-/** The image has no such program, so no process ever runs and the container does not start. */
-function failToStart(builder: PlanBuilder, container: Container, program: string): StartResult {
-  const daemonMessage = `failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: "${program}": executable file not found in $PATH`;
+/** Nothing can be run, so no process ever starts and neither does the container. */
+function failToStart(
+  builder: PlanBuilder,
+  container: Container,
+  failure: { reason: string; exitCode: number; narration: string },
+): StartResult {
+  const { reason, exitCode, narration } = failure;
+  const daemonMessage = `failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: ${reason}`;
   builder.addStep({
     title: 'No such program',
-    narration: `The image has no program called ${program}, so the container cannot start. It never ran.`,
+    narration,
     events: [
       {
         type: 'container.start-failed',
         containerId: container.id,
-        exitCode: PROGRAM_NOT_FOUND_EXIT_CODE,
+        exitCode,
         error: daemonMessage,
       },
     ],
     durationMs: START_MS,
   });
-  return { kind: 'failed', exitCode: PROGRAM_NOT_FOUND_EXIT_CODE, daemonMessage };
+  return { kind: 'failed', exitCode, daemonMessage };
 }

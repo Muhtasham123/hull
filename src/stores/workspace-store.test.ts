@@ -74,6 +74,18 @@ describe('typing lines', () => {
   });
 });
 
+describe('the exit code of a container in the foreground', () => {
+  it('is the one of a program that ends by itself after a moment', () => {
+    run('docker run --name db postgres');
+    expect(store().playbackStatus).toBe('attached');
+    vi.advanceTimersByTime(2000);
+    store().passTime();
+    store().applyAllSteps();
+    expect(store().playbackStatus).toBe('idle');
+    expect(lastExitCode()).toBe('1');
+  });
+});
+
 describe('Ctrl+C', () => {
   it('drops the steps that are left and gives exit code 130', () => {
     store().submitLine('docker pull nginx');

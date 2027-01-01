@@ -1,4 +1,5 @@
 import { plainTextOf, usesKeywords } from '../../shell/keywords';
+import { parseLine } from '../../shell/parser';
 import type { ListItem } from '../../shell/parser';
 
 /*
@@ -29,6 +30,25 @@ export function readEndlessLoop(items: readonly ListItem[]): readonly ListItem[]
   }
   const body = [opening, ...others];
   return usesKeywords(body) || body.some(controlsLoop) ? null : body;
+}
+
+/** Commands built into the shell that do nothing at all. */
+const IDLE_COMMANDS = new Set([':', 'true']);
+
+/** True for a round that neither waits nor does anything, so the loop only keeps a CPU busy. */
+export function isBusyRound(body: readonly ListItem[]): boolean {
+  return body.every((item) => IDLE_COMMANDS.has(textOf(item) ?? ''));
+}
+
+/** True for the words of 'sh -c "while true; do :; done"'. */
+export function isBusyLoop(words: readonly string[]): boolean {
+  const [program = '', flag, line = '', ...rest] = words;
+  if (!/^(\/bin\/)?(ba)?sh$/.test(program) || flag !== '-c' || rest.length > 0) {
+    return false;
+  }
+  const parsed = parseLine(line);
+  const body = parsed.kind === 'parsed' ? readEndlessLoop(parsed.items) : null;
+  return body !== null && isBusyRound(body);
 }
 
 /** The words of an item with one plain command, or null. */

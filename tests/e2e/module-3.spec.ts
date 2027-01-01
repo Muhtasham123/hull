@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { LessonPage } from './lesson-page';
 import { expectAllDone, finishOnPhone, KEYBOARD, MOUSE, walkThrough } from './lesson-walk';
 import type { LessonWalk } from './lesson-walk';
+import { expectWholeCommands, expectWholeWords } from './phone-text';
 
 const LESSONS: readonly LessonWalk[] = [
   {
@@ -120,6 +121,8 @@ const LESSONS: readonly LessonWalk[] = [
   },
 ];
 
+const PATHS = LESSONS.map(({ name }) => `/learn/containers/${name}`);
+
 for (const [name, hands] of [
   ['the mouse', MOUSE],
   ['only the keyboard', KEYBOARD],
@@ -157,51 +160,13 @@ test.describe('on a phone', () => {
   test.use({ viewport: { width: 360, height: 740 } });
 
   test('shows every command to its end', async ({ page }) => {
-    for (const { name } of LESSONS) {
-      await page.goto(`/learn/containers/${name}`);
-      const commands = page.locator('.command-block pre');
-      await expect(commands.first()).toBeVisible();
-      const cutOff = await commands.evaluateAll((blocks) =>
-        blocks
-          .filter((block) => block.scrollWidth > block.clientWidth)
-          .map((block) => block.textContent),
-      );
-      expect(cutOff).toEqual([]);
-    }
+    await expectWholeCommands(page, PATHS);
   });
 
   test('breaks no word inside code, and starts no row with a comma or full stop', async ({
     page,
   }) => {
-    for (const { name } of LESSONS) {
-      await page.goto(`/learn/containers/${name}`);
-      const codes = page.locator('.prose :not(pre) > code');
-      await expect(codes.first()).toBeVisible();
-      const badlyBroken = await codes.evaluateAll((elements) => {
-        const rowsOf = (node: Node, start: number, end: number): DOMRect[] => {
-          const range = document.createRange();
-          range.setStart(node, start);
-          range.setEnd(node, end);
-          return [...range.getClientRects()];
-        };
-        return elements
-          .filter((code) => {
-            const text = code.firstChild;
-            if (!(text instanceof Text)) return false;
-            const rows = rowsOf(text, 0, text.length);
-            const isBrokenWord = !text.data.includes(' ') && rows.length > 1;
-
-            const after = code.nextSibling;
-            if (!(after instanceof Text) || !/^[,.;:?!]/.test(after.data)) return isBrokenWord;
-            const lastRow = rows.at(-1);
-            const mark = rowsOf(after, 0, 1)[0];
-            const isMarkAlone = !!lastRow && !!mark && mark.top >= lastRow.bottom;
-            return isBrokenWord || isMarkAlone;
-          })
-          .map((code) => code.textContent);
-      });
-      expect(badlyBroken, name).toEqual([]);
-    }
+    await expectWholeWords(page, PATHS);
   });
 
   for (const walk of LESSONS) {

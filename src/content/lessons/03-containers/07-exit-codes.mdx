@@ -1,0 +1,259 @@
+---
+title: Exit codes and debugging
+summary: Find out why a container has failed, with three commands that you always use in the same order.
+module: containers
+order: 7
+minutes: 15
+level: beginner
+scene: overview
+labId: containers/exit-codes
+commands: ['docker ps', 'docker logs', 'docker inspect', 'docker run', 'docker kill', 'docker rm']
+---
+
+You start a container, and it is not in `docker ps`. So you start it again, change an option, start
+it once more, and search the internet for a message you have not read yet.
+
+Guessing takes long. Docker has already written down what happened, in three places. You only have to
+look there in the right order.
+
+## The idea
+
+When a <Term id="container">container</Term> has failed, ask three questions, always in this order:
+
+| Step | Command | What it answers |
+|---|---|---|
+| 1 | `docker ps -a` | Is there a container? Did its program start, and how did it end? |
+| 2 | `docker logs` | What did the program itself say? |
+| 3 | `docker inspect` | What does Docker know about it? |
+
+Most faults are clear after step 2. Step 3 is for the containers whose program said nothing.
+
+## See it
+
+Some containers on this page are broken already. They belong to the lab, so leave them as they are.
+Start one more that fails:
+
+<CommandBlock command="docker run -d --name job alpine cat /list.txt" />
+
+Docker prints an ID, and that looks like success. `-d` tells you that the container was started, and
+not how it ended. In the picture, `job` is `exited (1)`.
+
+**Step 1.** Look at all containers. The option `--last 1` shows only the newest one:
+
+<CommandBlock command="docker ps -a --last 1" />
+
+<Output
+  isTable
+  lines={[
+    "CONTAINER ID   IMAGE     COMMAND           CREATED          STATUS                      PORTS     NAMES",
+    "bf913dfc6d46   alpine    \"cat /list.txt\"   11 seconds ago   Exited (1) 10 seconds ago             job",
+  ]}
+/>
+
+The program started, because the status is `Exited`. In brackets is the
+<Term id="exit-code">exit code</Term>, the number a program leaves behind. It is not zero, so there
+was a problem.
+
+**Step 2.** Ask what the program said:
+
+<CommandBlock command="docker logs job" />
+
+<Output lines={["cat: can't open '/list.txt': No such file or directory"]} />
+
+That is the cause. `cat` should print a file, and there is no such file in the container. You do not
+need step 3.
+
+## How it works
+
+### What the numbers mean
+
+Some exit codes come from the program, and some from Docker:
+
+| Exit code | What it means | Where to look next |
+|---|---|---|
+| `0` | The program finished its work | Nothing is broken |
+| `1` | The program stopped because of a problem | `docker logs` |
+| `125` | Docker could not do what you asked | The message in your shell |
+| `126` | Docker found the file to run, but it is not allowed to run | `docker inspect` |
+| `127` | Docker did not find the program | `docker inspect` |
+| `137` | The program was ended by force | Who or what ended it? |
+
+The number `1` says very little, because **the program chooses it**. Many programs use 1 for every
+kind of problem, and some use other small numbers too. Only the log tells you what it means.
+
+The next three sections show the codes that do not come from the program.
+
+### When the log is empty
+
+Here somebody wanted `echo`, and typed it wrong:
+
+<CommandBlock command="docker run -d --name greet alpine ehco hi" />
+
+This time Docker complains at once. But imagine that you were not there, and find this container an
+hour later. Begin with step 1:
+
+<CommandBlock command="docker ps -a --last 1" />
+
+<Output
+  isTable
+  lines={[
+    "CONTAINER ID   IMAGE     COMMAND     CREATED          STATUS    PORTS     NAMES",
+    "faa94825ca4b   alpine    \"ehco hi\"   11 seconds ago   Created             greet",
+  ]}
+/>
+
+The status is `Created`. The container exists, but its program never started. So step 2 finds
+nothing, because a program that never started cannot print:
+
+<CommandBlock command="docker logs greet" />
+
+Now you need step 3. `docker inspect` prints everything about the container, which is very long. With
+`--format` you ask for one field:
+
+<CommandBlock command="docker inspect --format '{{.State.Error}}' greet" />
+
+<Output
+  lines={[
+    "failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: \"ehco\": executable file not found in $PATH",
+  ]}
+/>
+
+Begin to read at the end: `"ehco": executable file not found`. There is no program with this name in
+the container. The exit code is in the field next to it:
+
+<CommandBlock command="docker inspect --format '{{.State.ExitCode}}' greet" />
+
+<Output lines={["127"]} />
+
+Read `{{.State.Error}}` like the way to a file: in the part `State`, the field `Error`. The two pairs
+of braces belong to the option, and the quotes keep your shell from changing them.
+
+`126` is the relative of `127`. The file is there, but it is not a program. You would get it from
+`docker run alpine /etc/passwd`, because that file holds only text.
+
+### Ended by force
+
+This container only waits. `docker kill` ends it at once, without asking:
+
+<CommandBlock command="docker run -d --name nap alpine sleep 600" />
+
+<CommandBlock command="docker kill nap" />
+
+<CommandBlock command="docker ps -a --last 1" />
+
+<Output
+  isTable
+  lines={[
+    "CONTAINER ID   IMAGE     COMMAND       CREATED          STATUS                        PORTS     NAMES",
+    "7792c6224761   alpine    \"sleep 600\"   22 seconds ago   Exited (137) 10 seconds ago             nap",
+  ]}
+/>
+
+The number has two parts: 137 is 128 + 9. Linux uses 128 for "ended by a
+<Term id="signal">signal</Term>", and 9 is the number of the signal that no program can refuse.
+
+The log of `nap` is empty. A program that is ended by force has no time to say anything. So ask who
+did it. There are three usual answers:
+
+- Somebody typed `docker kill` or `docker rm -f`.
+- Somebody typed `docker stop`, and the program did not react for ten seconds.
+- The computer ended it, because it used too much memory. The next lesson is about that.
+
+<Callout kind="careful">
+  Do not remove a broken container before you know the cause. Its exit code, its log and its
+  description go with it.
+</Callout>
+
+## Break it
+
+An option can be mistyped as well. Here it is `--name`:
+
+<CommandBlock command="docker run --nmae web nginx:alpine" />
+
+<Output
+  lines={[
+    "unknown flag: --nmae",
+    "",
+    "Usage:  docker run [OPTIONS] IMAGE [COMMAND] [ARG...]",
+    "",
+    "Run 'docker run --help' for more information",
+  ]}
+/>
+
+The exit code of the last command is in `$?`:
+
+<CommandBlock command="echo $?" />
+
+<Output lines={["125"]} />
+
+`125` means that Docker itself refused. It did not get as far as the program. So do not look for the
+container. Nothing is in the list:
+
+<CommandBlock command="docker ps -a --filter name=web" />
+
+<Output
+  isTable
+  lines={[
+    "CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES",
+  ]}
+/>
+
+There is no log to read, and nothing to inspect. The message in your shell is all you have, and it
+says `unknown flag: --nmae`. A flag is another word for an option.
+
+Sometimes there **is** a container after a 125. When a port is already in use, as in "Publishing
+ports", Docker makes the container first and then cannot start it. Step 1 shows you which case it is.
+
+## Lab
+
+Four containers on this computer are broken: `prices`, `hello`, `shop` and `timer`. Each has another
+cause:
+
+- `missing file`
+- `mistyped program`
+- `broken configuration`
+- `ended by force`
+
+Find the cause of each with the three steps. Write it into `causes.txt`, one line for each
+container, with the name first. For example, `echo 'job: missing file' >> causes.txt` adds a line
+for `job`.
+
+<TryLocally>
+
+Make three broken containers:
+
+<CommandBlock command="docker run -d --name job alpine cat /list.txt" isLocal />
+
+<CommandBlock command="docker run -d --name greet alpine ehco hi" isLocal />
+
+<CommandBlock command="docker run -d --name nap alpine sleep 600" isLocal />
+
+<CommandBlock command="docker kill nap" isLocal />
+
+Then go through the three steps:
+
+<CommandBlock command="docker ps -a" isLocal />
+
+<CommandBlock command="docker logs job" isLocal />
+
+<CommandBlock command="docker inspect --format '{{.State.Error}}' greet" isLocal />
+
+To see the code of a mistyped option on a Mac or Linux, type `echo $?` right after the command. In
+PowerShell, `$?` says only `True` or `False`. Use `$LASTEXITCODE` there:
+
+<CommandBlock command="docker run --nmae web nginx:alpine" isLocal />
+
+<CommandBlock command="$LASTEXITCODE" isLocal />
+
+The long message for `greet` can have other words in the middle, because it depends on your version
+of Docker. The end is what counts. Remove the three containers:
+
+<CommandBlock command="docker rm job greet nap" isLocal />
+
+</TryLocally>
+
+## Remember
+
+- When a container has failed: first `docker ps -a`, then `docker logs`, then `docker inspect`.
+- `1` is chosen by the program, so read its log. `126` and `127` mean that it never started, and `137` that it was ended by force.
+- `125` comes from Docker itself. There may be no container at all.

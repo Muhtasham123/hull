@@ -14,7 +14,7 @@ import { cpCommand } from './cp';
 import { curlCommand } from './curl';
 import { dateCommand } from './date';
 import { echoCommand } from './echo';
-import { envCommand } from './env';
+import { envCommand, printenvCommand } from './env';
 import { exitCommand } from './exit';
 import { exportCommand } from './export';
 import { helpCommand } from './help';
@@ -57,6 +57,7 @@ export const HOST_COMMANDS: readonly ShellCommand[] = [
   lsCommand,
   mkdirCommand,
   mvCommand,
+  printenvCommand,
   printfCommand,
   pwdCommand,
   rmCommand,

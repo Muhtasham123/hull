@@ -1,0 +1,255 @@
+---
+title: Settings through variables
+summary: Give a program its settings when you make the container, and see who can read them.
+module: containers
+order: 6
+minutes: 14
+level: beginner
+scene: overview
+labId: containers/environment
+commands: ['docker run', 'docker exec', 'docker inspect', 'docker logs', 'docker rm', 'env', 'printenv']
+---
+
+You want to run a database. The image is the same for everybody, but the password must be your own.
+Nobody can put it into the image for you.
+
+So the program has to get some of its settings from outside, at the moment it starts.
+
+## The idea
+
+An <Term id="environment-variable">environment variable</Term> is a setting with a name and a value,
+such as `COLOR=blue`. Every program gets a list of them when it starts, and can look up the ones it
+knows.
+
+With Docker you write this list when you make the <Term id="container">container</Term>:
+
+| Way | Good for |
+|---|---|
+| `-e COLOR=blue` | One or two settings |
+| `--env-file paint.env` | Many settings, kept together in a file |
+
+The <Term id="image">image</Term> stays the same. Two containers from one image can have different
+settings.
+
+## See it
+
+Ask a container for its list. `env` is a small program that prints all variables it got:
+
+<CommandBlock command="docker run --rm alpine env" />
+
+<Output
+  lines={[
+    "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "HOSTNAME=9813db084b19",
+    "HOME=/root",
+  ]}
+/>
+
+The option `--rm` removes the container as soon as it has ended, so nothing is left to clean up.
+
+You gave no settings, and there are three already. `PATH` comes from the image. It lists the
+directories in which the shell looks for programs. `HOSTNAME` is the name of the container for itself, and
+`HOME` is the home directory of its user.
+
+Now add one of your own:
+
+<CommandBlock command="docker run --rm -e COLOR=blue alpine env" />
+
+<Output
+  lines={[
+    "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "HOSTNAME=eac3652fddad",
+    "COLOR=blue",
+    "HOME=/root",
+  ]}
+/>
+
+`COLOR=blue` is in the list. By convention, such names have capital letters.
+
+Alpine does nothing with `COLOR`. A variable has an effect only when the program looks for exactly
+this name. The page of an image on Docker Hub says which names its program knows.
+
+## How it works
+
+### Options go before the image
+
+Look at the place of `-e` in that command:
+
+`docker run` `--rm -e COLOR=blue` `alpine` `env`
+
+Everything before the image is for Docker. Everything after it is the command for the container. So
+an `-e` after the image is not an option of Docker any more, and no variable is set.
+
+### To change one, make a new container
+
+Start a container that stays, and ask for one variable. `printenv` prints only the value of the name
+you give it:
+
+<CommandBlock command="docker run -d --name paint -e COLOR=blue alpine sleep 600" />
+
+<CommandBlock command="docker exec paint printenv COLOR" />
+
+<Output lines={["blue"]} />
+
+Now you want green. There is no command that changes the variable of a container. The list is written
+once, when the container is made, and `docker start` uses the same list again. So remove the
+container, and make it again:
+
+<CommandBlock command="docker rm -f paint" />
+
+<CommandBlock command="docker run -d --name paint -e COLOR=green alpine sleep 600" />
+
+<CommandBlock command="docker exec paint printenv COLOR" />
+
+<Output lines={["green"]} />
+
+You know this from ports, which are chosen at the same moment.
+
+### Many settings in a file
+
+With five settings the command gets long. Write them into an <Term id="env-file">env file</Term>
+instead, one in each line:
+
+<CommandBlock command="echo 'COLOR=yellow' > paint.env" />
+
+<CommandBlock command="echo 'SIZE=large' >> paint.env" />
+
+The first line makes the file, and `>>` adds to its end. `--env-file` gives all of it to the
+container:
+
+<CommandBlock command="docker run --rm --env-file paint.env alpine env" />
+
+<Output
+  lines={[
+    "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "HOSTNAME=22a7affa3249",
+    "COLOR=yellow",
+    "SIZE=large",
+    "HOME=/root",
+  ]}
+/>
+
+Do not put quotes around a value in this file. Docker takes every character after the `=` as part of
+the value, also the quotes.
+
+What if `-e` and the file set the same name?
+
+<CommandBlock command="docker run --rm --env-file paint.env -e COLOR=red alpine env" />
+
+<Output
+  lines={[
+    "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "HOSTNAME=88bacc5cbdcf",
+    "COLOR=red",
+    "SIZE=large",
+    "HOME=/root",
+  ]}
+/>
+
+`-e` wins, and `SIZE` still comes from the file. So you can keep the usual settings in the file, and
+change one of them for a single container.
+
+### Who can read them
+
+Docker writes the variables into the description of the container. `docker inspect` prints this
+description, and `grep` picks the line with the color:
+
+<CommandBlock command="docker inspect paint | grep COLOR" />
+
+<Output lines={["                \"COLOR=green\","]} />
+
+Nothing is hidden here. A password would stand there in the same way.
+
+<Callout kind="careful">
+  Everybody who can use Docker on this computer can read these values with `docker inspect`. For a
+  password you only try things out with, that is fine. For a **real secret**, a variable is not a
+  safe place. A later module shows a better one.
+</Callout>
+
+## Break it
+
+Start PostgreSQL, a database, without any setting. Somebody has already downloaded this image here:
+
+<CommandBlock command="docker run --name db postgres:17-alpine" />
+
+<Output
+  lines={[
+    "Error: Database is uninitialized and superuser password is not specified.",
+    "       You must specify POSTGRES_PASSWORD to a non-empty value for the",
+    "       superuser. For example, \"-e POSTGRES_PASSWORD=password\" on \"docker run\".",
+    "",
+    "       You may also use \"POSTGRES_HOST_AUTH_METHOD=trust\" to allow all",
+    "       connections without a password. This is *not* recommended.",
+    "",
+    "       See PostgreSQL documentation about \"trust\":",
+    "       https://www.postgresql.org/docs/current/auth-trust.html",
+  ]}
+/>
+
+The container has ended already. The first lines say why: there is no password for the superuser, the
+user who may do everything in the database. They also name the variable: `POSTGRES_PASSWORD`. And
+they show the option, with its place: `-e POSTGRES_PASSWORD=password` on `docker run`.
+
+This text comes from the program in the container, and not from Docker. With `-d` you would see only
+an ID, and would find the text with `docker logs db`.
+
+`docker start db` does not help, because the container keeps its old list. Remove it, and make it
+again with the variable:
+
+<CommandBlock command="docker rm db" />
+
+<CommandBlock command="docker run -d --name db -e POSTGRES_PASSWORD=secret postgres:17-alpine" />
+
+Now `db` stays `running` in the picture.
+
+## Lab
+
+The container `store` is a database too, and it stops at every start. Find the reason, and make a
+`store` that keeps running.
+
+The second task needs a file that is already in your home directory. Look at it with `cat site.env`
+before you start.
+
+<TryLocally>
+
+Give a container one variable:
+
+<CommandBlock command="docker run --rm -e COLOR=blue alpine env" isLocal />
+
+Then make a file with settings. On a Mac or Linux:
+
+<CommandBlock command="echo 'COLOR=green' > paint.env" isLocal />
+
+In PowerShell on Windows, use this command instead:
+
+<CommandBlock command="Set-Content paint.env 'COLOR=green'" isLocal />
+
+The reason: in the older PowerShell 5.1, which is part of Windows, `>` writes the file in an encoding
+that Docker cannot read. An encoding is the way in which letters are stored as numbers. Docker then
+says `invalid env file` and `invalid utf8 bytes`. `Set-Content` writes plain letters in a form that
+works. Now use the file:
+
+<CommandBlock command="docker run --rm --env-file paint.env alpine env" isLocal />
+
+Last, a real database:
+
+<CommandBlock command="docker run -d --name db -e POSTGRES_PASSWORD=secret postgres:17-alpine" isLocal />
+
+<CommandBlock command="docker logs db" isLocal />
+
+The log is longer than you may expect, because the database prepares its files at the first start.
+Remove the container like this:
+
+<CommandBlock command="docker rm -f -v db" isLocal />
+
+The option `-v` matters here. The real PostgreSQL keeps its data in a **volume**, a place outside the
+container. Without `-v`, this volume stays on your disk, without a name. A later module is about
+volumes. You can delete `paint.env` too.
+
+</TryLocally>
+
+## Remember
+
+- `-e NAME=value` sets one variable, and `--env-file` sets all from a file. `-e` wins. Both go before the image.
+- Variables are set when the container is made. To change one, make a new container.
+- Everybody who can use Docker on the computer can read them with `docker inspect`.

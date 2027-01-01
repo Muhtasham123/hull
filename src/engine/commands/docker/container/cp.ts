@@ -315,13 +315,14 @@ function placeCopy(entries: readonly CopiedEntry[], request: CopyRequest): Place
       ? { kind: 'error', message: 'cannot copy directory' }
       : { kind: 'placed', target: to.path };
   }
-  const placement = placeNewPath(isFolder, to, request.isIntoContainer);
+  const placement = placeNewPath(isFolder, request);
   return placement.kind === 'unsupported'
     ? { kind: 'unsupported', what: `${request.typedLine}: ${placement.what}` }
     : placement;
 }
 
-function placeNewPath(isFolder: boolean, to: Side, isIntoContainer: boolean): Placement {
+function placeNewPath(isFolder: boolean, request: CopyRequest): Placement {
+  const { to, isIntoContainer } = request;
   const folderPath = parentDirectory(to.path);
   const folder = findEntry(to.view, folderPath);
   const endsWithSlash = to.typed.endsWith('/');
@@ -337,7 +338,7 @@ function placeNewPath(isFolder: boolean, to: Side, isIntoContainer: boolean): Pl
       : { kind: 'error', message: 'no such directory' };
   }
   if (folder === null) {
-    return { kind: 'unsupported', what: 'a path in a folder that does not exist' };
+    return placeInMissingFolder(isFolder, request, folderPath);
   }
   if (folder.kind !== 'directory') {
     return isIntoContainer
@@ -351,6 +352,25 @@ function placeNewPath(isFolder: boolean, to: Side, isIntoContainer: boolean): Pl
     return { kind: 'unsupported', what: 'a folder the simulator does not fully know' };
   }
   return { kind: 'placed', target: to.path };
+}
+
+/** "docker cp" makes no folders on the way to the new path. */
+function placeInMissingFolder(
+  isFolder: boolean,
+  { to, typedContainer }: CopyRequest,
+  folderPath: string,
+): Placement {
+  let nearest = parentDirectory(folderPath);
+  while (findEntry(to.view, nearest) === null) {
+    nearest = parentDirectory(nearest);
+  }
+  if (isFolder || !knowsAllOf(to.view, nearest)) {
+    return { kind: 'unsupported', what: 'a path in a folder that does not exist' };
+  }
+  return {
+    kind: 'error',
+    message: `Error response from daemon: Could not find the file ${folderPath} in container ${typedContainer}`,
+  };
 }
 
 /** The root replaces or joins its new folder, which changes; what is inside keeps its times. */

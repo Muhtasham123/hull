@@ -15,7 +15,7 @@ export const DRAWN_KINDS: Readonly<Record<SceneId, readonly string[]>> = {
   ],
   network: ['client', 'container', 'network', 'plug', 'door', 'door-line', 'inside-port'],
   layers: ['container', 'image', 'layer'],
-  kernel: ['kernel', 'container', 'process'],
+  kernel: ['kernel', 'container', 'process', 'memory'],
 };
 
 /** Another scene that shows what these events did. Null when there is none. */

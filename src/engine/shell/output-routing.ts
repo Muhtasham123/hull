@@ -1,3 +1,4 @@
+import type { OutputLine } from '../types/plan';
 import type { Redirection } from './parser';
 import type { Word } from './tokenizer';
 
@@ -72,4 +73,26 @@ export function fileDestinations(routing: Routing): FileDestination[] {
     }
   }
   return files;
+}
+
+/** What a command printed, by where it goes. Lines for /dev/null are gone. */
+export interface SortedOutput {
+  shown: OutputLine[];
+  captured: OutputLine[];
+  written: { file: FileDestination; line: OutputLine }[];
+}
+
+export function sortOutput(lines: readonly OutputLine[], routing: Routing): SortedOutput {
+  const sorted: SortedOutput = { shown: [], captured: [], written: [] };
+  for (const line of lines) {
+    const destination = line.stream === 'stdout' ? routing.stdout : routing.stderr;
+    if (destination.kind === 'terminal') {
+      sorted.shown.push(line);
+    } else if (destination.kind === 'capture') {
+      sorted.captured.push(line);
+    } else if (destination.kind === 'file') {
+      sorted.written.push({ file: destination, line });
+    }
+  }
+  return sorted;
 }

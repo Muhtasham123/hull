@@ -16,7 +16,7 @@ import { xargsCommand } from '../text-filters/xargs';
 import { clearCommand } from './clear';
 import { dateCommand } from './date';
 import { echoCommand } from './echo';
-import { envCommand } from './env';
+import { envCommand, printenvCommand } from './env';
 import { exportCommand } from './export';
 import { formatBashHelp, helpCommand } from './help';
 import { hostnameCommand } from './hostname';
@@ -91,6 +91,17 @@ describe('host commands that print facts about the computer', () => {
     expect(printed(envCommand, [], { ...context, env: machine.sessions[0].env }).output).toBe(
       steps[2]?.output,
     );
+  });
+
+  it('prints the values of variables, and ends with 1 when one of them is not set', () => {
+    const env = { COLOR: 'red', SIZE: 'large' };
+    const listed = printed(printenvCommand, [], { ...context, env });
+
+    expect(listed.output).toBe('COLOR=red\nSIZE=large\n_=/usr/bin/printenv\n');
+    expect(printed(printenvCommand, ['SIZE', 'NOPE', 'COLOR'], { ...context, env })).toEqual({
+      output: 'large\nred\n',
+      exitCode: 1,
+    });
   });
 
   it("prints bash's help as recorded in a terminal 160 columns wide", () => {

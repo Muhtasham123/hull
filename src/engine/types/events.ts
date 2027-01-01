@@ -42,6 +42,8 @@ export type StateEvent =
     }
   | { type: 'container.paused'; containerId: string }
   | { type: 'container.unpaused'; containerId: string }
+  /** A program wanted more memory than the container may use, so the kernel ended it. */
+  | { type: 'container.memory-exhausted'; containerId: string }
   | { type: 'container.exited'; containerId: string; atMs: number; exitCode: number }
   /**
    * Docker could not start the main process, so the container never ran and its status stays

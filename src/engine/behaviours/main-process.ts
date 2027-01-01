@@ -1,6 +1,8 @@
 import { findCatalogueImageById } from '../catalogue/catalogue';
 import type { Container, Image, LogLine } from '../types/machine';
 import { logLinesAt } from './log-times';
+import { readNginxConfig } from './nginx-config';
+import { findSiteFileState } from './server-files';
 import { isPostgresReady, postgresStartLogs, postgresStopLogs } from './postgres';
 import {
   HELLO_WORLD,
@@ -41,23 +43,23 @@ export function runsDefaultCommand(container: Container, image: Image): boolean 
   );
 }
 
-/**
- * The start of a server image's main process. "timesStarted" counts earlier starts of
- * the same container, because nginx logs one line differently the second time. Null when
- * the start is not simulated.
- */
+/** A start the simulator cannot show. */
+export interface UnsupportedStart {
+  unsupported: string;
+}
+
+/** The start of a server image's main process, with the files as they are in the container. */
 export function startServer(
   container: Container,
   image: Image,
   atMs: number,
-  timesStarted: number,
-): ServerStart | null {
+): ServerStart | UnsupportedStart {
   const flavour = describeFlavour(image);
   switch (image.behaviourId) {
     case 'one-shot':
       return { logs: logLinesAt(HELLO_WORLD, atMs), exitsAfterMs: 0, exitCode: 0 };
     case 'web-server':
-      return { logs: nginxStartLogs(flavour, atMs, timesStarted), exitsAfterMs: null, exitCode: 0 };
+      return startNginx(container, image, flavour, atMs);
     case 'cache':
       return {
         logs: redisStartLogs(
@@ -71,23 +73,32 @@ export function startServer(
     case 'database':
       return startPostgres(container, image, atMs);
     default:
-      return null;
+      return { unsupported: `starting ${container.imageReference}` };
   }
 }
 
 type Flavour = 'alpine' | 'debian';
 
 function describeFlavour(image: Image): Flavour {
-  const entry = findCatalogueImageById(image.id);
-  const isAlpine = entry?.repository === 'alpine' || entry?.tag.includes('alpine') === true;
-  return isAlpine ? 'alpine' : 'debian';
+  return isAlpineImage(image) ? 'alpine' : 'debian';
 }
 
-function startPostgres(container: Container, image: Image, atMs: number): ServerStart | null {
-  const hasPassword =
-    (container.env['POSTGRES_PASSWORD'] ?? '') !== '' ||
-    container.env['POSTGRES_HOST_AUTH_METHOD'] === 'trust';
-  if (!hasPassword) {
+export function isAlpineImage(image: Image): boolean {
+  const entry = findCatalogueImageById(image.id);
+  return entry?.repository === 'alpine' || entry?.tag.includes('alpine') === true;
+}
+
+/** Without one of these, the start script of postgres gives up. */
+export function hasPostgresPassword({ env }: Container): boolean {
+  return (env['POSTGRES_PASSWORD'] ?? '') !== '' || env['POSTGRES_HOST_AUTH_METHOD'] === 'trust';
+}
+
+function startPostgres(
+  container: Container,
+  image: Image,
+  atMs: number,
+): ServerStart | UnsupportedStart {
+  if (!hasPostgresPassword(container)) {
     return {
       logs: logLinesAt(POSTGRES_WITHOUT_PASSWORD, atMs, 'stderr'),
       exitsAfterMs: QUICK_EXIT_MS,
@@ -95,26 +106,74 @@ function startPostgres(container: Container, image: Image, atMs: number): Server
     };
   }
   const logs = postgresStartLogs(container, image, atMs);
-  return logs === null ? null : { logs, exitsAfterMs: null, exitCode: 0 };
+  return logs === null
+    ? { unsupported: `starting ${container.imageReference} again after its setup was interrupted` }
+    : { logs, exitsAfterMs: null, exitCode: 0 };
 }
 
 /**
- * The second start finds the IPv6 line already in default.conf, and says so instead,
- * as "docker logs web2" after "docker restart web2" shows in 08-containers.md.
+ * The start script logs what it finds in default.conf, then nginx reads its configuration.
+ * It writes a mistake to its log twice: with the time, and with its name in front.
  */
-function nginxStartLogs(flavour: Flavour, atMs: number, timesStarted: number): LogLine[] {
-  const log = flavour === 'alpine' ? NGINX_ALPINE_START : NGINX_DEBIAN_START;
-  const logs = logLinesAt(log, atMs);
-  if (timesStarted === 0) {
-    return logs;
+function startNginx(
+  container: Container,
+  image: Image,
+  flavour: Flavour,
+  atMs: number,
+): ServerStart | UnsupportedStart {
+  const config = readNginxConfig(container);
+  if (config.kind === 'unsupported') {
+    return { unsupported: config.what };
   }
+  const logs = nginxStartLogs(container, image, flavour, atMs);
+  if (config.kind === 'valid') {
+    return { logs, exitsAfterMs: null, exitCode: 0 };
+  }
+  const scriptLines = logs.slice(
+    0,
+    logs.findIndex((line) => line.text.includes('[notice]')),
+  );
+  const { level, message } = config;
+  const mistake = [
+    `${formatNginxTime(atMs)} [${level}] 1#1: ${message}`,
+    `nginx: [${level}] ${message}`,
+  ].map((text): LogLine => ({ atMs, stream: 'stderr', text }));
+  return { logs: [...scriptLines, ...mistake], exitsAfterMs: QUICK_EXIT_MS, exitCode: 1 };
+}
+
+const IPV6_SCRIPT = '10-listen-on-ipv6-by-default.sh: info:';
+const SITE_FILE = '/etc/nginx/conf.d/default.conf';
+
+/** The start script adds an IPv6 line to the stock default.conf, and leaves any other alone. */
+function nginxStartLogs(
+  container: Container,
+  image: Image,
+  flavour: Flavour,
+  atMs: number,
+): LogLine[] {
+  const logs = logLinesAt(flavour === 'alpine' ? NGINX_ALPINE_START : NGINX_DEBIAN_START, atMs);
   const checksum = logs.findIndex((line) => line.text.includes('Getting the checksum'));
-  const replacement = {
+  const note = (text: string): LogLine => ({
     atMs,
-    stream: 'stdout' as const,
-    text: '10-listen-on-ipv6-by-default.sh: info: IPv6 listen already enabled',
-  };
-  return [...logs.slice(0, checksum), replacement, ...logs.slice(checksum + 2)];
+    stream: 'stdout',
+    text: `${IPV6_SCRIPT} ${text}`,
+  });
+  const before = logs.slice(0, checksum);
+  const after = logs.slice(checksum + 2);
+  switch (findSiteFileState(container, image)) {
+    case 'stock':
+      return logs;
+    case 'has-ipv6':
+      return [...before, note('IPv6 listen already enabled'), ...after];
+    case 'changed':
+      return [
+        ...logs.slice(0, checksum + 1),
+        note(`${SITE_FILE} differs from the packaged version`),
+        ...after,
+      ];
+    case 'missing':
+      return [...before, note(`${SITE_FILE} is not a file or does not exist`), ...after];
+  }
 }
 
 /** The signals that ask a server to end: "docker stop" sends the image's own, Ctrl+C SIGINT. */

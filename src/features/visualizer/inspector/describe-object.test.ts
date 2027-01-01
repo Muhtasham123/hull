@@ -7,7 +7,10 @@ import { BUILT_SCENES } from '../visualizer-types';
 import { describeObject } from './describe-object';
 import type { ObjectDetails } from './describe-object';
 
-const machine = addVolumes(machineAfter('docker run -d --name web -p 8080:80 nginx'), 'data');
+const machine = addVolumes(
+  machineAfter('docker run -d --name web -p 8080:80 --memory 64m nginx'),
+  'data',
+);
 const container = findContainer(machine, 'web');
 
 function factsOf(details: ObjectDetails | null): Record<string, string> {

@@ -1,6 +1,9 @@
-import { applyEvents, planLine } from '@/engine';
+import { applyEvents, planElapsedTime, planLine } from '@/engine';
 import { findDoneTasks } from './find-done-tasks';
 import type { CommandRecord, LabDefinition } from './lab-types';
+
+/** A student reads before typing the next line, and containers go on in that time. */
+const PAUSE_MS = 3000;
 
 /**
  * Runs lines in a lab as the page does, and returns the IDs of the tasks that were done
@@ -32,6 +35,8 @@ export function solveLab(
       noteDoneTasks();
     }
     history.push({ line, exitCode: plan.exitCode, isOnHost });
+    currentMs += PAUSE_MS;
+    machine = applyEvents(machine, planElapsedTime(machine, currentMs));
     noteDoneTasks();
   }
   return doneTaskIds;

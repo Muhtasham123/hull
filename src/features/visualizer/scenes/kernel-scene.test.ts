@@ -109,3 +109,85 @@ describe('the kernel scene', () => {
     expect(Number(onTheComputer?.value)).toBeGreaterThan(1);
   });
 });
+
+describe('the memory bar', () => {
+  const FILL = 'docker run --name big --memory 64m alpine tail /dev/zero';
+
+  function barOf(graph: SceneGraph): SceneNode | undefined {
+    return graph.nodes.find(({ kind }) => kind === 'memory');
+  }
+
+  it('belongs to a container with a limit only', () => {
+    expect(barOf(draw('docker run -d --name cache redis'))).toBeUndefined();
+  });
+
+  it('shows the use and the limit in words and as a part of the bar', () => {
+    const graph = draw('docker run -d --name cache --memory 64m redis');
+    const bar = barOf(graph);
+
+    expect(bar).toMatchObject({ label: 'memory', tone: 'active' });
+    expect(bar?.detail).toMatch(/^[\d.]+MiB \/ 64MiB$/);
+    expect(bar?.fullShare).toBeGreaterThan(0);
+    expect(bar?.fullShare).toBeLessThan(0.5);
+    expect(isInside(bar as SceneNode, nodeOf(graph, 'cache'))).toBe(true);
+  });
+
+  it('is full when the limit is reached, and the container is exited (137) without a process', () => {
+    const graph = draw(FILL);
+    const box = nodeOf(graph, 'big');
+
+    expect(barOf(graph)).toMatchObject({
+      detail: 'full / 64MiB',
+      fullShare: 1,
+      tone: 'error',
+    });
+    expect(box).toMatchObject({ status: 'exited (137)', detail: 'no process' });
+    expect(processesIn(graph, box.id)).toEqual([]);
+  });
+
+  it('says what happens in each step: filling up, full, ended', () => {
+    const { snapshots } = new LinePlayer().play(FILL);
+    const words = snapshots.map((each) => barOf(buildScene(each, KERNEL_SCENE))?.detail);
+
+    expect([...new Set(words)]).toEqual([undefined, '0B / 64MiB', 'filling up', 'full / 64MiB']);
+  });
+
+  it('is empty, not full, after a container was killed by hand', () => {
+    const graph = draw('docker run -d --name cache --memory 64m redis', 'docker kill cache');
+
+    expect(nodeOf(graph, 'cache').status).toBe('exited (137)');
+    expect(barOf(graph)).toMatchObject({ detail: '0B / 64MiB', fullShare: 0 });
+  });
+
+  it('keeps its row when there are more processes than places', () => {
+    const graph = draw(
+      'docker run -d --name web --memory 64m nginx',
+      'docker exec -d web sleep 1000',
+      'docker exec -d web sleep 1001',
+    );
+    const inBox = graph.nodes.filter(({ parentId }) => parentId === nodeOf(graph, 'web').id);
+    const rows = inBox.map(({ y }) => y);
+
+    expect(new Set(rows).size).toBe(rows.length);
+    expect(barOf(graph)?.y).toBe(Math.max(...rows));
+  });
+
+  it('has room for its words', () => {
+    const bar = barOf(draw(FILL)) as SceneNode;
+
+    expect(listNodeTexts(bar).map(({ text }) => text)).toEqual(['memory', 'full / 64MiB']);
+    const longest = { ...bar, detail: '3.3MiB / 128MiB' };
+    expect(listNodeTexts(longest).map(({ text }) => text)).toEqual(['memory', longest.detail]);
+  });
+
+  it('is explained by the inspector', () => {
+    const machine = machineAfter(FILL);
+    const details = describeObject(`memory:${findContainer(machine, 'big').id}`, machine);
+
+    expect(details).toMatchObject({ kind: 'Memory', name: 'big' });
+    expect(details?.facts).toContainEqual({
+      name: 'Ended by the kernel (OOMKilled)',
+      value: 'yes',
+    });
+  });
+});

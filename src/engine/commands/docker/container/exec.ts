@@ -5,6 +5,12 @@ import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../
 import type { Container, ContainerSession } from '../../../types/machine';
 import type { CommandPlan, OutputLine } from '../../../types/plan';
 import { hasBash } from '../../in-container/container-process';
+import {
+  describePathProblem,
+  exitCodeOfProblem,
+  findPathProblem,
+} from '../../in-container/program-path';
+import type { PathProblem } from '../../in-container/program-path';
 import { isInteractiveShell, planAsNewProcess } from '../../in-container/programs';
 import type { ProgramPlan } from '../../in-container/programs';
 import { planUnsupported } from '../errors';
@@ -148,9 +154,19 @@ function planOpenShell(
   request: ExecRequest,
   nowMs: number,
 ): CommandPlan {
-  const program = request.words[0]?.split('/').pop();
+  const [path = ''] = request.words;
+  const problem = findPathProblem(path, container, request.workingDir);
+  if (problem === 'goes-through-file') {
+    return planUnsupported(builder.machine, `running ${path}`);
+  }
+  if (problem !== null && problem !== 'unknown') {
+    return failBadPath(builder, path, problem);
+  }
+  const program = path.split('/').pop();
   if (program === 'bash' && !hasBash(builder.machine, container)) {
-    return failNotFound(builder, 'bash');
+    return path.includes('/')
+      ? failBadPath(builder, path, 'no-such-file')
+      : failNotFound(builder, 'bash');
   }
   const image = requireImage(builder.machine, container);
   const pid = nextProcessId(builder.machine, container, image, nowMs);
@@ -219,6 +235,9 @@ function finishRun(builder: PlanBuilder, result: ProgramPlan, request: ExecReque
   if (result.kind === 'not-found') {
     return failNotFound(builder, result.program);
   }
+  if (result.kind === 'bad-path') {
+    return failBadPath(builder, result.path, result.problem);
+  }
   if (result.kind === 'unsupported') {
     return planUnsupported(builder.machine, result.what);
   }
@@ -264,6 +283,13 @@ function failNotFound(builder: PlanBuilder, program: string): CommandPlan {
   return builder.fail(
     `OCI runtime exec failed: exec failed: unable to start container process: exec: "${program}": executable file not found in $PATH`,
     NOT_FOUND_EXIT_CODE,
+  );
+}
+
+function failBadPath(builder: PlanBuilder, path: string, problem: PathProblem): CommandPlan {
+  return builder.fail(
+    `OCI runtime exec failed: exec failed: unable to start container process: ${describePathProblem(path, problem)}`,
+    exitCodeOfProblem(problem),
   );
 }
 

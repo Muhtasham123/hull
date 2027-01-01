@@ -61,6 +61,7 @@ const TEXTS_BY_KIND: Readonly<Record<NodeKind, (node: SceneNode) => NodeText[]>>
   registry: nameAtBottom,
   internet: nameAtBottom,
   process: (node) => oneRow(node, null, ROW_ICON_SIZE + PADDING),
+  memory: (node) => oneRow(node, node.detail),
   kernel: (node) => oneRow(node, node.detail, ROW_ICON_SIZE + PADDING),
   'cluster-node': nameAtBottom,
 };

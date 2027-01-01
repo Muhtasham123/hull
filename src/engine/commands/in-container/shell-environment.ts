@@ -15,6 +15,8 @@ export interface ContainerShell {
   kind: ShellKind;
   /** True for "sh -c '...'", which names the line in its messages. */
   runsLine: boolean;
+  /** True for the script an image starts with, which turns into the container's program. */
+  isStartScript?: boolean;
   /** SHLVL, which counts shells inside shells. dash has none of its own. */
   level: number | null;
   /** Set by "NAME=value" without "export". Only the shell sees them. */

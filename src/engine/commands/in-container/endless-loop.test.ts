@@ -149,7 +149,7 @@ describe('any other use of the shell language', () => {
     'while true; do echo tick; sleep 1; done; echo end',
     'echo start; while true; do echo tick; sleep 1; done',
     'while true; do cd /tmp; sleep 1; done',
-    'while true; do echo tick > /log; sleep 1; done',
+    'while true; do echo tick | wc -c; sleep 1; done',
     'while true; do if true; then echo tick; fi; sleep 1; done',
     'while sleep 1; do echo tick; done',
     'while true; do echo $(hostname); sleep 1; done',

@@ -1,4 +1,5 @@
 import { findCatalogueImageById } from '../catalogue/catalogue';
+import { containerFileView, findEntry } from '../files/file-view';
 import { parentDirectory } from '../files/paths';
 import type { MachineEvent } from '../types/events';
 import type { Container, FileEntry, FileTree, Image, LogLine } from '../types/machine';
@@ -24,13 +25,37 @@ const POSTGRES_SOCKET_FOLDER = '/run/postgresql';
 const POSTGRES_SOCKET = '/run/postgresql/.s.PGSQL.5432';
 const POSTGRES_LOCK = '/run/postgresql/.s.PGSQL.5432.lock';
 
-/** The events that write the server's start files into the container. */
+/** What nginx's start script finds in default.conf. */
+export type SiteFileState = 'stock' | 'has-ipv6' | 'changed' | 'missing';
+
+export function findSiteFileState(container: Container, image: Image): SiteFileState {
+  const entry = findEntry(containerFileView(container), NGINX_CONFIG);
+  if (entry?.kind !== 'file') {
+    return 'missing';
+  }
+  if (entry.content?.includes(IPV6_LISTEN_LINE.trim()) === true) {
+    return 'has-ipv6';
+  }
+  const stock = findCatalogueImageById(image.id)?.files[NGINX_CONFIG];
+  return stock?.kind === 'file' && stock.content === entry.content ? 'stock' : 'changed';
+}
+
+/**
+ * The events that write the server's start files into the container. A server that gives up
+ * at once writes none, except for what nginx's script does before nginx itself starts.
+ */
 export function serverStartEvents(
   container: Container,
   image: Image,
   logs: LogLine[],
+  givesUp: boolean,
 ): MachineEvent[] {
-  const files = serverStartFiles(container, image, logs);
+  const all = serverStartFiles(container, image, logs);
+  const files = givesUp
+    ? Object.fromEntries(
+        Object.entries(all).filter(([path]) => path.startsWith(parentDirectory(NGINX_CONFIG))),
+      )
+    : all;
   return Object.entries(files).map(([path, entry]) => ({
     type: 'container.file-written',
     containerId: container.id,
@@ -100,15 +125,18 @@ function serverRemovedFilesOnStop(image: Image): string[] {
 function nginxStartFiles(container: Container, image: Image, logs: LogLine[]): FileTree {
   const startMs = logs[0]?.atMs ?? 0;
   const files: FileTree = {};
-  const config = findCatalogueImageById(image.id)?.files[NGINX_CONFIG];
-  if (config?.kind === 'file' && config.content !== null) {
-    // Every start writes default.conf again; only the first one finds the IPv6 line missing.
+  const config = findEntry(containerFileView(container), NGINX_CONFIG);
+  const state = findSiteFileState(container, image);
+  if (config?.kind === 'file' && config.content !== null && state === 'stock') {
     const content = config.content.replace(IPV4_LISTEN_LINE, IPV4_LISTEN_LINE + IPV6_LISTEN_LINE);
     files[NGINX_CONFIG] = { ...config, content, sizeBytes: content.length, modifiedAtMs: startMs };
+    files[parentDirectory(NGINX_CONFIG)] = rootDirectory(startMs);
+  } else if (config?.kind === 'file' && state === 'has-ipv6') {
+    // The script writes the file again, also when the line is there.
+    files[NGINX_CONFIG] = { ...config, modifiedAtMs: startMs };
   }
   const isFirstStart = container.writableLayer[NGINX_CACHE] === undefined;
   if (isFirstStart) {
-    files[parentDirectory(NGINX_CONFIG)] = rootDirectory(startMs);
     files[NGINX_CACHE] = rootDirectory(startMs);
     for (const name of NGINX_TEMP_FOLDERS) {
       files[`${NGINX_CACHE}/${name}`] = {

@@ -37,6 +37,7 @@ export type NodeKind =
   | 'registry'
   | 'internet'
   | 'process'
+  | 'memory'
   | 'kernel'
   | 'cluster-node';
 
@@ -63,6 +64,8 @@ export interface SceneNode extends Box {
   tone: StatusTone | null;
   /** How many plates an image is drawn with, one per layer. Null for other kinds. */
   layerCount: number | null;
+  /** How much of a bar is full, from 0 to 1. Null for other kinds. */
+  fullShare: number | null;
   parentId: string | null;
 }
 
@@ -156,7 +159,7 @@ Payload shapes: a request is a small arrow, a layer is a flat plate, a packet is
 | `trace.build-context-sent` | `travel` file, client to daemon, labelled with the size |
 | `trace.build-step` | `highlight` the instruction. Cached: tone `success` and no movement. This contrast is the lesson. |
 | `trace.namespaces-created` | `highlight` container. The full Kernel scene (phase 9): one box per namespace appears |
-| `trace.cgroup-created` | None. The full Kernel scene (phase 9): gauge appears |
+| `trace.cgroup-created` | None. The memory bar appears with the container. The full Kernel scene (phase 9): a gauge for the CPU appears |
 | `trace.filesystem-mounted` | `highlight` image, then container |
 | `trace.process-signal` | `travel` signal, daemon to container, labelled SIGTERM or SIGKILL |
 | `trace.port-conflict` | `highlight` the container that holds the port, tone `error`. In the Network scene also its door |
@@ -169,6 +172,7 @@ Payload shapes: a request is a small arrow, a layer is a flat plate, a packet is
 | `container.started`, `paused`, `unpaused`, `exited`, `restarting`, `health-changed` | `change-status`. A non-zero exit also gives `highlight` with tone `error`. With `started`, the line of a published port appears: the port opens together with the process. In the Network scene the doors, their lines and the ports inside appear with `started` and disappear with `exited`. In the Kernel scene the processes appear with `started`, and the main process disappears with `exited` |
 | `network.connected`, `network.disconnected` | The plug line appears or disappears |
 | `container.programs-started` | Kernel scene: the process appears, unless it ends by itself. Elsewhere none |
+| `container.memory-exhausted` | Kernel scene: `fill` the memory bar, and `highlight` it with tone `error`. Elsewhere none |
 | `container.round-planned` | None. An endless loop looks the same in every round |
 | `container.logged`, `packages-changed` | None. The shell says it, or it happens inside a container |
 | `*.file-written`, `*.file-deleted` | Storage scene: `highlight` the place that received the file |
@@ -221,12 +225,15 @@ It leaves out:
 
 ### The Kernel scene, simple version
 
-Phase 4 draws the part that module 1 needs. Phase 9 adds a box per namespace and the gauges.
+Phase 4 draws the part that module 1 needs. The memory bar moved forward from phase 9 to phase 4, because a lesson of module 3 is about it. Phase 9 adds a box per namespace and a gauge for the CPU.
 
 - One wide kernel at the bottom, with its release. It is drawn once, because there is only one.
 - At the left, under "No container", two processes of the computer itself: `bash` and `dockerd`. A real computer has many more. They have no box around them.
 - At the right, places for four containers. A container is a box with its name and status, and its processes inside. More than four processes, or containers, collapse into "+2 more".
 - A container that does not run keeps its box and says "no process": Docker still knows it, but the kernel runs nothing for it.
+- A container with a memory limit has a **memory bar** in the last row of its box, so three rows are left for its processes. The bar is filled as far as the memory is used, and says so: `3.3MiB / 64MiB`.
+- When the limit is reached, the bar fills (the motion `fill`), then it says `full / 64MiB`, the process goes, and the box says `exited (137)`. The words are there also without color, and with reduced motion the bar is full at once. A container that was killed by hand has an empty bar: 137 alone does not mean that the memory was full.
+- While a program fills the memory, the bar says "filling up": the simulator does not know how much is used at each moment.
 - A program that ends by itself, such as one of `docker exec -d`, is left out, because a picture has no clock.
 
 ### Layout rules

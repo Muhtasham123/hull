@@ -104,6 +104,8 @@ const MARK_BY_KIND: Readonly<Record<NodeKind, MarkKind>> = {
   registry: 'top-icon',
   internet: 'top-icon',
   process: 'row-icon',
+  // Its words need the whole row.
+  memory: 'none',
   kernel: 'row-icon',
   'cluster-node': 'top-icon',
 };
@@ -202,6 +204,20 @@ export function isThinPlate(node: SceneNode): boolean {
 function LayerPlate({ node }: { node: SceneNode }) {
   return (
     <rect x={node.x} y={node.y} width={node.width} height={node.height} className="fill-raised" />
+  );
+}
+
+/** The used part of the memory. Words on the bar say the same, also when it is full. */
+export function MemoryColor({ node }: { node: SceneNode }) {
+  return (
+    <rect
+      x={node.x}
+      y={node.y}
+      width={node.width * (node.fullShare ?? 0)}
+      height={node.height}
+      opacity={0.35}
+      className={node.tone === 'error' ? 'fill-error' : SOLID_CLASS.memory}
+    />
   );
 }
 

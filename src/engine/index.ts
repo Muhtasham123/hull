@@ -18,8 +18,10 @@ export { rememberLines } from './commands/host/history';
 export { listListeningPorts } from './behaviours/listening-ports';
 export { HOST_KERNEL } from './behaviours/host-kernel';
 export { hostPidOf, listLastingProcesses } from './behaviours/processes';
+export { listChanges } from './commands/docker/container/diff';
+export { measureUsage } from './behaviours/resource-usage';
 export { listCommands } from './commands/command-list';
-export { formatDecimalSize } from './format/size';
+export { formatBinarySize, formatDecimalSize } from './format/size';
 export { assertMachineIsValid } from './testing/assert-machine-is-valid';
 
 export type { Completion } from './suggest/suggest-completions';

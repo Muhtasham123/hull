@@ -2,7 +2,7 @@ import { formatDecimalSize } from '@/engine';
 import type { Container, Image, ImageLayer, Machine } from '@/engine';
 import type { Box, MoreMarker, SceneEdge, SceneGraph, SceneNode } from '../visualizer-types';
 import type { FullFocus, Scene } from './build-scene';
-import { describeStatus } from './describe-container';
+import { describeChanges, describeStatus } from './describe-container';
 import { imageTile, NO_NAME } from './image-tile';
 import type { IncomingImage, IncomingLayer } from './incoming-image';
 import { containerNodeId, imageNodeId, layerNodeId, writableLayerNodeId } from './object-ids';
@@ -19,7 +19,8 @@ import { countOf } from './summary';
  */
 
 const CONTAINER_ROW = { x: 24, y: 6, width: 280, height: 100, stepX: 300 };
-const WRITABLE_LAYER = { y: 110, height: 38 };
+/** High enough to press beside the text of a lesson, where the picture is small. */
+const WRITABLE_LAYER = { y: 110, height: 50 };
 const IMAGE_BOX: Box = { x: 24, y: 188, width: 880, height: 522 };
 const PLATES_BOX: Box = { x: 40, y: 238, width: 848, height: 460 };
 const OTHER_IMAGES = { x: 944, y: 188, width: 232, height: 84, stepY: 110 };
@@ -251,13 +252,11 @@ function containerNodes(container: Container, slot: number): SceneNode[] {
   const x = CONTAINER_ROW.x + slot * CONTAINER_ROW.stepX;
   const { y, width, height } = CONTAINER_ROW;
   const id = containerNodeId(container.id);
-  // The top directory changes with every file in it, and "docker diff" does not list it.
-  const changedCount = Object.keys(container.writableLayer).filter((path) => path !== '/').length;
   return [
     {
       ...blankNode(id, 'container', container.name),
       ...describeStatus(container),
-      detail: changedCount === 0 ? 'no changes' : countOf(changedCount, 'change'),
+      detail: describeChanges(container),
       ...{ x, y, width, height },
     },
     {

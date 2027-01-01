@@ -6,8 +6,14 @@ import {
   listListeningPorts,
 } from '@/engine';
 import type { Container, Image, ImageLayer, Machine, Mount, PublishedPort } from '@/engine';
-import { describeStatus, formatPort, listOpenPorts } from '../scenes/describe-container';
+import {
+  describeChanges,
+  describeStatus,
+  formatPort,
+  listOpenPorts,
+} from '../scenes/describe-container';
 import { NO_NAME } from '../scenes/image-tile';
+import { buildMemoryBar, hasMemoryLimit } from '../scenes/memory-bar';
 import {
   CLIENT_ID,
   containerNodeId,
@@ -19,6 +25,7 @@ import {
   INTERNET_ID,
   KERNEL_ID,
   layerNodeId,
+  memoryNodeId,
   networkNodeId,
   processNodeId,
   registryNodeId,
@@ -26,7 +33,6 @@ import {
   volumeNodeId,
   writableLayerNodeId,
 } from '../scenes/object-ids';
-import { countOf } from '../scenes/summary';
 
 /*
  * What the inspector says about an object. The facts come from the machine, never from the
@@ -57,6 +63,7 @@ export function describeObject(nodeId: string, machine: Machine): ObjectDetails 
     describeContainerObject(nodeId, machine) ??
     describePort(nodeId, machine) ??
     describeProcess(nodeId, machine) ??
+    describeMemory(nodeId, machine) ??
     describeImageObject(nodeId, machine) ??
     describeNetwork(nodeId, machine) ??
     describeVolume(nodeId, machine) ??
@@ -193,6 +200,26 @@ function describeProcess(nodeId: string, machine: Machine): ObjectDetails | null
   return null;
 }
 
+function describeMemory(nodeId: string, machine: Machine): ObjectDetails | null {
+  const container = Object.values(machine.containers).find(
+    (each) => memoryNodeId(each.id) === nodeId && hasMemoryLimit(each),
+  );
+  if (container === undefined) {
+    return null;
+  }
+  return {
+    kind: 'Memory',
+    name: container.name,
+    explanation: container.isOomKilled
+      ? 'The container wanted more memory than it may use, so the kernel ended the program that asked for it.'
+      : 'What the container uses of the memory it may use. When it wants more, the kernel ends its program.',
+    facts: [
+      { name: 'Use', value: buildMemoryBar(machine, container).detail ?? '' },
+      { name: 'Ended by the kernel (OOMKilled)', value: container.isOomKilled ? 'yes' : 'no' },
+    ],
+  };
+}
+
 function describeContainerObject(nodeId: string, machine: Machine): ObjectDetails | null {
   const containers = Object.values(machine.containers);
   const container = containers.find(({ id }) => containerNodeId(id) === nodeId);
@@ -203,13 +230,12 @@ function describeContainerObject(nodeId: string, machine: Machine): ObjectDetail
   if (owner === undefined) {
     return null;
   }
-  const changes = countOf(Object.keys(owner.writableLayer).length, 'changed file');
   return {
     kind: 'Writable layer',
     name: owner.name,
     explanation:
       'Everything this container writes goes here. It is deleted together with the container.',
-    facts: [{ name: 'Contents', value: changes }],
+    facts: [{ name: 'Contents', value: describeChanges(owner) }],
   };
 }
 

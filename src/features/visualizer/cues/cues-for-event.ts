@@ -10,6 +10,7 @@ import {
   insidePortNodeId,
   INTERNET_ID,
   layerNodeId,
+  memoryNodeId,
   networkNodeId,
   plugEdgeId,
   portEdgeId,
@@ -17,6 +18,7 @@ import {
   registryNodeId,
   volumeNodeId,
 } from '../scenes/object-ids';
+import { hasMemoryLimit } from '../scenes/memory-bar';
 import type { AnimationCue, HighlightTone, TravelPayload } from '../visualizer-types';
 
 /*
@@ -62,7 +64,7 @@ const CUE_TABLE: CueTable = {
       ? []
       : [highlight(layerNodeId(event.layerDigest), event.isCached ? 'success' : 'accent')],
   'trace.namespaces-created': (event) => [highlight(containerNodeId(event.containerId))],
-  // The gauge of a cgroup comes with the full Kernel scene of phase 9.
+  // The gauge for the CPU comes with the full Kernel scene of phase 9.
   'trace.cgroup-created': noMotion,
   'trace.filesystem-mounted': (event, machine) => {
     const container = machine.containers[event.containerId];
@@ -107,7 +109,10 @@ const CUE_TABLE: CueTable = {
   'image.tagged': (event) => [highlight(imageNodeId(event.imageId))],
   'image.untagged': (event) => [highlight(imageNodeId(event.imageId))],
 
-  'container.created': (event) => [appear(containerNodeId(event.container.id))],
+  'container.created': ({ container }) => [
+    appear(containerNodeId(container.id)),
+    ...(hasMemoryLimit(container) ? [appear(memoryNodeId(container.id))] : []),
+  ],
   'container.removed': (event) => [disappear(containerNodeId(event.containerId))],
   'container.renamed': (event) => [highlight(containerNodeId(event.containerId))],
   'container.updated': (event) => [highlight(containerNodeId(event.containerId))],
@@ -121,6 +126,10 @@ const CUE_TABLE: CueTable = {
   'container.paused': (event) => [changeStatus(event.containerId)],
   'container.unpaused': (event) => [changeStatus(event.containerId)],
   'container.health-changed': (event) => [changeStatus(event.containerId)],
+  'container.memory-exhausted': (event) => [
+    { kind: 'fill', nodeId: memoryNodeId(event.containerId) },
+    highlight(memoryNodeId(event.containerId), 'error'),
+  ],
   'container.exited': (event, machine) => [
     ...listPortParts(event.containerId, machine).map(disappear),
     ...showEnd(event.containerId, event.exitCode),

@@ -3,6 +3,7 @@ import type { Container, Machine } from '@/engine';
 import type { Box, MoreMarker, SceneGraph, SceneNode } from '../visualizer-types';
 import type { FullFocus, Scene } from './build-scene';
 import { describeStatus } from './describe-container';
+import { buildMemoryBar, hasMemoryLimit } from './memory-bar';
 import {
   containerNodeId,
   DAEMON_PROCESS_ID,
@@ -17,8 +18,8 @@ import { countOf } from './summary';
 /*
  * One Linux kernel at the bottom, and above it every process that runs on it. The processes
  * of a container are like those of the computer, only with a box around them. This is the
- * simple version: namespaces and cgroups get their own drawing in phase 9
- * (09-animation-spec.md, section 5).
+ * simple version: of the limits, only the memory has a bar. Namespaces and the CPU get their
+ * own drawing in phase 9 (09-animation-spec.md, section 5).
  */
 
 const KERNEL_BOX: Box = { x: 8, y: 616, width: 1184, height: 92 };
@@ -86,7 +87,8 @@ function buildContainer(
     height: CONTAINER_GRID.height,
   };
   const processes = listLastingProcesses(machine, container);
-  const drawnCount = processes.length > MOST_ROWS ? MOST_ROWS - 1 : processes.length;
+  const rowCount = hasMemoryLimit(container) ? MOST_ROWS - 1 : MOST_ROWS;
+  const drawnCount = processes.length > rowCount ? rowCount - 1 : processes.length;
   const nodes = processes.slice(0, drawnCount).map(({ pid, command }, row) => ({
     ...blankNode(processNodeId(container.id, pid), 'process', command),
     ...placeRow(box, row),
@@ -106,6 +108,10 @@ function buildContainer(
         detail: processes.length === 0 ? 'no process' : null,
       },
       ...nodes,
+      // The last row, so the processes above it can come and go.
+      ...(hasMemoryLimit(container)
+        ? [{ ...buildMemoryBar(machine, container), ...placeRow(box, MOST_ROWS - 1) }]
+        : []),
     ],
     markers:
       hiddenNodes.length === 0

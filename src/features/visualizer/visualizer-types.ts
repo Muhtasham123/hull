@@ -21,6 +21,7 @@ export type NodeKind =
   | 'registry'
   | 'internet'
   | 'process'
+  | 'memory'
   | 'kernel'
   | 'cluster-node';
 
@@ -47,6 +48,8 @@ export interface SceneNode extends Box {
   tone: StatusTone | null;
   /** How many plates an image is drawn with, one per layer. Null for other kinds. */
   layerCount: number | null;
+  /** How much of a bar is full, from 0 to 1. Null for other kinds. */
+  fullShare: number | null;
   parentId: string | null;
 }
 
