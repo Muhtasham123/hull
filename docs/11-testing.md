@@ -111,6 +111,7 @@ For each lab, check that **no task is done at the start** and that **every task 
 16. Module 1: all lessons in order, once with the mouse and once with only the keyboard, and each lab on a phone
 17. Module 2: the same as journey 16. In a small window, a shared layer and a new container show without scrolling
 18. Module 3, lessons 1 to 5: the same as journey 16. Ctrl+C is pressed with the keys, and on a phone with the button
+19. Module 3, lessons 6 to 9: the same as journey 16. With reduced motion, the memory bar says in words that it is full
 
 ```ts title="tests/e2e/accessibility.spec.ts"
 import AxeBuilder from '@axe-core/playwright';

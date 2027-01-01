@@ -20,6 +20,10 @@ export const LESSON_PATHS = [
   '/learn/containers/logs',
   '/learn/containers/ports',
   '/learn/containers/exec',
+  '/learn/containers/environment',
+  '/learn/containers/exit-codes',
+  '/learn/containers/limits-and-restarts',
+  '/learn/containers/files',
 ];
 
 /** The lesson page with its text, its machine view, its shell and its tasks. */

@@ -39,6 +39,8 @@ jobs:
             files: 'e2e.module-2\.'
           - part: module-3
             files: 'e2e.module-3\.'
+          - part: module-3b
+            files: 'e2e.module-3b\.'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
