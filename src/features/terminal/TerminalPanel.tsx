@@ -1,8 +1,10 @@
 import '@xterm/xterm/css/xterm.css';
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { Kbd } from '@/components/ui/Kbd';
 import { Panel } from '@/components/ui/Panel';
 import { loadTerminalFont, openTerminal } from './open-terminal';
+import type { OpenedTerminal } from './open-terminal';
 
 export interface TerminalPanelProps {
   /** A command that is typed already, waiting for Enter. */
@@ -14,6 +16,7 @@ export interface TerminalPanelProps {
 /** The shell: a real terminal screen, with the simulator behind it. */
 export function TerminalPanel({ firstLine, onInsert }: TerminalPanelProps) {
   const elementRef = useRef<HTMLDivElement>(null);
+  const terminalRef = useRef<OpenedTerminal>(null);
   const onInsertRef = useRef(onInsert);
   const [isLeaving, setIsLeaving] = useState(false);
 
@@ -22,12 +25,11 @@ export function TerminalPanel({ firstLine, onInsert }: TerminalPanelProps) {
   }, [onInsert]);
 
   useEffect(() => {
-    let close: (() => void) | null = null;
     let isGone = false;
     // xterm measures one letter when it opens, so the font has to be there first.
     void loadTerminalFont().then(() => {
       if (elementRef.current !== null && !isGone) {
-        close = openTerminal(elementRef.current, {
+        terminalRef.current = openTerminal(elementRef.current, {
           onLeavingChange: setIsLeaving,
           onInsert: () => onInsertRef.current?.(),
           firstLine: firstLine ?? null,
@@ -36,7 +38,8 @@ export function TerminalPanel({ firstLine, onInsert }: TerminalPanelProps) {
     });
     return () => {
       isGone = true;
-      close?.();
+      terminalRef.current?.close();
+      terminalRef.current = null;
     };
   }, [firstLine]);
 
@@ -46,13 +49,17 @@ export function TerminalPanel({ firstLine, onInsert }: TerminalPanelProps) {
       <div className="min-h-0 flex-1 bg-void py-2 pl-4 font-mono [font-variant-ligatures:none]">
         <div ref={elementRef} className="h-full" />
       </div>
-      <p className="border-t border-line px-4 py-1 text-small text-muted tall:py-2">
-        <Kbd name="Tab" /> completes a command. To leave the shell, press <Kbd name="Esc" />, then{' '}
-        <Kbd name="Tab" />.
-        <span aria-live="polite" className="text-text">
-          {isLeaving ? ' Now press Tab to leave the shell.' : ''}
-        </span>
-      </p>
+      <div className="flex items-center justify-between gap-4 border-t border-line py-1 pr-2 pl-4">
+        <p className="text-small text-muted">
+          <Kbd name="Tab" /> completes a command. To leave the shell, press <Kbd name="Esc" />, then{' '}
+          <Kbd name="Tab" />.
+          <span aria-live="polite" className="text-text">
+            {isLeaving ? ' Now press Tab to leave the shell.' : ''}
+          </span>
+        </p>
+        {/* The keyboard of a phone has no Ctrl. */}
+        <Button label="Ctrl+C" onPress={() => terminalRef.current?.pressInterrupt()} />
+      </div>
     </Panel>
   );
 }

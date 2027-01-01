@@ -15,6 +15,8 @@ import { readTerminalLook } from './terminal-theme';
 /** Times the height of the font itself, which is already a third more than its size. */
 const LINE_HEIGHT = 1.1;
 const KEPT_ROWS = 5000;
+/** What a terminal sends for Ctrl+C. */
+const INTERRUPT_KEY = '\u0003';
 /** Pasted text then arrives between two marks, so it can be told from typed text. */
 const MARK_PASTED_TEXT = '\u001b[?2004h';
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
@@ -50,8 +52,15 @@ async function loadRareLetters(fontFamily: string): Promise<void> {
   await Promise.allSettled(parts.map((part) => part.load()));
 }
 
-/** Opens a terminal in the element. The returned function takes it away again. */
-export function openTerminal(element: HTMLElement, options: TerminalOptions): () => void {
+export interface OpenedTerminal {
+  /** Does what Ctrl+C does, for someone whose keyboard has no Ctrl. */
+  pressInterrupt: () => void;
+  /** Takes the terminal away again. */
+  close: () => void;
+}
+
+/** Opens a terminal in the element. */
+export function openTerminal(element: HTMLElement, options: TerminalOptions): OpenedTerminal {
   const look = readTerminalLook(element);
   const terminal = new Terminal({
     ...look,
@@ -116,12 +125,18 @@ export function openTerminal(element: HTMLElement, options: TerminalOptions): ()
     }
   });
 
-  return () => {
-    observer.disconnect();
-    stopFollowingSettings();
-    stopInserting();
-    stopSession();
-    terminal.dispose();
+  return {
+    pressInterrupt: () => {
+      terminal.focus();
+      session.handleData(INTERRUPT_KEY);
+    },
+    close: () => {
+      observer.disconnect();
+      stopFollowingSettings();
+      stopInserting();
+      stopSession();
+      terminal.dispose();
+    },
   };
 }
 
