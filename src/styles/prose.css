@@ -63,10 +63,15 @@
 }
 
 .prose :not(pre) > code {
+  /* Moves to the next row as a whole. A browser would break an option such as -a after its dash. */
+  display: inline-block;
+  max-width: 100%;
   padding: 0.1em 0.35em;
   background: var(--color-raised);
   font-family: var(--font-mono);
   font-size: 0.9em;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
   /* Without this, the font draws -- as one dash and -> as an arrow. Nobody can type those. */
   font-variant-ligatures: none;
 }
