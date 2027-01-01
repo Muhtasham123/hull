@@ -471,6 +471,8 @@ export type TraceEvent =
       to: PacketEnd;
       label: string;
       isDelivered: boolean;
+      /** The published port of the student's computer that it goes through, if any. */
+      throughPort: number | null;
     };
 
 export type PacketEnd =
@@ -1342,7 +1344,7 @@ Failure points: name in use before step 4 (exit 125); port in use after step 4, 
 
 ### `curl localhost:8080` on the host
 
-1. `trace.packet` from host to container, with the published port in the label. 2. The behaviour decides the reply. 3. `trace.packet` back. 4. `container.logged` with an access log line. If nothing is published: `curl: (7) Failed to connect to localhost port 8080 after 0 ms: Couldn't connect to server`, exit code 7.
+1. `trace.packet` from host to container, with the published port in the label. 2. The behaviour decides the reply. 3. `trace.packet` back. 4. `container.logged` with an access log line. If nothing is published: `curl: (7) Failed to connect to localhost port 8080 after 0 ms: Couldn't connect to server`, exit code 7, and one `trace.packet` from host to host that is not delivered: the request never leaves the computer. If the port is published but no program waits behind it, as with `-p 8081:8080` on nginx, the packet goes in and comes back as `refused`, and curl prints `curl: (56) Recv failure: Connection reset by peer`, exit code 56. Real curl prints that or `curl: (52) Empty reply from server`, depending on which side is faster; the simulator always prints the first, which was recorded more often ([21-starts-loops-and-ports.md](real-output/21-starts-loops-and-ports.md)).
 
 ### `ping cache` or `curl http://cache` inside a container
 

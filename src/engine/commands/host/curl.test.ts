@@ -1,5 +1,7 @@
 import { findBashStep, findRecordedBlock, readRecordedBlocks } from '../../../../tests/real-output';
+import type { RecordedBlock } from '../../../../tests/real-output';
 import { LineSession } from '../../testing/line-session';
+import type { CommandPlan } from '../../types/plan';
 
 const SHELLS = '05-shells.md';
 /** The bash session asked for the page at 21:22:58 on 27 December 2026. */
@@ -188,3 +190,73 @@ describe('curl on the host', () => {
     expect(piped.text).toMatch(/^This simulator does not support `curl localhost:8080`/);
   });
 });
+
+describe('curl to a published port', () => {
+  const RECORDED = readRecordedBlocks('21-starts-loops-and-ports.md');
+
+  /** "-sS" in the recording only hides the progress meter, which a terminal does not show. */
+  function recordedRuns(start: string, command: string): RecordedBlock[] {
+    const first = RECORDED.findLastIndex((block) => block.command === start);
+    const after = RECORDED.slice(first + 1);
+    const end = after.findIndex((block) => block.command.startsWith('docker run'));
+    return after
+      .slice(0, end)
+      .filter((block) => block.command === `docker exec hosttool ${command}`);
+  }
+
+  it.each([
+    ['docker run -d --name wrong -p 8081:8080 nginx:alpine', 'localhost:8081'],
+    ['docker run -d --name idle -p 8083:80 alpine sleep 1000', 'localhost:8083'],
+  ])('prints what real curl printed when nothing waits inside: %s', (start, address) => {
+    const session = new LineSession();
+    session.run(start);
+    const { text, exitCode } = session.run(`curl ${address}`);
+    const recorded = recordedRuns(start, `curl -sS ${address}`);
+    expect(recorded.map(({ lines }) => `${lines.join('\n')}\n`)).toContain(text);
+    expect(exitCode).toBe(56);
+    expect(session.run(`curl -s ${address}`).text).toBe('');
+    expect(session.run(`curl -I ${address}`).text).toBe(text);
+  });
+
+  it('shows the way of the request: in through the port, and back refused', () => {
+    const session = new LineSession();
+    session.run('docker run -d --name wrong -p 8081:8080 nginx:alpine');
+    const { plan } = session.run('curl localhost:8081');
+    expect(packetsOf(plan)).toEqual([
+      { from: 'host', to: 'container', label: 'port 8081', isDelivered: true, throughPort: 8081 },
+      { from: 'container', to: 'host', label: 'refused', isDelivered: true, throughPort: 8081 },
+    ]);
+  });
+
+  it('shows that a request to a port nobody published stays on the computer', () => {
+    const session = new LineSession();
+    session.run('docker run -d --name web nginx:alpine');
+    const { plan, exitCode } = session.run('curl localhost:80');
+    expect(exitCode).toBe(7);
+    expect(packetsOf(plan)).toEqual([
+      { from: 'host', to: 'host', label: 'port 80', isDelivered: false, throughPort: null },
+    ]);
+  });
+
+  it('works when the two numbers are right', () => {
+    const session = new LineSession();
+    session.run('docker run -d --name web -p 8081:80 nginx:alpine');
+    session.wait(1000);
+    const { plan, text } = session.run('curl localhost:8081');
+    expect(text).toContain('Welcome to nginx!');
+    expect(packetsOf(plan).map(({ throughPort }) => throughPort)).toEqual([8081, 8081]);
+  });
+});
+
+function packetsOf(plan: CommandPlan) {
+  return plan.steps
+    .flatMap((step) => step.events)
+    .filter((event) => event.type === 'trace.packet')
+    .map(({ from, to, label, isDelivered, throughPort }) => ({
+      from: from.kind,
+      to: to.kind,
+      label,
+      isDelivered,
+      throughPort,
+    }));
+}

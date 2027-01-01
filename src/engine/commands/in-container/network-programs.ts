@@ -1,9 +1,9 @@
 import { findPeer, lookUpName } from '../../behaviours/container-network';
 import type { Peer } from '../../behaviours/container-network';
-import { runsDefaultCommand } from '../../behaviours/main-process';
+import { findListener } from '../../behaviours/listening-ports';
 import { answerRequest } from '../../behaviours/web-server';
 import type { HttpAnswer, HttpRequest } from '../../behaviours/web-server';
-import type { Container, Image } from '../../types/machine';
+import type { Container } from '../../types/machine';
 import type { MachineEvent } from '../../types/events';
 import { readCurlUrl } from '../host/curl';
 import { planShellResult, ShellOutput } from '../shell-output';
@@ -24,7 +24,6 @@ const PING_PEER_MICROSECONDS = [10_422, 129];
 const PING_INTERVAL_MS = 1000;
 /** Docker's DNS server, as nslookup names it on a user network. */
 const DOCKER_DNS = '127.0.0.11';
-const HTTP_PORT = 80;
 /** The User-Agent of BusyBox wget, as nginx logged it. */
 const WGET_AGENT = 'Wget';
 
@@ -217,30 +216,6 @@ export function askServer(
   return { kind: 'answered', http: answer, events };
 }
 
-/** What answers on a port of the container. Without a server, the connection is refused. */
-function findListener(
-  container: Container,
-  image: Image,
-  port: number,
-): 'web-server' | 'other-server' | 'nothing' {
-  if (image.behaviourId === 'interactive-shell' || runsShellOrWaits(container, image)) {
-    return 'nothing';
-  }
-  if (!runsDefaultCommand(container, image)) {
-    return 'other-server';
-  }
-  if (image.behaviourId === 'web-server') {
-    return port === HTTP_PORT ? 'web-server' : 'nothing';
-  }
-  return image.config.exposedPorts.includes(`${String(port)}/tcp`) ? 'other-server' : 'nothing';
-}
-
-/** "docker run -dit nginx bash" runs a shell instead of the image's server. */
-function runsShellOrWaits(container: Container, image: Image): boolean {
-  const [program = ''] = container.command.slice(image.config.entrypoint.length);
-  return ['sh', 'bash', 'sleep', 'tail'].includes(program.split('/').pop() ?? '');
-}
-
 /** A lookup of Docker's DNS for a name; none for an address or localhost. */
 export function lookupEvents(context: ProgramContext, host: string): MachineEvent[] {
   if (host === 'localhost' || /^[\d.]+$/.test(host)) {
@@ -267,6 +242,7 @@ export function packetEvents(from: Container, to: Container, label: string): Mac
       to: { kind: 'container', containerId: to.id },
       label,
       isDelivered: true,
+      throughPort: null,
     },
     {
       type: 'trace.packet',
@@ -274,6 +250,7 @@ export function packetEvents(from: Container, to: Container, label: string): Mac
       to: { kind: 'container', containerId: from.id },
       label: 'reply',
       isDelivered: true,
+      throughPort: null,
     },
   ];
 }

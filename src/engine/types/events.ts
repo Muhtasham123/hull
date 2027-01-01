@@ -125,6 +125,8 @@ export type TraceEvent =
       to: PacketEnd;
       label: string;
       isDelivered: boolean;
+      /** The published port of the student's computer that it goes through, if any. */
+      throughPort: number | null;
     };
 
 export type PacketEnd =

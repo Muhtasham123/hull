@@ -1,8 +1,10 @@
+import { findListener } from '../../behaviours/listening-ports';
 import { answerRequest } from '../../behaviours/web-server';
 import type { HttpAnswer, HttpRequest } from '../../behaviours/web-server';
 import { findPortHolder } from '../../state/selectors';
 import type { ShellCommand, ShellCommandContext } from '../../types/command';
-import type { Container, Machine } from '../../types/machine';
+import type { MachineEvent } from '../../types/events';
+import type { Container, Machine, PublishedPort } from '../../types/machine';
 import type { CommandPlan } from '../../types/plan';
 import { planUnsupported } from '../docker/errors';
 import { planShellResult, ShellOutput } from '../shell-output';
@@ -67,6 +69,17 @@ function planCurl(words: readonly string[], context: ShellCommandContext): Comma
     return finish(context, options, {
       error: `curl: (7) Failed to connect to ${target.host} port ${String(target.port)} after 0 ms: Couldn't connect to server`,
       exitCode: 7,
+      // Nothing waits behind this port, so the request never leaves the computer.
+      events: [
+        {
+          type: 'trace.packet',
+          from: { kind: 'host' },
+          to: { kind: 'host' },
+          label: `port ${String(target.port)}`,
+          isDelivered: false,
+          throughPort: null,
+        },
+      ],
     });
   }
   return planRequest(context, options, target, holder, typed);
@@ -134,7 +147,7 @@ export function readCurlUrl(url: string): Target | null {
 function finish(
   context: ShellCommandContext,
   options: CurlOptions,
-  failure: { error: string; exitCode: number },
+  failure: { error: string; exitCode: number; narration?: string; events?: MachineEvent[] },
 ): CommandPlan {
   const output = new ShellOutput();
   // "-s" hides curl's own error messages too.
@@ -145,7 +158,8 @@ function finish(
     output,
     exitCode: failure.exitCode,
     title: 'Try to connect',
-    narration: 'curl could not reach a web server there.',
+    narration: failure.narration ?? 'curl could not reach a web server there.',
+    events: failure.events ?? [],
   });
 }
 
@@ -163,9 +177,16 @@ function planRequest(
   if (
     holder.status !== 'running' ||
     image === undefined ||
-    port?.containerPort !== HTTP_PORT ||
+    port === undefined ||
     gateway === null
   ) {
+    return planUnsupported(machine, typed);
+  }
+  const listener = findListener(holder, image, port.containerPort);
+  if (listener === 'nothing') {
+    return finish(context, options, refusedInside(holder, port));
+  }
+  if (listener === 'other-server') {
     return planUnsupported(machine, typed);
   }
   const request: HttpRequest = {
@@ -195,6 +216,7 @@ function planRequest(
         to: { kind: 'container', containerId: holder.id },
         label: `${request.method} ${request.path} (port ${String(target.port)})`,
         isDelivered: true,
+        throughPort: target.port,
       },
       {
         type: 'trace.packet',
@@ -202,11 +224,33 @@ function planRequest(
         to: { kind: 'host' },
         label: answer.headLines[0]?.replace('HTTP/1.1 ', '') ?? '',
         isDelivered: true,
+        throughPort: target.port,
       },
       // The order of section 7 of docs/08-simulator-spec.md: there, back, then the log.
       { type: 'container.logged', containerId: holder.id, lines: answer.logs },
     ],
   });
+}
+
+/**
+ * Docker takes the connection on the published port, finds nobody behind it and closes it.
+ * Real curl then prints this line or "(52) Empty reply from server", depending on which
+ * side is faster. Both are in docs/real-output/21-starts-loops-and-ports.md, this one more often.
+ */
+function refusedInside(holder: Container, port: PublishedPort) {
+  const host = { kind: 'host' as const };
+  const container = { kind: 'container' as const, containerId: holder.id };
+  const packet = { type: 'trace.packet' as const, isDelivered: true, throughPort: port.hostPort };
+  const inside = String(port.containerPort);
+  return {
+    error: 'curl: (56) Recv failure: Connection reset by peer',
+    exitCode: 56,
+    narration: `Docker forwards the request to port ${inside} of ${holder.name}, but no program waits there.`,
+    events: [
+      { ...packet, from: host, to: container, label: `port ${String(port.hostPort)}` },
+      { ...packet, from: container, to: host, label: 'refused' },
+    ],
+  };
 }
 
 export function curlResponseText(answer: HttpAnswer, options: CurlOptions): string {

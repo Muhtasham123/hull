@@ -365,6 +365,7 @@ describe('trace events', () => {
         to: { kind: 'internet' },
         label: 'GET',
         isDelivered: true,
+        throughPort: null,
       },
     ];
     const next = applyEvents(machine, traces);
