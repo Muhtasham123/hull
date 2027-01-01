@@ -23,6 +23,7 @@ export function buildMemoryBar(machine: Machine, container: Container): SceneNod
     fullShare: share,
     tone: container.isOomKilled ? 'error' : 'active',
     parentId: containerNodeId(container.id),
+    ownerName: container.name,
   };
 }
 

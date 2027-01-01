@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MachinePicture } from './MachinePicture';
 import { ObjectList } from './ObjectList';
 import { buildScene } from './scenes/build-scene';
+import { KERNEL_SCENE } from './scenes/kernel-scene';
 import { LAYERS_SCENE } from './scenes/layers-scene';
 import { OVERVIEW_SCENE } from './scenes/overview-scene';
 import { blankNode } from './scenes/scene-parts';
@@ -98,6 +99,23 @@ describe('ObjectList', () => {
     expect(
       within(list).getByRole('button', { name: '+2 more: web-13, web-14' }),
     ).toBeInTheDocument();
+  });
+
+  it('says which container a memory bar belongs to', () => {
+    const machine = machineAfter(
+      'docker run -d --name small --memory 64m nginx',
+      'docker run -d --name large --memory 128m nginx',
+    );
+    render(
+      <ObjectList graph={buildScene(machine, KERNEL_SCENE)} selectedId={null} onSelect={vi.fn()} />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: /^bar for memory of small, .+ \/ 64MiB$/ }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: /^bar for memory of large, .+ \/ 128MiB$/ }),
+    ).toBeVisible();
   });
 
   it('selects with the keyboard', async () => {

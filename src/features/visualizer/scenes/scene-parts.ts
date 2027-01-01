@@ -20,5 +20,6 @@ export function blankNode(id: string, kind: NodeKind, label: string): SceneNode 
     width: 0,
     height: 0,
     parentId: null,
+    ownerName: null,
   };
 }

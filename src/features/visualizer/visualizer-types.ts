@@ -51,6 +51,11 @@ export interface SceneNode extends Box {
   /** How much of a bar is full, from 0 to 1. Null for other kinds. */
   fullShare: number | null;
   parentId: string | null;
+  /**
+   * The name of the object this one is a part of, for a screen reader. Eyes see it from the
+   * place in the picture. Null when the label says enough.
+   */
+  ownerName: string | null;
 }
 
 export interface SceneEdge {
