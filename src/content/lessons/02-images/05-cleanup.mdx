@@ -84,7 +84,7 @@ stays. `docker rmi` takes a name away first, and deletes the image only when no 
 
 ### Images without a name
 
-In the lesson before, you moved a name from one image to another. What if that was its only name?
+In the previous lesson, you moved a name from one image to another. What if that was its only name?
 Then the image has none. `docker images` does not list it, but with `-a` it does:
 
 <CommandBlock command="docker images -a" />
@@ -156,7 +156,7 @@ Now try to remove its image:
 Read the end first: `container … is using its referenced image`. The container `trial` is stopped,
 but you could start it again, and then it needs its image. So Docker protects the image.
 
-In the middle stands `must be forced`. That sounds like advice, but it is only a possibility. The
+In the middle is `must be forced`. That sounds like advice, but it is only a possibility. The
 option `-f` tells Docker to remove the image although a container needs it. You would still have the
 container, without the image it was made from. And you would not have asked what the container was
 for. This simulated shell does not do it.

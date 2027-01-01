@@ -73,7 +73,7 @@ the disk really holds.
 
 ### The mark U
 
-Above the table, on the right, stands what the mark means: `U  In Use`. The image `hello-world` has
+Above the table, on the right, the shell explains the mark: `U  In Use`. The image `hello-world` has
 it, although no program is running. Its container has stopped, but it still exists, and it still
 needs its image. You will meet this again when you remove images.
 
@@ -91,10 +91,10 @@ it:
   ]}
 />
 
-- `REPOSITORY` and `TAG` are the two halves of the name that now stands under `IMAGE`.
+- `REPOSITORY` and `TAG` are the two halves of the name that is now under `IMAGE`.
 - `CREATED` is when the image was made, not when you pulled it.
-- `SIZE` is one number. Older versions most often count only the unpacked files there, so theirs is
-  smaller.
+- `SIZE` is the same number as `DISK USAGE`: the packed and the unpacked files together. Many older
+  setups do not keep the packed files. They show a smaller number for the same image.
 
 There is no `U` in this table. If your own Docker prints it, nothing is wrong. You have an older
 version.
@@ -165,7 +165,7 @@ Then read one image:
 <CommandBlock command="docker inspect redis:alpine" isLocal />
 
 The answer can have more lines than here, and they can come in another order. In PowerShell on
-Windows there is no `grep`. Use `Select-String tcp` in its place:
+Windows there is no `grep`. Use `Select-String tcp` instead:
 
 <CommandBlock command="docker inspect redis:alpine | Select-String tcp" isLocal />
 

@@ -222,7 +222,8 @@ function describeLayer(layer: ImageLayer, holders: readonly Image[]): ObjectDeta
   return {
     kind: 'Layer',
     name: shortDigest(layer.digest),
-    explanation: 'The files that one build step added. It never changes, so images can share it.',
+    explanation:
+      'What one build step changed: files it added, changed or removed. A layer never changes, so images can share it.',
     facts: [
       { name: 'Made by', value: layer.createdBy },
       { name: 'Size', value: formatDecimalSize(layer.sizeBytes) },

@@ -17,13 +17,13 @@ Docker avoids that. It does not store an image as one big file.
 
 ## The idea
 
-An <Term id="image">image</Term> is a stack of layers. A <Term id="layer">layer</Term> holds the
-files that one step of making the image added or changed. The first step lies at the bottom, and
-each later step lies on top.
+An <Term id="image">image</Term> is a stack of layers. A <Term id="layer">layer</Term> holds
+what one step of making the image changed: the files it added or changed, and a note of the files
+it removed. The first step lies at the bottom, and each later step lies on top.
 
-Think of clear plastic sheets with a drawing on each. Lay them on each other and look from above,
-and you see one picture. In the same way, a container sees all layers together as one set of files.
-The comparison stops there: you cannot pull a sheet out of the middle of an image.
+Think of clear plastic sheets with a drawing on each. Lay them on top of each other, look from
+above, and you see one picture. In the same way, a container sees all layers together as one set of
+files. The comparison stops there: you cannot pull a sheet out of the middle of an image.
 
 A layer never changes. So two images can use the same one, and Docker stores it once.
 
@@ -49,7 +49,7 @@ image that uses it, `alpine:3.24`. On a phone, move the picture sideways to see 
 
 ### Read the download
 
-Scroll up in the shell to the answer of the second pull. In the middle stands this line:
+Scroll up in the shell to the answer of the second pull. In the middle is this line:
 
 <Output lines={["881fc932939e: Already exists"]} />
 
@@ -116,7 +116,7 @@ it gets one thin layer of its own, the <Term id="writable-layer">writable layer<
 
 <CommandBlock command="docker run --name sheet alpine:3.24 touch /note.txt" />
 
-In the picture, the container `sheet` now stands on its image. It shows `1 change`: the file that
+In the picture, the container `sheet` is now on top of its image. It shows `1 change`: the file that
 `touch` made is in its writable layer. The plate below did not change.
 
 ## Break it
@@ -154,7 +154,7 @@ Pull the same two images with your own Docker:
 
 What you see depends on the day:
 
-- **The numbers and versions** are other ones, because the makers of these images update them often.
+- **Your numbers and versions** will be different, because the makers of these images update them often.
 - **The two images may share nothing.** `nginx:alpine` moves to a newer Alpine from time to time.
   The last line of its history shows which version it is built on. Pull `alpine` with that version,
   and look for `Already exists`.
