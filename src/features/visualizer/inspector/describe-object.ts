@@ -6,7 +6,12 @@ import {
   listListeningPorts,
 } from '@/engine';
 import type { Container, Image, ImageLayer, Machine, Mount, PublishedPort } from '@/engine';
-import { describeStatus, formatPort, listOpenPorts } from '../scenes/describe-container';
+import {
+  describeChanges,
+  describeStatus,
+  formatPort,
+  listOpenPorts,
+} from '../scenes/describe-container';
 import { NO_NAME } from '../scenes/image-tile';
 import { buildMemoryBar, hasMemoryLimit } from '../scenes/memory-bar';
 import {
@@ -28,7 +33,6 @@ import {
   volumeNodeId,
   writableLayerNodeId,
 } from '../scenes/object-ids';
-import { countOf } from '../scenes/summary';
 
 /*
  * What the inspector says about an object. The facts come from the machine, never from the
@@ -226,13 +230,12 @@ function describeContainerObject(nodeId: string, machine: Machine): ObjectDetail
   if (owner === undefined) {
     return null;
   }
-  const changes = countOf(Object.keys(owner.writableLayer).length, 'changed file');
   return {
     kind: 'Writable layer',
     name: owner.name,
     explanation:
       'Everything this container writes goes here. It is deleted together with the container.',
-    facts: [{ name: 'Contents', value: changes }],
+    facts: [{ name: 'Contents', value: describeChanges(owner) }],
   };
 }
 

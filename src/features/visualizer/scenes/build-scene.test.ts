@@ -263,7 +263,7 @@ describe('the layers scene', () => {
     const layer = nodeOf(graph, 'writable layer');
 
     expect(listNodeTexts(layer).map(({ text }) => text)).toEqual(['writable layer']);
-    expect(nodeOf(graph, 'web').detail).toBe('10 changes');
+    expect(nodeOf(graph, 'web').detail).toBe('14 changes');
   });
 
   it('counts one new file as one change, as docker diff does', () => {

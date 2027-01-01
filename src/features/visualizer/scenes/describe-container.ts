@@ -1,5 +1,7 @@
+import { listChanges } from '@/engine';
 import type { Container, PublishedPort } from '@/engine';
 import type { StatusTone } from '../visualizer-types';
+import { countOf } from './summary';
 
 /** The status of a container in words, and the color of its strip. */
 export function describeStatus(container: Container): { status: string; tone: StatusTone } {
@@ -44,4 +46,12 @@ export function listOpenPorts(container: Container): readonly PublishedPort[] {
 /** "8080:80": the port of this computer, then the port inside, as "-p" takes them. */
 export function formatPort(port: PublishedPort): string {
   return `${String(port.hostPort)}:${String(port.containerPort)}`;
+}
+
+/** As many as "docker diff" lists, with the directories that hold a change. */
+export function describeChanges(container: Container): string {
+  const paths = Object.keys(container.writableLayer).filter((path) => path !== '/');
+  // Null when the recordings do not say whether the image has one of the files.
+  const count = listChanges(container)?.length ?? paths.length;
+  return count === 0 ? 'no changes' : countOf(count, 'change');
 }

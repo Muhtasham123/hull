@@ -2,7 +2,7 @@ import { formatDecimalSize } from '@/engine';
 import type { Container, Image, ImageLayer, Machine } from '@/engine';
 import type { Box, MoreMarker, SceneEdge, SceneGraph, SceneNode } from '../visualizer-types';
 import type { FullFocus, Scene } from './build-scene';
-import { describeStatus } from './describe-container';
+import { describeChanges, describeStatus } from './describe-container';
 import { imageTile, NO_NAME } from './image-tile';
 import type { IncomingImage, IncomingLayer } from './incoming-image';
 import { containerNodeId, imageNodeId, layerNodeId, writableLayerNodeId } from './object-ids';
@@ -251,13 +251,11 @@ function containerNodes(container: Container, slot: number): SceneNode[] {
   const x = CONTAINER_ROW.x + slot * CONTAINER_ROW.stepX;
   const { y, width, height } = CONTAINER_ROW;
   const id = containerNodeId(container.id);
-  // The top directory changes with every file in it, and "docker diff" does not list it.
-  const changedCount = Object.keys(container.writableLayer).filter((path) => path !== '/').length;
   return [
     {
       ...blankNode(id, 'container', container.name),
       ...describeStatus(container),
-      detail: changedCount === 0 ? 'no changes' : countOf(changedCount, 'change'),
+      detail: describeChanges(container),
       ...{ x, y, width, height },
     },
     {
