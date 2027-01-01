@@ -26,3 +26,20 @@ describe('the picture of "Settings through variables"', () => {
     expect(containerIn(await draw(student, 'overview'), 'db')?.status).toBe('running');
   });
 });
+
+describe('the picture of "Exit codes and debugging"', () => {
+  it('shows the state that each step of the lesson names', async () => {
+    const student = await Student.openLesson('containers/exit-codes');
+    student.run('docker run -d --name job alpine cat /list.txt');
+    student.run('docker run -d --name greet alpine ehco hi');
+    student.run('docker run -d --name nap alpine sleep 600');
+    student.run('docker kill nap');
+    const graph = await draw(student, 'overview');
+
+    expect(['job', 'greet', 'nap'].map((name) => containerIn(graph, name)?.status)).toEqual([
+      'exited (1)',
+      'created',
+      'exited (137)',
+    ]);
+  });
+});
