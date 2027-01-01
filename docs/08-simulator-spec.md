@@ -164,6 +164,8 @@ export type SimulatedPackage = 'curl' | 'iputils-ping';
 export interface PlannedExit {
   atMs: number;
   exitCode: number;
+  /** Set when the kernel ends it then, because the container's memory is full. */
+  isOutOfMemory?: boolean;
 }
 
 export interface Container {
@@ -184,6 +186,8 @@ export interface Container {
   createdAtMs: number;
   startedAtMs: number | null;
   finishedAtMs: number | null;
+  /** The kernel ended one of its programs for using too much memory, since its last start. */
+  isOomKilled: boolean;
   /** When and how the main process will end by itself. Null when it runs until stopped. */
   plannedExit: PlannedExit | null;
   /** When an endless loop that is the main process starts its next round. Null without one. */
@@ -391,6 +395,8 @@ export type StateEvent =
     }
   | { type: 'container.paused'; containerId: string }
   | { type: 'container.unpaused'; containerId: string }
+  /** A program wanted more memory than the container may use, so the kernel ended it. */
+  | { type: 'container.memory-exhausted'; containerId: string }
   | { type: 'container.exited'; containerId: string; atMs: number; exitCode: number }
   /**
    * Docker could not start the main process, so the container never ran and its status stays
@@ -1433,9 +1439,13 @@ The commands above are built, but these parts of them are not. Each one gives th
 | `ping` inside a container | A run without `-c`, a count other than 1 or 2, and addresses that no container has |
 | `which` inside a container | All of it |
 | `uname` | `-p`, `-i`, long options such as `--all`, and wrong options |
-| `sh -c` and `bash -c` | Pipes, redirection and `$(...)` inside the quotes |
+| `sh -c` and `bash -c` | Pipes, `<` and `$(...)` inside the quotes, `>` after a command that prints and never ends, and a path through a file, as in `> /etc/passwd/x` |
 | Any shell | The shell's own language: `for`, `while`, `until`, `if`, `case`, `time`, `{ }` and the like. The one exception is an endless loop as the main process of a container, described below |
-| `>` and `>>` | A file the user may not write. A missing folder, or a folder in place of the file, gives the recorded error in bash, and is not supported in `sh` |
+| `>` and `>>` | A file the user may not write. A missing folder, or a folder in place of the file, gives the recorded error in bash and inside `sh -c`, and is not supported in a typed `sh` |
+| A program given as a path | A path in a folder the simulator knows only in part, such as `/etc/nosuch`, and one through a file, such as `/etc/passwd/x`. In a typed shell, a path that leads to no program |
+| Filling the memory with `tail /dev/zero` | Without `--memory`, with swap that has no limit, in `ubuntu:latest`, in a typed shell, and where a bash waits for it |
+| Options after the image name | `redis` and, with a password, `postgres` hand them to their server. In `nginx:alpine`, anything but one letter |
+| nginx settings | Valid settings that change the site, such as another port, another folder or `proxy_pass`. They are named, and nginx does not start |
 | `export` inside a container | `-p`, `-n`, a name that has no value yet, `PWD`, `OLDPWD`, `SHLVL`, and a `PATH` that loses a folder |
 | Any shell | A variable for one command only, such as `X=5 env`, and `unset` |
 | `cd` | `cd -` |
@@ -1465,7 +1475,7 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 
 ### Inside a container
 
-`ls cd pwd cat echo mkdir touch rm env export whoami hostname uname id ps top ping curl wget nslookup ip apt-get apk sleep exit`, plus `psql`, `redis-cli`, `node` and `python` with a few fixed answers in images that have them. A command missing from the image fails, because `curl: not found` in a slim image is a lesson in itself.
+`ls cd pwd cat echo mkdir touch rm env printenv export whoami hostname uname id ps top ping curl wget nslookup ip apt-get apk sleep exit`, plus `psql`, `redis-cli`, `node` and `python` with a few fixed answers in images that have them. A command missing from the image fails, because `curl: not found` in a slim image is a lesson in itself.
 
 **Variables.** A shell adds `PWD`, `SHLVL` and, after the first `cd`, `OLDPWD` to the variables Docker gave it, and prints them in the order of its own table. `NAME=value`, `export` and `cd` work in a typed shell and inside `sh -c`. They last as long as that shell. The texts are in `docs/real-output/18-container-shells.md`.
 
@@ -1475,7 +1485,17 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 
 **`ps`, `top` and `ip`** print the layout recorded in `docs/real-output/15-processes-and-addresses.md` for each image. Process IDs, users, start times and addresses come from the machine. Memory, load and the up time are fixed recorded examples. `top` in a terminal goes on until `q` or Ctrl+C.
 
-**An endless loop.** `docker run alpine sh -c "while true; do echo tick; sleep 1; done"` works, also with `while :` and with `bash -c`, so that `docker logs -f` has something to follow. The loop must be the whole line and the main process of its container. Its body is a list of plain commands that wait at least a second together, without `break`, `continue`, `exit`, pipes, redirection or anything that changes the shell, such as `cd`. Any other loop says that it is not supported. The engine plans one round at a time: `Container.nextRoundAtMs` says when the next one starts, and `planElapsedTime` plans it then. A round lasts as long as its `sleep` commands; the recorded ones took up to half a second longer. Only the newest 1000 log lines of a loop are kept, and after a long absence only the last 300 rounds are played. The recording is in `docs/real-output/21-starts-loops-and-ports.md`.
+**An endless loop.** `docker run alpine sh -c "while true; do echo tick; sleep 1; done"` works, also with `while :` and with `bash -c`, so that `docker logs -f` has something to follow. The loop must be the whole line and the main process of its container. Its body is a list of plain commands that wait at least a second together, without `break`, `continue`, `exit`, pipes or anything that changes the shell, such as `cd`. Any other loop says that it is not supported. The engine plans one round at a time: `Container.nextRoundAtMs` says when the next one starts, and `planElapsedTime` plans it then. A round lasts as long as its `sleep` commands; the recorded ones took up to half a second longer. Only the newest 1000 log lines of a loop are kept, and after a long absence only the last 300 rounds are played. The recording is in `docs/real-output/21-starts-loops-and-ports.md`.
+
+**A program given as a path.** Linux does not search for it, so the path must lead to a file that may be run. `docker run alpine /etc` gives exit code 126 and `docker run alpine /nosuch` gives 127, and the container stays `Created`. Images with a start script, which are nginx, redis and postgres, differ: the script runs first, so the container did start, and the script prints the message. `src/engine/commands/in-container/start-scripts.ts` holds the words of each script. The variables of a program in such an image also pass through the script, which adds `PWD` and changes their order.
+
+**Redirection in `sh -c`.** `>`, `>>`, `2>` and `2>&1` work as in a typed line. The text is written when the command ends.
+
+**Running out of memory.** `tail /dev/zero` keeps all it reads, so it fills the memory. With `--memory`, the kernel ends it after 2 seconds: the event `container.memory-exhausted` sets `Container.isOomKilled`, and the exit code is 137. The next start clears the mark. When only a helper of the main process is ended, the container goes on or ends with another code, and is marked all the same. `docker kill` and a forced `docker stop` never set it.
+
+**nginx settings.** nginx reads its files at every start, in `src/engine/behaviours/nginx-config.ts`. A missing file, a directive that real nginx does not know and a mistake in the form give the recorded message in the log, and exit code 1. The files may be written in another way, as long as they give the same site: one server on port 80 with the pages of `/usr/share/nginx/html`. Every other valid setting is named in the "not supported" message.
+
+All four were recorded in `docs/real-output/22-memory-settings-and-paths.md`.
 
 **Screens that keep changing.** `docker stats` and `top` hold the terminal with a `live-view` attachment. The store calls `planWhileAttached` once a second, which returns the next screen when it is due: every 5 seconds for BusyBox `top`, every 3 for Ubuntu's, and every second for `docker stats`, which really draws twice a second. `top` goes through four recorded screens for the CPU and the load. The values of `docker stats` are fixed recorded examples, so only its list of containers changes. Texts, codes and exit codes are in `docs/real-output/19-live-screens.md`.
 

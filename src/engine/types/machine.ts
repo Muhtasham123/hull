@@ -155,6 +155,8 @@ export type SimulatedPackage = 'curl' | 'iputils-ping';
 export interface PlannedExit {
   atMs: number;
   exitCode: number;
+  /** Set when the kernel ends it then, because the container's memory is full. */
+  isOutOfMemory?: boolean;
 }
 
 export interface Container {
@@ -175,6 +177,8 @@ export interface Container {
   createdAtMs: number;
   startedAtMs: number | null;
   finishedAtMs: number | null;
+  /** The kernel ended one of its programs for using too much memory, since its last start. */
+  isOomKilled: boolean;
   /** When and how the main process will end by itself. Null when it runs until stopped. */
   plannedExit: PlannedExit | null;
   /** When an endless loop that is the main process starts its next round. Null without one. */

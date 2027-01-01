@@ -73,6 +73,7 @@ export function createTestContainer(image: Image, overrides: Partial<Container> 
     createdAtMs: TEST_NOW_MS,
     startedAtMs: null,
     finishedAtMs: null,
+    isOomKilled: false,
     plannedExit: null,
     nextRoundAtMs: null,
     env: {},

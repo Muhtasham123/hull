@@ -19,7 +19,7 @@ import { choosePorts } from './container-options';
  */
 
 /** 128 + 9, the number of SIGKILL. */
-const KILLED_EXIT_CODE = 137;
+export const KILLED_EXIT_CODE = 137;
 
 export function nameConflictMessage(name: string, holder: Container): string {
   return `Conflict. The container name "/${name}" is already in use by container "${holder.id}". You have to remove (or rename) that container to be able to reuse that name.`;
@@ -73,6 +73,7 @@ export function buildContainer(
     createdAtMs: nowMs,
     startedAtMs: null,
     finishedAtMs: null,
+    isOomKilled: false,
     plannedExit: null,
     nextRoundAtMs: null,
     env: mergeEnvironment(request.env, image.config.env),

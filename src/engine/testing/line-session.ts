@@ -59,8 +59,27 @@ export class LineSession {
       assertMachineIsValid(this.machine);
       this.nowMs += step.durationMs;
     }
-    const output = plan.steps.flatMap((step) => step.output);
-    return { plan, text: joinLines(output), lines: showOnScreen(output), exitCode: plan.exitCode };
+    const rest = this.waitForEnd(plan.attachment);
+    const output = [...plan.steps, ...(rest?.steps ?? [])].flatMap((step) => step.output);
+    const { exitCode } = rest ?? plan;
+    return { plan, text: joinLines(output), lines: showOnScreen(output), exitCode };
+  }
+
+  /** The prompt comes back when a container in the foreground ends by itself, as on the site. */
+  private waitForEnd(attachment: Attachment | null): CommandPlan | null {
+    if (attachment?.kind !== 'foreground-container') {
+      return null;
+    }
+    const [containerId = ''] = attachment.containerIds;
+    const plannedExit = this.machine.containers[containerId]?.plannedExit ?? null;
+    if (plannedExit === null) {
+      return null;
+    }
+    const plan = this.waitAttached(attachment, Math.max(0, plannedExit.atMs - this.nowMs));
+    plan?.steps.forEach((step) => {
+      this.play(step.events);
+    });
+    return plan;
   }
 
   /**

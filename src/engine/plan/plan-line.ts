@@ -4,10 +4,10 @@ import { joinLines } from '../commands/shell-output';
 import { addExitCodeStep } from './exit-code-step';
 import { createLine, PlanBuilder } from './plan-builder';
 import type { Machine } from '../types/machine';
-import type { Attachment, CommandPlan, OutputLine } from '../types/plan';
+import type { Attachment, CommandPlan } from '../types/plan';
 import { expandWords, expandWordToText } from '../shell/expansion';
 import type { ExpansionContext } from '../shell/expansion';
-import { fileDestinations, routeOutput } from '../shell/output-routing';
+import { fileDestinations, routeOutput, sortOutput } from '../shell/output-routing';
 import type { FileDestination, Routing } from '../shell/output-routing';
 import { usesKeywords } from '../shell/keywords';
 import { parseLine } from '../shell/parser';
@@ -238,16 +238,12 @@ class LineRunner {
   ): Map<FileDestination, string> {
     const files = new Map<FileDestination, string>();
     for (const step of plan.steps) {
-      const shown: OutputLine[] = [];
-      for (const line of step.output) {
-        const destination = line.stream === 'stdout' ? routing.stdout : routing.stderr;
-        if (destination.kind === 'terminal') {
-          shown.push(line);
-        } else if (destination.kind === 'capture' && sink !== null) {
-          sink.text += joinLines([line]);
-        } else if (destination.kind === 'file') {
-          files.set(destination, (files.get(destination) ?? '') + joinLines([line]));
-        }
+      const { shown, captured, written } = sortOutput(step.output, routing);
+      if (sink !== null) {
+        sink.text += joinLines(captured);
+      }
+      for (const { file, line } of written) {
+        files.set(file, (files.get(file) ?? '') + joinLines([line]));
       }
       this.builder.addStep({ ...step, output: shown });
     }

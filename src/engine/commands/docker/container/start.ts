@@ -1,8 +1,9 @@
 import { PlanBuilder } from '../../../plan/plan-builder';
 import type { CommandContext, CommandDefinition } from '../../../types/command';
 import type { Container } from '../../../types/machine';
+import type { Attachment } from '../../../types/plan';
 import { isContainerUp, lookUpContainer } from '../../../state/selectors';
-import { addStartSteps } from './container-start';
+import { addStartSteps, foregroundOf } from './container-start';
 import type { ContainerOutcome } from './each-container';
 import { noSuchContainer, planEachContainer } from './each-container';
 
@@ -25,12 +26,14 @@ export const startCommand: CommandDefinition = {
       );
     }
     let exitCode = 0;
+    let attachment: Attachment | null = null;
     const plan = planEachContainer(
       parsed.arguments,
       context,
       (builder, container, typed) => {
         const outcome = startOne(builder, container, typed, context, isAttached);
         exitCode = outcome.exitCode;
+        attachment = outcome.attachment ?? null;
         return outcome.result;
       },
       {
@@ -41,7 +44,9 @@ export const startCommand: CommandDefinition = {
           : { describeFailures: (names) => `failed to start containers: ${names.join(', ')}` }),
       },
     );
-    return isAttached && plan.exitCode === 0 ? { ...plan, exitCode } : plan;
+    return isAttached && plan.exitCode === 0
+      ? { ...plan, exitCode: attachment === null ? exitCode : 0, attachment }
+      : plan;
   },
 };
 
@@ -56,6 +61,13 @@ function findRestarting(typedNames: readonly string[], context: CommandContext):
   return null;
 }
 
+interface StartOutcome {
+  result: ContainerOutcome;
+  exitCode: number;
+  /** With -a, a container that goes on running keeps the terminal, as with "docker run". */
+  attachment?: Attachment;
+}
+
 /** Starting a running container changes nothing, and still prints its name. */
 export function startOne(
   builder: PlanBuilder,
@@ -63,7 +75,7 @@ export function startOne(
   typed: string,
   context: CommandContext,
   isAttached: boolean,
-): { result: ContainerOutcome; exitCode: number } {
+): StartOutcome {
   if (isContainerUp(container)) {
     return { result: { kind: 'done', printed: isAttached ? null : typed }, exitCode: 0 };
   }
@@ -84,6 +96,9 @@ export function startOne(
       return {
         result: { kind: 'done', printed: isAttached ? null : typed },
         exitCode: result.exitCode,
+        ...(isAttached && !result.hasEnded
+          ? { attachment: result.attachment ?? foregroundOf(container.id, null) }
+          : {}),
       };
   }
 }

@@ -147,7 +147,7 @@ function stateData(container: Container): TemplateValue {
     Running: isContainerUp(container),
     Paused: container.status === 'paused',
     Restarting: container.status === 'restarting',
-    OOMKilled: false,
+    OOMKilled: container.isOomKilled,
     Dead: false,
     Pid: mainProcessPid(container),
     ExitCode: container.exitCode ?? 0,

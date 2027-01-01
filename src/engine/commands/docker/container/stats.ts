@@ -227,7 +227,8 @@ function measure(
       PIDs: '0',
     };
   }
-  const usage = recordedUsageOf(image);
+  // The numbers of a container that is filling its memory change too fast to have been recorded.
+  const usage = container.plannedExit?.isOutOfMemory === true ? null : recordedUsageOf(image);
   const processes = listProcesses(machine, container, image, nowMs);
   if (usage === null || processes.kind !== 'listed') {
     return null;

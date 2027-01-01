@@ -6,8 +6,9 @@ import type { MachineEvent } from '../types/events';
 /*
  * The file after ">" or ">>". bash creates or empties it before the command runs, then
  * the command's output is added to it. When bash cannot open the file, it says so and does
- * not run the command. Cases whose messages were not recorded, such as a file the user may
- * not write or the same mistake in "sh", say the simulator lacks them.
+ * not run the command. The shell of "sh -c" uses its own words for that, recorded in
+ * docs/real-output/22-memory-settings-and-paths.md. Cases whose messages were not recorded,
+ * such as a file the user may not write, say the simulator lacks them.
  */
 
 export interface RedirectedWrite {
@@ -19,8 +20,8 @@ export interface RedirectedWrite {
 
 export type WriteResult =
   | { kind: 'written'; events: MachineEvent[] }
-  /** The line bash prints instead of running the command. */
-  | { kind: 'refused'; message: string }
+  /** The line the shell prints instead of running the command, and its exit code. */
+  | { kind: 'refused'; message: string; exitCode: number }
   | { kind: 'unsupported' };
 
 export function writeRedirectedFile(
@@ -30,8 +31,9 @@ export function writeRedirectedFile(
   const changes = new FileChanges(context);
   const path = changes.resolve(write.typedPath);
   const problem = findProblem(changes, path);
-  if (problem !== null && context.shellKind === 'bash') {
-    return { kind: 'refused', message: `bash: ${write.typedPath}: ${problem}` };
+  const message = problem === null ? null : describeProblem(context, write.typedPath, problem);
+  if (message !== null) {
+    return { kind: 'refused', message, exitCode: context.shellKind === 'dash' ? 2 : 1 };
   }
   const parent = changes.find(parentDirectory(path));
   if (parent?.kind !== 'directory' || !changes.canChange(path)) {
@@ -58,8 +60,29 @@ export function writeRedirectedFile(
   return { kind: 'written', events: changes.events };
 }
 
+type OpenProblem = 'Not a directory' | 'No such file or directory' | 'Is a directory';
+
+/** Null when the words of this shell were not recorded. */
+function describeProblem(
+  context: ShellCommandContext,
+  typedPath: string,
+  problem: OpenProblem,
+): string | null {
+  const isLine = context.runsShellLine;
+  if (context.shellKind === 'bash') {
+    return `bash: ${isLine ? 'line 1: ' : ''}${typedPath}: ${problem}`;
+  }
+  if (!isLine || problem === 'Not a directory') {
+    return null;
+  }
+  const isFolder = problem === 'Is a directory';
+  return context.shellKind === 'ash'
+    ? `sh: line 0: can't create ${typedPath}: ${isFolder ? problem : 'nonexistent directory'}`
+    : `sh: 1: cannot create ${typedPath}: ${isFolder ? problem : 'Directory nonexistent'}`;
+}
+
 /** Why no file can be opened there. Null when it can, or when the simulator cannot tell. */
-function findProblem(changes: FileChanges, path: string): string | null {
+function findProblem(changes: FileChanges, path: string): OpenProblem | null {
   let firstMissing = path;
   while (changes.find(parentDirectory(firstMissing)) === null) {
     firstMissing = parentDirectory(firstMissing);

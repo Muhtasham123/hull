@@ -226,6 +226,8 @@ export class SessionShell {
         return result;
       case 'not-found':
         return this.planNotFound(session, name);
+      case 'bad-path':
+        return { kind: 'unsupported', what: `${words.join(' ')} in a typed shell` };
     }
   }
 

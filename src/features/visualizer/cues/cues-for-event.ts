@@ -121,6 +121,7 @@ const CUE_TABLE: CueTable = {
   'container.paused': (event) => [changeStatus(event.containerId)],
   'container.unpaused': (event) => [changeStatus(event.containerId)],
   'container.health-changed': (event) => [changeStatus(event.containerId)],
+  'container.memory-exhausted': noMotion,
   'container.exited': (event, machine) => [
     ...listPortParts(event.containerId, machine).map(disappear),
     ...showEnd(event.containerId, event.exitCode),
