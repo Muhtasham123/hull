@@ -89,12 +89,19 @@ export class NginxFileReader {
       end += 1;
     }
     this.position = isQuoted ? end + 1 : end;
-    const after = this.text[this.position];
-    const isClosed = end < this.text.length && (after === undefined || /[\s;{)]/.test(after));
-    if (isQuoted && !isClosed) {
-      throw new UnknownToSimulator('a quote that is not closed in the nginx settings');
+    if (isQuoted) {
+      this.checkQuoteIsClosed(end);
     }
     return this.text.slice(start, end);
+  }
+
+  private checkQuoteIsClosed(quoteIndex: number): void {
+    const after = this.text[quoteIndex + 1];
+    const isClosed =
+      quoteIndex < this.text.length && (after === undefined || /[\s;{)]/.test(after));
+    if (!isClosed) {
+      throw new UnknownToSimulator('a quote that is not closed in the nginx settings');
+    }
   }
 
   private skipSpaceAndComments(): void {

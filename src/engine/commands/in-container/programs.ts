@@ -197,6 +197,33 @@ export function planProgram(words: readonly string[], context: ProgramContext): 
     : { kind: 'unsupported', what: `running ${program}` };
 }
 
+type PlanOwnProgram = (
+  words: readonly string[],
+  shellContext: ShellCommandContext,
+  context: ProgramContext,
+) => ProgramPlan;
+
+/** Programs that print something else in a container than on the student's own computer. */
+const OWN_PROGRAMS: ReadonlyMap<string, PlanOwnProgram> = new Map<string, PlanOwnProgram>([
+  ['env', (words, shellContext, context) => planEnv(words, shellContext, isFromBash(context))],
+  [
+    'printenv',
+    (words, shellContext, context) => planPrintenv(words, shellContext, isFromBash(context)),
+  ],
+  ['id', planId],
+  ['sleep', planSleep],
+  ['true', (_words, shellContext) => ranWith(shellContext, new ShellOutput(), 0)],
+  ['false', (_words, shellContext) => ranWith(shellContext, new ShellOutput(), 1)],
+  // Only a shell knows this command that does nothing.
+  [
+    ':',
+    (_words, shellContext, context) =>
+      context.shell === undefined
+        ? { kind: 'not-found', program: ':' }
+        : ranWith(shellContext, new ShellOutput(), 0),
+  ],
+]);
+
 function planKnownProgram(words: readonly string[], context: ProgramContext): ProgramPlan {
   const [program = '', ...argumentsAfter] = words;
   const shellContext = createShellContext(context);
@@ -208,29 +235,13 @@ function planKnownProgram(words: readonly string[], context: ProgramContext): Pr
   if (shared !== undefined) {
     return planShared(shared, argumentsAfter, shellContext);
   }
-  switch (name) {
-    case 'env':
-      return planEnv(argumentsAfter, shellContext, isFromBash(context));
-    case 'printenv':
-      return planPrintenv(argumentsAfter, shellContext, isFromBash(context));
-    case 'id':
-      return planId(argumentsAfter, shellContext);
-    case 'sleep':
-      return planSleep(argumentsAfter, shellContext);
-    case ':':
-      return context.shell === undefined
-        ? { kind: 'not-found', program: name }
-        : ranWith(shellContext, new ShellOutput(), 0);
-    case 'true':
-      return ranWith(shellContext, new ShellOutput(), 0);
-    case 'false':
-      return ranWith(shellContext, new ShellOutput(), 1);
-    case 'sh':
-    case 'bash':
-      return planShellIfPresent(name, argumentsAfter, context);
-    default:
-      return planOther(name, argumentsAfter, context);
+  const own = OWN_PROGRAMS.get(name);
+  if (own !== undefined) {
+    return own(argumentsAfter, shellContext, context);
   }
+  return name === 'sh' || name === 'bash'
+    ? planShellIfPresent(name, argumentsAfter, context)
+    : planOther(name, argumentsAfter, context);
 }
 
 function planShared(
@@ -692,12 +703,20 @@ function runItem(
     return opened === 'refused' ? 'go-on' : 'unsupported';
   }
   const words = expandWords(command.words, expansion);
-  if (words.length === 0) {
-    run.exitCode = 0;
-    return 'go-on';
-  }
-  run.routing = routed.routing;
-  const next = runWords(name, words, context, run, isLast);
+  return runWithOutput(routed.routing, run, context, () =>
+    runWords(name, words, context, run, isLast),
+  );
+}
+
+/** The output of the command goes where ">" says, and the next command prints as usual. */
+function runWithOutput(
+  routing: Routing,
+  run: ShellRun,
+  context: ProgramContext,
+  runCommand: () => 'go-on' | 'end' | 'unsupported',
+): 'go-on' | 'end' | 'unsupported' {
+  run.routing = routing;
+  const next = runCommand();
   run.routing = TO_TERMINAL;
   return next !== 'unsupported' && writeCaughtOutput(context, run) ? next : 'unsupported';
 }
@@ -717,6 +736,11 @@ function runWords(
   run: ShellRun,
   isLast: boolean,
 ): 'go-on' | 'end' | 'unsupported' {
+  // A line such as "> /new.txt" only makes the file.
+  if (words.length === 0) {
+    run.exitCode = 0;
+    return 'go-on';
+  }
   if (words[0] === 'exit') {
     run.exitCode = Number(words[1] ?? run.exitCode);
     return 'end';
@@ -963,6 +987,25 @@ function isDash(shell: string, context: ProgramContext): boolean {
   return shell === 'sh' && toolsOf(context.machine, context.container) === 'gnu';
 }
 
+/** The shell says why it could not start a program. False when its words are not recorded. */
+function noteFailedStart(
+  result: Extract<ProgramPlan, { kind: 'not-found' | 'bad-path' }>,
+  words: readonly string[],
+  run: ShellRun,
+): boolean {
+  const isNotFound = result.kind === 'not-found';
+  const message = isNotFound
+    ? notFoundMessage({ shellKind: run.shell.kind, runsShellLine: true }, words[0] ?? '')
+    : shellPathMessage(run.shell, result.path, result.problem);
+  if (message === null) {
+    return false;
+  }
+  run.exitCode = isNotFound ? 127 : exitCodeOfProblem(result.problem);
+  const title = isNotFound ? 'Not found' : 'Not a program';
+  addRunStep(run, { title, output: [errorLine(message)] });
+  return true;
+}
+
 /** Runs one command of the line. Returns a reason when the simulator cannot. */
 function runOneCommand(
   name: string,
@@ -975,27 +1018,8 @@ function runOneCommand(
   if (result.kind === 'unsupported') {
     return result.what;
   }
-  if (result.kind === 'not-found') {
-    const message = notFoundMessage(
-      { shellKind: run.shell.kind, runsShellLine: true },
-      words[0] ?? '',
-    );
-    if (message === null) {
-      return words.join(' ');
-    }
-    const notFound = errorLine(message);
-    run.exitCode = 127;
-    addRunStep(run, { title: 'Not found', output: [notFound] });
-    return null;
-  }
-  if (result.kind === 'bad-path') {
-    const message = shellPathMessage(run.shell, result.path, result.problem);
-    if (message === null) {
-      return words.join(' ');
-    }
-    run.exitCode = exitCodeOfProblem(result.problem);
-    addRunStep(run, { title: 'Not a program', output: [errorLine(message)] });
-    return null;
+  if (result.kind !== 'ran') {
+    return noteFailedStart(result, words, run) ? null : words.join(' ');
   }
   for (const step of result.plan.steps) {
     addRunStep(run, step);

@@ -36,9 +36,17 @@ export function writeRedirectedFile(
     return { kind: 'refused', message, exitCode: context.shellKind === 'dash' ? 2 : 1 };
   }
   const parent = changes.find(parentDirectory(path));
-  if (parent?.kind !== 'directory' || !changes.canChange(path)) {
-    return { kind: 'unsupported' };
-  }
+  return parent?.kind === 'directory' && changes.canChange(path)
+    ? writeInto(changes, path, context, write)
+    : { kind: 'unsupported' };
+}
+
+function writeInto(
+  changes: FileChanges,
+  path: string,
+  context: ShellCommandContext,
+  write: RedirectedWrite,
+): WriteResult {
   const existing = changes.find(path);
   if (existing === null) {
     changes.write(path, newFile(context, write.text));

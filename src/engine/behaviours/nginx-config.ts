@@ -173,25 +173,8 @@ class ConfigReading {
   ): void {
     const { name, values } = directive;
     const place = ` in ${reader.path}:${String(reader.line)}`;
-    const rule = Object.hasOwn(RULES, name) ? RULES[name] : undefined;
-    if (rule === undefined) {
-      throw isNginxDirective(name)
-        ? new UnknownToSimulator(`the nginx setting "${name}"`)
-        : new ConfigProblem(`unknown directive "${name}"${place}`);
-    }
-    if (!rule.contexts.includes(context)) {
-      throw new ConfigProblem(`"${name}" directive is not allowed here${place}`);
-    }
-    if (rule.opens === undefined && directive.opensBlock) {
-      throw new ConfigProblem(`directive "${name}" is not terminated by ";"${place}`);
-    }
-    if (rule.opens !== undefined && !directive.opensBlock) {
-      throw new ConfigProblem(`directive "${name}" has no opening "{"${place}`);
-    }
-    const [fewest, most] = rule.values;
-    if (values.length < fewest || values.length > most) {
-      throw new ConfigProblem(`invalid number of arguments in "${name}" directive${place}`);
-    }
+    const rule = findRule(name, place);
+    checkForm(rule, directive, context, place);
     const key = `${block} ${name}`;
     if (rule.canRepeat !== true && this.seen.has(key)) {
       throw new ConfigProblem(`"${name}" directive is duplicate${place}`);
@@ -244,21 +227,9 @@ class ConfigReading {
     context: Context,
     place: string,
   ): void {
-    const [first = ''] = values;
-    if (name === 'worker_processes' && first !== 'auto' && !/^\d+$/.test(first)) {
-      throw new ConfigProblem(`"worker_processes" directive invalid value${place}`);
-    }
-    if (name === 'error_log') {
-      const wrong = values.slice(1).find((level) => !LOG_LEVELS.has(level));
-      if (wrong !== undefined) {
-        throw new ConfigProblem(`invalid log level "${wrong}"${place}`);
-      }
-    }
-    if (name === 'access_log') {
-      const wrong = values.slice(2).find((option) => !ACCESS_LOG_OPTION.test(option));
-      if (wrong !== undefined) {
-        throw new ConfigProblem(`invalid parameter "${wrong}"${place}`);
-      }
+    const mistake = findWrongValue(name, values);
+    if (mistake !== null) {
+      throw new ConfigProblem(`${mistake}${place}`);
     }
     if (name === 'listen') {
       this.checkListen(values, place);
@@ -276,16 +247,9 @@ class ConfigReading {
 
   private checkListen(values: readonly string[], place: string): void {
     const [address = '', ...options] = values;
-    const wrong = options.find((option) => !LISTEN_OPTION.test(option));
-    const port = /^\d+$/.test(address) ? Number(address) : null;
-    if (port !== null && (port < 1 || port > 65535)) {
-      throw new ConfigProblem(`invalid port in "${address}" of the "listen" directive${place}`);
-    }
-    if (port === null && /^[a-z]+$/.test(address)) {
-      throw new ConfigProblem(`host not found in "${address}" of the "listen" directive${place}`);
-    }
-    if (wrong !== undefined) {
-      throw new ConfigProblem(`invalid parameter "${wrong}"${place}`);
+    const mistake = findWrongListen(address, options);
+    if (mistake !== null) {
+      throw new ConfigProblem(`${mistake}${place}`);
     }
     const isPlain = options.every((option) => option.startsWith('default'));
     if (!isPlain || (address !== '80' && address !== '[::]:80')) {
@@ -298,6 +262,69 @@ class ConfigReading {
     this.seen.add(key);
     this.hasPort ||= address === '80';
   }
+}
+
+function findRule(name: string, place: string): DirectiveRule {
+  const rule = Object.hasOwn(RULES, name) ? RULES[name] : undefined;
+  if (rule !== undefined) {
+    return rule;
+  }
+  throw isNginxDirective(name)
+    ? new UnknownToSimulator(`the nginx setting "${name}"`)
+    : new ConfigProblem(`unknown directive "${name}"${place}`);
+}
+
+/** nginx checks these in this order: the place, the sign at the end, the number of values. */
+function checkForm(
+  rule: DirectiveRule,
+  { name, values, opensBlock }: Directive,
+  context: Context,
+  place: string,
+): void {
+  if (!rule.contexts.includes(context)) {
+    throw new ConfigProblem(`"${name}" directive is not allowed here${place}`);
+  }
+  if (rule.opens === undefined && opensBlock) {
+    throw new ConfigProblem(`directive "${name}" is not terminated by ";"${place}`);
+  }
+  if (rule.opens !== undefined && !opensBlock) {
+    throw new ConfigProblem(`directive "${name}" has no opening "{"${place}`);
+  }
+  const [fewest, most] = rule.values;
+  if (values.length < fewest || values.length > most) {
+    throw new ConfigProblem(`invalid number of arguments in "${name}" directive${place}`);
+  }
+}
+
+/** What nginx says about a value it cannot read, without the place. Null when all are fine. */
+function findWrongValue(name: string, values: readonly string[]): string | null {
+  switch (name) {
+    case 'worker_processes':
+      return /^(auto|\d+)$/.test(values[0] ?? '')
+        ? null
+        : '"worker_processes" directive invalid value';
+    case 'error_log': {
+      const wrong = values.slice(1).find((level) => !LOG_LEVELS.has(level));
+      return wrong === undefined ? null : `invalid log level "${wrong}"`;
+    }
+    case 'access_log': {
+      const wrong = values.slice(2).find((option) => !ACCESS_LOG_OPTION.test(option));
+      return wrong === undefined ? null : `invalid parameter "${wrong}"`;
+    }
+    default:
+      return null;
+  }
+}
+
+function findWrongListen(address: string, options: readonly string[]): string | null {
+  if (/^\d+$/.test(address) && (Number(address) < 1 || Number(address) > 65535)) {
+    return `invalid port in "${address}" of the "listen" directive`;
+  }
+  if (/^[a-z]+$/.test(address)) {
+    return `host not found in "${address}" of the "listen" directive`;
+  }
+  const wrong = options.find((option) => !LISTEN_OPTION.test(option));
+  return wrong === undefined ? null : `invalid parameter "${wrong}"`;
 }
 
 function hasNoContent(entry: { kind: string; content?: string | null }): boolean {
