@@ -1,15 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { z } from 'astro/zod';
-import {
-  applyEvents,
-  planAnswer,
-  planElapsedTime,
-  planInterrupt,
-  planLine,
-  planWhileAttached,
-} from '@/engine';
-import type { Attachment, CommandPlan, Machine } from '@/engine';
-import { loadLab } from '@/labs/load-lab';
+import { Student } from './testing/student';
 
 /*
  * A lesson may show only output that the simulator really prints. This runs the commands of
@@ -18,11 +9,6 @@ import { loadLab } from '@/labs/load-lab';
  */
 
 const LESSONS_FOLDER = new URL('./lessons/', import.meta.url);
-const NOW_MS = Date.UTC(2027, 0, 1);
-/** Time to read and to type before the next command, so that a table shows real ages. */
-const PAUSE_MS = 10_000;
-/** The page looks once a second at what is due. */
-const SECOND_MS = 1000;
 /** The new table and the older one come from the same command. Only this option brings it back. */
 const OLDER_TABLE_COMMAND = 'docker images --format table';
 
@@ -78,63 +64,11 @@ interface PrintedCommand {
   text: string;
 }
 
-/** A student at the shell, who reads for a while after each command. */
-class Student {
-  private nowMs = NOW_MS;
-  private attachment: Attachment | null = null;
-
-  constructor(private machine: Machine) {}
-
-  run(command: string): string[] {
-    const lines = this.play(planLine(command, this.machine, this.nowMs));
-    if (this.attachment?.kind === 'question') {
-      // Every lesson that shows a question tells the student to say yes.
-      lines.push(...this.play(planAnswer(this.attachment, 'y', this.machine, this.nowMs)));
-    }
-    lines.push(...this.read());
-    if (this.attachment !== null) {
-      // And after every command that keeps the shell, to press Ctrl+C.
-      lines.push(...this.play(planInterrupt(this.attachment, this.machine, this.nowMs)));
-    }
-    return lines;
-  }
-
-  /** What a command prints that goes on while the student reads, such as "docker logs -f". */
-  private read(): string[] {
-    const lines: string[] = [];
-    for (let passedMs = 0; passedMs < PAUSE_MS; passedMs += SECOND_MS) {
-      this.nowMs += SECOND_MS;
-      const events = planElapsedTime(this.machine, this.nowMs);
-      this.machine = applyEvents(this.machine, events);
-      const plan =
-        this.attachment === null
-          ? null
-          : planWhileAttached(this.attachment, {
-              machine: this.machine,
-              events,
-              nowMs: this.nowMs,
-              terminalColumns: 80,
-            });
-      lines.push(...(plan === null ? [] : this.play(plan)));
-    }
-    return lines;
-  }
-
-  private play({ steps, attachment }: CommandPlan): string[] {
-    this.attachment = attachment;
-    return steps.flatMap((step) => {
-      this.machine = applyEvents(this.machine, step.events);
-      this.nowMs += step.durationMs;
-      return step.output.map(({ text }) => text);
-    });
-  }
-}
-
 async function printCommands({ labId, commands }: LessonParts): Promise<PrintedCommand[]> {
   if (labId === null) {
     return [];
   }
-  const student = new Student((await loadLab(labId)).createStartingMachine(NOW_MS));
+  const student = await Student.openLesson(labId);
   return commands.map((command) => ({ command, text: student.run(command).join('\n') }));
 }
 
