@@ -14,6 +14,7 @@ describe('the public functions of the engine', () => {
       'hostPidOf',
       'listCommands',
       'listLastingProcesses',
+      'listListeningPorts',
       'planAnswer',
       'planElapsedTime',
       'planInterrupt',

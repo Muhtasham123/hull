@@ -1573,5 +1573,6 @@ If the version is older, run a migration. Settings and labs that do not match th
 | `listCommands()` | Data for the command reference page |
 | `HOST_KERNEL` | Name, release and build of the kernel that the computer and all its containers use |
 | `listLastingProcesses(machine, container)` | The processes of a running container, without those that end by themselves, for the machine view |
+| `listListeningPorts(machine, container)` | The ports the main program of a running container waits on, for the Network scene |
 | `hostPidOf(container, process)` | The number a process of a container has on the computer |
 | `formatDecimalSize(sizeBytes)` | A size as Docker prints it, such as `103MB`, for the machine view |
