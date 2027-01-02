@@ -1,0 +1,235 @@
+---
+title: Your first Dockerfile
+summary: Write down how your app is packaged, build an image from it, and learn what the dot at the end means.
+module: building
+order: 1
+minutes: 14
+level: intermediate
+scene: build
+labId: building/first-dockerfile
+commands: ['docker build', 'docker run', 'curl', 'cat', 'cd']
+---
+
+You wrote a small web app, and you want to run it in a container. But which image do you start?
+There are ready images for nginx, Postgres and Node.js. None of them has **your** app inside.
+
+You could start a container and copy your files into it. When you remove that container, your work is
+gone. You need an image of your own.
+
+## The idea
+
+You write the steps for making the image into a text file. This file is called a
+<Term id="dockerfile">Dockerfile</Term>. Then `docker build` reads it and makes the
+<Term id="image">image</Term>.
+
+Think of a recipe and a meal. The Dockerfile is the recipe, and `docker build` is the cooking. Unlike
+a meal, the image is not used up: you can start as many containers from it as you like.
+
+| You have | You run | You get |
+|---|---|---|
+| A Dockerfile and your app | `docker build` | An image |
+| An image | `docker run` | A container |
+
+## See it
+
+The folder `hello` on this page has a small app and its Dockerfile. Go there and read the Dockerfile:
+
+<CommandBlock command="cd hello" />
+
+<CommandBlock command="cat Dockerfile" />
+
+<Output
+  lines={[
+    "FROM node:24-alpine",
+    "WORKDIR /app",
+    "COPY server.js .",
+    "CMD [\"node\", \"server.js\"]",
+  ]}
+/>
+
+Now build an image from it. The dot at the end is part of the command:
+
+<CommandBlock command="docker build -t hello ." />
+
+Watch the Build scene. It shows each line of the Dockerfile and what came out of it. `FROM` brings the
+`base image`. `WORKDIR` and `COPY` each make a `new layer`. `CMD` has `no layer`.
+
+The shell prints much more. Look for these two lines, which are your own steps:
+
+<Output
+  lines={[
+    " => [2/3] WORKDIR /app                                                     0.1s",
+    " => [3/3] COPY server.js .                                                 0.1s",
+  ]}
+/>
+
+Start a container from the new image, and ask the app for its page:
+
+<CommandBlock command="docker run -d --name hello -p 8080:3000 hello" />
+
+<CommandBlock command="curl localhost:8080" />
+
+<Output lines={["Hello from my image"]} />
+
+That is your app, from your own image.
+
+## How it works
+
+### The four lines
+
+Each line of this Dockerfile is an <Term id="instruction">instruction</Term>. Here is a first look. The next lesson
+explains them in detail.
+
+- **`FROM node:24-alpine`** names the <Term id="base-image">base image</Term>. This one has
+  <Term id="nodejs">Node.js</Term>, the program that runs the app. You add your part on top.
+- **`WORKDIR /app`** chooses the folder in the image where the next lines work. It makes the folder
+  if there is none.
+- **`COPY server.js .`** copies `server.js` from your computer into the image. The dot here means "the
+  folder from `WORKDIR`", so the file becomes `/app/server.js`.
+- **`CMD ["node", "server.js"]`** says what a container starts. Nothing of it runs during the build.
+
+Look at what is in `/app` now. This container runs `ls` in place of the app:
+
+<CommandBlock command="docker run --rm hello ls" />
+
+<Output lines={["server.js"]} />
+
+Only `server.js` is there. The Dockerfile was in the same folder, but no line copied it.
+
+The image has its own copy of the file. When you change `server.js` on your computer, the image stays
+as it was. Build again to get an image with the change.
+
+### The name after -t
+
+`-t` is short for "tag". It gives the image a name, so that you can write `docker run hello`. You can add
+a <Term id="tag">tag</Term> after a colon, as in `hello:1.0`. Without one, Docker uses `latest`.
+
+If you leave out `-t`, the build still works. But then the image has only an ID.
+
+### The dot at the end
+
+The dot names a folder: the one you are in. This folder is the
+<Term id="build-context">build context</Term>. It holds the files that the build may use.
+
+Docker needs to know this because the `docker` command does not build the image itself. It hands the
+work to a **builder**, a separate part of Docker. The builder cannot look around on your computer. It
+gets files only from the folder you name, and `COPY` can take files only from there.
+
+Any other folder works too. In your home folder, `docker build -t hello hello` would use the folder
+`hello` as the context.
+
+<Callout kind="note">
+  The dot does not mean "the Dockerfile is here". Docker does look for a file named `Dockerfile` in the
+  context, but only if you do not name another one with `-f`.
+</Callout>
+
+## Break it
+
+### Forget the dot
+
+It looks like the end of a sentence, so many people leave it out:
+
+<CommandBlock command="docker build -t hello" />
+
+<Output
+  lines={[
+    "ERROR: docker: 'docker buildx build' requires 1 argument",
+    "",
+    "Usage:  docker buildx build [OPTIONS] PATH | URL | -",
+    "",
+    "Run 'docker buildx build --help' for more information",
+  ]}
+/>
+
+`requires 1 argument` means that one value is missing. The line `Usage` tells you which: a `PATH`, the
+path of the context. `buildx` is the part of Docker that does the build. Add the dot, and it works.
+
+### Name the wrong folder
+
+Now go up to your home folder. Tell Docker where the Dockerfile is, but keep the dot:
+
+<CommandBlock command="cd .." />
+
+<CommandBlock command="docker build -t hello -f hello/Dockerfile ." />
+
+Docker finds the Dockerfile, and the build still fails. In the Build scene, `COPY` says `FAILED`. The
+output shows the same line with an arrow:
+
+<Output
+  lines={[
+    "Dockerfile:3",
+    "--------------------",
+    "   1 |     FROM node:24-alpine",
+    "   2 |     WORKDIR /app",
+    "   3 | >>> COPY server.js .",
+    "   4 |     CMD [\"node\", \"server.js\"]",
+  ]}
+/>
+
+The long last line ends with `"/server.js": not found`. Here `/` is the top of the **context**, and not
+of your computer. The dot now means your home folder, and there is no `server.js` directly in it.
+
+So when `COPY` does not find a file, ask first: which folder is my context?
+
+## Lab
+
+The folder `shop` has another small app, and nobody has written a Dockerfile for it. Package it, start
+it and get its answer.
+
+Write the file in the **Editor** tab, or type `nano shop/Dockerfile` in your home folder. Read
+`shop/server.js` too. Its last line has a number that you need.
+
+<TryLocally>
+
+Make a folder named `hello`, and go into it:
+
+<CommandBlock command="mkdir hello" isLocal />
+
+<CommandBlock command="cd hello" isLocal />
+
+With your own editor, save this as `server.js`:
+
+```js
+const http = require("node:http");
+
+const server = http.createServer((request, response) => {
+  response.end("Hello from my image\n");
+});
+
+server.listen(3000, () => console.log("Listening on port 3000"));
+```
+
+Save this as `Dockerfile`, with a capital D and without an ending such as `.txt`:
+
+```dockerfile
+FROM node:24-alpine
+WORKDIR /app
+COPY server.js .
+CMD ["node", "server.js"]
+```
+
+Build the image and start it:
+
+<CommandBlock command="docker build -t hello ." isLocal />
+
+<CommandBlock command="docker run -d --name hello -p 127.0.0.1:8080:3000 hello" isLocal />
+
+Open `http://localhost:8080` in your browser. Two things can differ:
+
+- **The first build takes longer**, because Docker downloads the base image. On this page it was
+  there already.
+- **The times and the long IDs** are different on every computer.
+
+Remove the container and the image at the end:
+
+<CommandBlock command="docker rm -f hello" isLocal />
+
+<CommandBlock command="docker rmi hello" isLocal />
+
+</TryLocally>
+
+## Remember
+
+- A Dockerfile says how to make an image, and `docker build -t name .` makes it.
+- The dot is the build context: the folder from which `COPY` can take files.
+- The image has a copy of your app, so build again after every change.

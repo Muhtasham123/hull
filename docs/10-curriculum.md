@@ -167,7 +167,7 @@ Components available in every lesson without importing:
 | Component | Use |
 |---|---|
 | `<CommandBlock command="..." />` | A command to run. Inserts at the prompt. With `isLocal`, for the student's own computer, it can only be copied. A long command goes on in the next row. |
-| `<Output lines={["...", "..."]} />` | Output to discuss, one text in double quotes per line. In a longer text, MDX would take away the spaces at the start of the lines. A test checks that the commands of the lesson print it, line for line. |
+| `<Output lines={["...", "..."]} />` | Output to discuss, one text in double quotes per line. In a longer text, MDX would take away the spaces at the start of the lines. A test checks that the commands of the lesson print it, line for line. Of output that writes over itself, such as a build, it is what stays on the screen. |
 | `<Output isTable lines={["..."]} />` | A table that must keep its columns. It scrolls sideways where it is too wide |
 | `<Output olderDocker lines={["..."]} />` | A table that only older Docker versions print. The page puts a note above it that says so. Its values must be those that `docker images --format table` prints on the machine of the lesson, and a test checks that |
 | `<Callout kind="note / careful / mistake">` | A short aside. At most two per lesson. |
