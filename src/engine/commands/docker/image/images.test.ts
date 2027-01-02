@@ -138,7 +138,15 @@ describe('docker images', () => {
     );
     session.run('docker tag alpine mine:v1');
     expect(session.run('docker images --digests').stderr[0]).toContain('does not support');
-    expect(session.run('docker images --tree alpine').stderr[0]).toContain('does not support');
+  });
+
+  it('puts every name of an image above its platforms', () => {
+    const session = sessionWithEveryImage();
+    session.run('docker tag busybox busybox:mine');
+    expect(session.run('docker images --tree busybox').lines.slice(2, 4)).toEqual([
+      'busybox:latest',
+      expect.stringMatching(/^busybox:mine +[0-9a-f]{12}/),
+    ]);
   });
 
   it('matches names with a pattern', () => {
@@ -232,7 +240,8 @@ describe('docker tag and docker rmi', () => {
       lines: wrapAt(result.lines, COLUMNS).map((line) => ids.apply(line)),
       exitCode: result.exitCode,
     }).toEqual({ lines: block.lines, exitCode: block.exitCode });
-    expect(session.run('docker rmi -f nginx:alpine').stderr[0]).toContain('does not support');
+    expect(session.run('docker rmi -f nginx:alpine').lines).toEqual(['Untagged: nginx:alpine']);
+    expect(session.run('docker ps').lines[1]).toMatch(/^[0-9a-f]{12} {3}[0-9a-f]{12} /);
   });
 
   it('checks both names before it tags', () => {

@@ -9,7 +9,7 @@ import { listContainers } from '../../../state/selectors';
 import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
 import type { Container, Image, Machine } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
-import { commandCell, statusText } from '../container/container-format';
+import { commandCell, imageCell, statusText } from '../container/container-format';
 import { planUnsupported } from '../errors';
 import { repositoryOf, tagOf } from '../image/image-rows';
 
@@ -230,7 +230,7 @@ function countContainers(machine: Machine, image: Image): number {
 function containerTable(machine: Machine, usage: Usage, nowMs: number): string[] {
   const rows = listContainers(machine).map((container: Container) => [
     shortenId(container.id),
-    container.imageReference,
+    imageCell(container, machine, true),
     commandCell(container, true),
     '0',
     formatDecimalSize(usage.containerSizes.get(container.id) ?? 0),

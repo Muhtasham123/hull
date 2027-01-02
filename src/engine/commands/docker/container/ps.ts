@@ -10,7 +10,14 @@ import type { Container } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
 import { planUnsupported } from '../errors';
 import { readImageReference, shortName } from '../image-reference';
-import { commandCell, goTime, portsText, stateText, statusText } from './container-format';
+import {
+  commandCell,
+  goTime,
+  imageCell,
+  portsText,
+  stateText,
+  statusText,
+} from './container-format';
 
 /*
  * "docker ps" and "docker container ls". Texts from docs/real-output/08-containers.md.
@@ -214,7 +221,7 @@ function formatLines(
 function tableRow(container: Container, context: CommandContext, isTruncated: boolean): string[] {
   return [
     isTruncated ? shortenId(container.id) : container.id,
-    container.imageReference,
+    imageCell(container, context.machine, isTruncated),
     commandCell(container, isTruncated),
     formatAge(container.createdAtMs, context.nowMs),
     statusText(container, context.nowMs),
@@ -263,7 +270,7 @@ function templateData(
 ): TemplateValue {
   return {
     ID: isTruncated ? shortenId(container.id) : container.id,
-    Image: container.imageReference,
+    Image: imageCell(container, context.machine, isTruncated),
     Command: commandCell(container, isTruncated),
     CreatedAt: goTime(container.createdAtMs),
     RunningFor: formatAge(container.createdAtMs, context.nowMs),

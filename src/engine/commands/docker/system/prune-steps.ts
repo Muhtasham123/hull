@@ -73,18 +73,8 @@ export function addImageRemoval(builder: PlanBuilder, isAll: boolean): PruneOutc
     machine,
     images.map((image) => image.id),
   );
-  const lines: string[] = [];
-  for (const image of images) {
-    const imageLines = describeRemovedImage(image);
-    if (imageLines === null) {
-      return {
-        kind: 'unsupported',
-        what: `pruning the image ${image.tags.join(', ') || image.id}`,
-      };
-    }
-    lines.push(...imageLines);
-  }
-  if (bytes === null) {
+  const lines = describeRemovedImages(machine, images);
+  if (bytes === null || lines === null) {
     return { kind: 'unsupported', what: 'pruning an image the simulator cannot measure' };
   }
   builder.addStep({
@@ -105,32 +95,51 @@ export function addImageRemoval(builder: PlanBuilder, isAll: boolean): PruneOutc
   return { kind: 'removed', bytes };
 }
 
-/** Images without a container, sorted by the name they print. */
+/** Images without a container. */
 function unusedImages(machine: Machine, isAll: boolean): Image[] {
   const usedIds = new Set(Object.values(machine.containers).map((container) => container.imageId));
-  return Object.values(machine.images)
-    .filter((image) => !usedIds.has(image.id) && (isAll || image.tags.length === 0))
-    .sort((first, second) => (removalName(first) < removalName(second) ? -1 : 1));
+  return Object.values(machine.images).filter(
+    (image) => !usedIds.has(image.id) && (isAll || image.tags.length === 0),
+  );
 }
 
-function removalName(image: Image): string {
-  return image.tags[0] ?? image.id;
-}
-
-/** "untagged:" then "deleted:" lines; null when they were not recorded for this image. */
-function describeRemovedImage(image: Image): string[] | null {
-  const entry = findCatalogueImageById(image.id);
-  // An image with several names would print each of them, which was not recorded.
-  if (entry === null || image.tags.length > 1) {
-    return null;
+/**
+ * "untagged:" for each name, and after the last name of an image its "deleted:" lines. Null
+ * for an image nobody recorded. Two builds with the same result share their manifest, which
+ * is deleted with the last of them.
+ */
+function describeRemovedImages(machine: Machine, images: readonly Image[]): string[] | null {
+  const remaining = new Set(Object.values(machine.images));
+  const lines: string[] = [];
+  for (const { image, name, isLast } of listRemovedNames(images)) {
+    lines.push(`untagged: ${name}`);
+    if (!isLast) {
+      continue;
+    }
+    const digests = manifestDigestsOf(image);
+    if (digests === null) {
+      return null;
+    }
+    remaining.delete(image);
+    const stillUsed = new Set([...remaining].flatMap((other) => manifestDigestsOf(other) ?? []));
+    const deleted = [image.id, ...digests.filter((digest) => !stillUsed.has(digest))];
+    lines.push(...deleted.map((digest) => `deleted: ${digest}`));
   }
-  const [manifest, attestation] = entry.removedManifestDigests;
-  return [
-    `untagged: ${removalName(image)}`,
-    `deleted: ${image.id}`,
-    `deleted: ${manifest}`,
-    `deleted: ${attestation}`,
-  ];
+  return lines;
+}
+
+function listRemovedNames(images: readonly Image[]) {
+  const names = images.flatMap((image) => {
+    const tags = image.tags.length === 0 ? [image.id] : [...image.tags].sort();
+    return tags.map((name, index) => ({ image, name, isLast: index === tags.length - 1 }));
+  });
+  return names.sort((first, second) => (first.name < second.name ? -1 : 1));
+}
+
+function manifestDigestsOf(image: Image): readonly string[] | null {
+  return image.built === null
+    ? (findCatalogueImageById(image.id)?.removedManifestDigests ?? null)
+    : [image.built.manifestDigest, image.built.attestationDigest];
 }
 
 /** Networks a user made that no container is connected to. */

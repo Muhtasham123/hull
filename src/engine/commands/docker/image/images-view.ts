@@ -2,6 +2,7 @@ import { findCatalogueImageById } from '../../../catalogue/catalogue';
 import { shortenId } from '../../../format/id';
 import { formatDecimalSize } from '../../../format/size';
 import { measureText, padEnd, padStart } from '../../../format/table';
+import type { PlatformRow } from '../../../catalogue/catalogue-image';
 import type { Image, Machine } from '../../../types/machine';
 import type { ImageRow } from './image-rows';
 import { isImageInUse } from './image-rows';
@@ -53,19 +54,13 @@ export interface ImageViewOptions {
   isTree: boolean;
 }
 
-export type ImageViewResult = { kind: 'lines'; lines: string[] } | { kind: 'unsupported' };
-
 /** Lays out the rows the way Docker prints them to a terminal or a pipe. */
 export function formatImageView(
   rows: readonly ImageRow[],
   machine: Machine,
   options: ImageViewOptions,
-): ImageViewResult {
+): string[] {
   const blocks = options.isTree ? treeBlocks(rows, machine) : flatBlocks(rows, machine);
-  // The tree view of an image with several tags was not recorded.
-  if (blocks.some((block) => block.names.length > 1)) {
-    return { kind: 'unsupported' };
-  }
   sortBlocks(blocks);
   const width = options.isTerminal ? Math.max(options.terminalColumns, NARROWEST_TERMINAL) : 0;
   const allColumns = createColumns(blocks, options.isTerminal);
@@ -83,7 +78,7 @@ export function formatImageView(
       lines.push('');
     }
   });
-  return { kind: 'lines', lines };
+  return lines;
 }
 
 function flatBlocks(rows: readonly ImageRow[], machine: Machine): ViewBlock[] {
@@ -102,7 +97,7 @@ function treeBlocks(rows: readonly ImageRow[], machine: Machine): ViewBlock[] {
   }
   return [...images.values()].map((image) => {
     const details = imageDetails(image, machine);
-    const platforms = findCatalogueImageById(image.id)?.platforms ?? [];
+    const platforms = platformsOf(image);
     return {
       names: [...image.tags].sort(),
       details,
@@ -118,6 +113,21 @@ function treeBlocks(rows: readonly ImageRow[], machine: Machine): ViewBlock[] {
       })),
     };
   });
+}
+
+/** A build makes an image for the simulated computer only. */
+function platformsOf(image: Image): readonly PlatformRow[] {
+  if (image.built === null) {
+    return findCatalogueImageById(image.id)?.platforms ?? [];
+  }
+  return [
+    {
+      platform: 'linux/amd64',
+      shortId: shortenId(image.built.manifestDigest),
+      diskUsageBytes: image.diskUsageBytes,
+      contentSizeBytes: image.contentSizeBytes,
+    },
+  ];
 }
 
 function imageDetails(image: Image, machine: Machine): ViewDetails {
@@ -221,8 +231,12 @@ function headingLine(nameWidth: number, columns: readonly Column[]): string {
 }
 
 function blockLines(block: ViewBlock, nameWidth: number, columns: readonly Column[]): string[] {
-  const name = block.names[0] ?? UNTAGGED_NAME;
-  const lines = nameAndDetails(name, block.details, nameWidth, columns);
+  // Only the tree view has several names for one image: the last one gets the details.
+  const name = block.names.at(-1) ?? UNTAGGED_NAME;
+  const lines = [
+    ...block.names.slice(0, -1),
+    ...nameAndDetails(name, block.details, nameWidth, columns),
+  ];
   block.children.forEach((child, index) => {
     const prefix = index === block.children.length - 1 ? '└─ ' : '├─ ';
     lines.push(...nameAndDetails(prefix + child.platform, child.details, nameWidth, columns));

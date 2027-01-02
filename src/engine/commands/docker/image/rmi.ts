@@ -1,16 +1,15 @@
 import { shortenId } from '../../../format/id';
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
-import { containersOfImage } from '../../../state/selectors';
+import { containersOfImage, isContainerUp } from '../../../state/selectors';
 import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
 import type { Image } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
 import { planUnsupported } from '../errors';
 import { readImageReference, shortName } from '../image-reference';
-import { repositoryOf } from './image-rows';
 
 /*
  * "docker rmi" and "docker image rm". Texts from docs/real-output/07-images.md and
- * 01-images-containers-volumes-networks.md. Each name is handled in turn: a failure
+ * 01-images-containers-volumes-networks.md, and for built images from 26-built-images.md. Each name is handled in turn: a failure
  * prints its message and the next name is still tried.
  */
 
@@ -83,7 +82,7 @@ function removeOne(builder: PlanBuilder, typed: string, isForced: boolean): Remo
   return { kind: 'failed', message: `No such image: ${shortName(reading.reference)}` };
 }
 
-/** Removing a name only untags, unless it was the image's last name. */
+/** Removing a name only untags, unless it was the last name and no container needs the image. */
 function removeByTag(builder: PlanBuilder, image: Image, tag: string, isForced: boolean): Removal {
   if (image.tags.length > 1) {
     addUntagStep(builder, image, [tag]);
@@ -94,8 +93,9 @@ function removeByTag(builder: PlanBuilder, image: Image, tag: string, isForced: 
   );
   if (user !== undefined) {
     if (isForced) {
-      // Docker would keep the image without a name for its container. Not recorded.
-      return { kind: 'unsupported', what: `docker rmi -f on an image a container uses: ${tag}` };
+      // The container keeps the image, which has no name from now on.
+      addUntagStep(builder, image, [tag]);
+      return { kind: 'done' };
     }
     return {
       kind: 'failed',
@@ -110,21 +110,34 @@ function removeByTag(builder: PlanBuilder, image: Image, tag: string, isForced: 
 /** Removing an image by its ID takes every name it has, but only with -f if it has several. */
 function removeById(builder: PlanBuilder, image: Image, isForced: boolean): Removal {
   const shortId = shortenId(image.id);
-  if (containersOfImage(builder.machine, image.id).length > 0 || image.tags.length === 0) {
-    return { kind: 'unsupported', what: `docker rmi ${shortId}` };
+  const users = containersOfImage(builder.machine, image.id);
+  const running = users.find(isContainerUp);
+  if (running !== undefined) {
+    return {
+      kind: 'failed',
+      message: `conflict: unable to delete ${shortId} (cannot be forced) - image is being used by running container ${shortenId(running.id)}`,
+    };
   }
-  const repositories = new Set(image.tags.map((tag) => repositoryOf(tag)));
+  // Docker says this also when all names are tags of one repository.
   if (image.tags.length > 1 && !isForced) {
-    // Several tags of one repository were not recorded.
-    if (repositories.size === 1) {
-      return { kind: 'unsupported', what: `docker rmi ${shortId}` };
-    }
     return {
       kind: 'failed',
       message: `conflict: unable to delete ${shortId} (must be forced) - image is referenced in multiple repositories`,
     };
   }
-  addUntagStep(builder, image, [...image.tags].sort());
+  const [stopped] = users;
+  if (stopped !== undefined) {
+    return isForced
+      ? // Docker leaves the container without an image, which the simulator cannot show.
+        { kind: 'unsupported', what: `docker rmi -f of an image that a stopped container needs` }
+      : {
+          kind: 'failed',
+          message: `conflict: unable to delete ${shortId} (must be forced) - image is being used by stopped container ${shortenId(stopped.id)}`,
+        };
+  }
+  if (image.tags.length > 0) {
+    addUntagStep(builder, image, [...image.tags].sort());
+  }
   addDeleteStep(builder, image);
   return { kind: 'done' };
 }
