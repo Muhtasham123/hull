@@ -48,7 +48,9 @@ describe('the build cache', () => {
       command === 'docker system df' &&
       blocks[index + 1]?.command === 'docker pull -q alpine',
   );
-  const played = blocks.slice(start).map((block) => {
+  // The next part of the document is about "docker commit".
+  const end = blocks.findIndex(({ command }) => command.includes('rm /etc/motd'));
+  const played = blocks.slice(start, end).map((block) => {
     // "pull -q" is not simulated, and prints only the name.
     const isPull = block.command.startsWith('docker pull');
     const run = session.run(isPull ? 'docker pull alpine' : block.command);

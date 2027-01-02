@@ -4488,3 +4488,603 @@ Usage:  docker buildx prune
 Run 'docker buildx prune --help' for more information
 [exit 1]
 ```
+
+# More about commit, save and load
+
+Recorded with an image `one`, built from `last/One`, and `alpine`. Giving a name to a second image leaves the first without one, as prune shows later.
+
+## `docker run --name c1 alpine sh -c 'echo note > /note.txt; rm /etc/motd'`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker commit -m "Add a note" -a "Ann" c1 noted`
+
+```text
+sha256:16a421800a4b53b39f761452f484e815d33220e61b99253a85fcbb6d2e28ed43
+[exit 0]
+```
+
+## `docker images --tree`
+
+```text
+                                                                                                                                            i Info →   U  In Use
+IMAGE                   ID             DISK USAGE   CONTENT SIZE   EXTRA
+alpine:latest           deacde40308b       13.1MB         3.97MB    U
+├─ linux/amd64          4982316723c1         13MB         3.88MB    U
+├─ linux/arm/v6         8b9a409b7df5           0B             0B
+├─ linux/arm/v7         b436c30db943           0B             0B
+├─ linux/arm64/v8       b5ac4df5e996           0B             0B
+├─ linux/386            1a661359594e           0B             0B
+├─ linux/ppc64le        e94d26d050d2           0B             0B
+├─ linux/riscv64        72343fead60c           0B             0B
+└─ linux/s390x          b862f8f4429f           0B             0B
+
+noted:latest            16a421800a4b         13MB         3.88MB
+└─ linux/amd64          16a421800a4b         13MB         3.88MB
+
+one:latest              120b098b049e         13MB         3.88MB
+└─ linux/amd64          1e60bc540411         13MB         3.88MB
+[exit 0]
+```
+
+## `docker history noted`
+
+```text
+IMAGE          CREATED         CREATED BY                                      SIZE      COMMENT
+16a421800a4b   2 seconds ago   sh -c echo note > /note.txt; rm /etc/motd       12.3kB    Add a note
+deacde40308b   2 weeks ago     CMD ["/bin/sh"]                                 0B        buildkit.dockerfile.v0
+<missing>      2 weeks ago     ADD alpine-minirootfs-3.25.1-x86_64.tar.gz /…   9.12MB    buildkit.dockerfile.v0
+[exit 0]
+```
+
+## `docker system df -v`
+
+```text
+Images space usage:
+
+REPOSITORY   TAG       IMAGE ID       CREATED         SIZE      SHARED SIZE   UNIQUE SIZE   CONTAINERS
+noted        latest    16a421800a4b   3 seconds ago   13MB      13MB          34.56kB       0
+one          latest    120b098b049e   8 seconds ago   13MB      13MB          11.9kB        0
+alpine       latest    deacde40308b   2 weeks ago     13.1MB    13MB          96.44kB       1
+
+Containers space usage:
+
+CONTAINER ID   IMAGE     COMMAND                  LOCAL VOLUMES   SIZE      CREATED         STATUS                     NAMES
+fe270eb94ca0   alpine    "sh -c 'echo note > …"   0               12.3kB    5 seconds ago   Exited (0) 3 seconds ago   c1
+
+Local Volumes space usage:
+
+VOLUME NAME   LINKS     SIZE
+
+Build cache usage: 3.898MB
+
+CACHE ID       CACHE TYPE     SIZE      CREATED         LAST USED       USAGE     SHARED
+u0qc3in9iyk8   regular        3.87MB    8 seconds ago   5 seconds ago   1         true
+awv0u2ah6lgv   regular        12.4kB    7 seconds ago   5 seconds ago   1         true
+oq40pyyvraa7   source.local   8.19kB    8 seconds ago   5 seconds ago   1         false
+jepi1srm97u2   source.local   4.1kB     8 seconds ago   5 seconds ago   1         false
+[exit 0]
+```
+
+## `docker rmi noted`
+
+```text
+Untagged: noted:latest
+Deleted: sha256:16a421800a4b53b39f761452f484e815d33220e61b99253a85fcbb6d2e28ed43
+[exit 0]
+```
+
+## `docker commit c1`
+
+```text
+sha256:95370866671437dde4b40c9caf145f9f82afd6a2d40f7fbea8401387b79bd7f0
+[exit 0]
+```
+
+## `docker image prune -f`
+
+```text
+Deleted Images:
+untagged: sha256:95370866671437dde4b40c9caf145f9f82afd6a2d40f7fbea8401387b79bd7f0
+deleted: sha256:95370866671437dde4b40c9caf145f9f82afd6a2d40f7fbea8401387b79bd7f0
+
+Total reclaimed space: 14.03kB
+[exit 0]
+```
+
+## `docker run -d --name c2 -e COLOR=red -p 8080:80 -w /srv --label team=web one`
+
+```text
+459b67cabcbdc0e429279161e57df29fab2375648d3eef8362ac70827797636f
+[exit 0]
+```
+
+## `docker commit c2 two`
+
+```text
+sha256:e6e1a406d87c3aff59a018feed7fb3681f02c170135c927f39b1545919ea5d65
+[exit 0]
+```
+
+## `docker image inspect two`
+
+```text
+[
+    {
+        "Architecture": "amd64",
+        "Config": {
+            "Cmd": [
+                "sleep",
+                "300"
+            ],
+            "Env": [
+                "COLOR=red",
+                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+            ],
+            "ExposedPorts": {
+                "80/tcp": {}
+            },
+            "Labels": {
+                "team": "web"
+            },
+            "WorkingDir": "/srv"
+        },
+        "Created": "2027-01-02T04:51:05.0529155Z",
+        "Descriptor": {
+            "digest": "sha256:e6e1a406d87c3aff59a018feed7fb3681f02c170135c927f39b1545919ea5d65",
+            "mediaType": "application/vnd.oci.image.manifest.v1+json",
+            "size": 745
+        },
+        "Id": "sha256:e6e1a406d87c3aff59a018feed7fb3681f02c170135c927f39b1545919ea5d65",
+        "Metadata": {
+            "LastTagTime": "2027-01-02T04:51:05.210166654Z"
+        },
+        "Os": "linux",
+        "Parent": "sha256:120b098b049ef8dbb2ce010168a4395fd580c6920688e85b3949b87fabc6b201",
+        "RepoDigests": [
+            "two@sha256:e6e1a406d87c3aff59a018feed7fb3681f02c170135c927f39b1545919ea5d65"
+        ],
+        "RepoTags": [
+            "two:latest"
+        ],
+        "RootFS": {
+            "Layers": [
+                "sha256:192ef72f2d77ba1ab2ecf129e48326122398b53a3b67f8b5301e97c807a02eb3",
+                "sha256:84285cd30e89b0d0979a5a0ab24552e3ff8b58c7158ac032dc74517f0476f396"
+            ],
+            "Type": "layers"
+        },
+        "Size": 13005772
+    }
+]
+[exit 0]
+```
+
+## `docker history two`
+
+```text
+IMAGE          CREATED          CREATED BY                                      SIZE      COMMENT
+e6e1a406d87c   1 second ago     sleep 300                                       0B
+120b098b049e   14 seconds ago   CMD ["sleep" "300"]                             0B        buildkit.dockerfile.v0
+<missing>      14 seconds ago   RUN /bin/sh -c echo one > /one # buildkit       8.19kB    buildkit.dockerfile.v0
+<missing>      2 weeks ago      CMD ["/bin/sh"]                                 0B        buildkit.dockerfile.v0
+<missing>      2 weeks ago      ADD alpine-minirootfs-3.25.1-x86_64.tar.gz /…   9.12MB    buildkit.dockerfile.v0
+[exit 0]
+```
+
+## `docker commit c2 two`
+
+```text
+sha256:003523ab9e236859cd54503602959fc56356cdccad0784e97e94ba573837d1c8
+[exit 0]
+```
+
+## `docker images`
+
+```text
+                                                                                                                                            i Info →   U  In Use
+IMAGE           ID             DISK USAGE   CONTENT SIZE   EXTRA
+alpine:latest   deacde40308b       13.1MB         3.97MB    U
+one:latest      120b098b049e         13MB         3.88MB    U
+two:latest      003523ab9e23         13MB         3.88MB
+[exit 0]
+```
+
+## `docker run --rm two env`
+
+```text
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+HOSTNAME=aee6a4ff0e31
+COLOR=red
+HOME=/root
+[exit 0]
+```
+
+## `docker commit --change 'CMD ["ls"]' c2 three`
+
+```text
+sha256:c0d8d69943095ab59019e88a6a7b4dec5d5a28595092b25f5615991dd5d7949c
+[exit 0]
+```
+
+## `docker commit --message "Only a note" c2 three`
+
+```text
+sha256:02d0783f4dfd1b28e29af7c8ad280a46197c4dd27b744526b9edd59a1b4f94ed
+[exit 0]
+```
+
+## `docker commit c2 three:`
+
+```text
+invalid reference format
+[exit 1]
+```
+
+## `docker commit c2 a b`
+
+```text
+docker: 'docker commit' requires at least 1 and at most 2 arguments
+
+Usage:  docker commit [OPTIONS] CONTAINER [REPOSITORY[:TAG]]
+
+Run 'docker commit --help' for more information
+[exit 1]
+```
+
+## `docker save -o one.tar one`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker save -o two.tar two`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker save -o both.tar one alpine`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `ls -l one.tar two.tar both.tar`
+
+```text
+-rw-------    1 root     root       4002304 Jan  2 04:51 both.tar
+-rw-------    1 root     root       3890176 Jan  2 04:51 one.tar
+-rw-------    1 root     root       3884544 Jan  2 04:51 two.tar
+[exit 0]
+```
+
+## `docker save -o /work alpine`
+
+```text
+failed to save image: cannot write to a directory
+[exit 1]
+```
+
+## `docker save -o id.tar $(docker images -q one)`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker rm -f c2 c1`
+
+```text
+c2
+c1
+[exit 0]
+```
+
+## `docker rmi one alpine`
+
+```text
+Untagged: one:latest
+Deleted: sha256:120b098b049ef8dbb2ce010168a4395fd580c6920688e85b3949b87fabc6b201
+Untagged: alpine:latest
+Deleted: sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+[exit 0]
+```
+
+## `docker load -i both.tar`
+
+```text
+Loaded image: one:latest
+Loaded image: alpine:latest
+[exit 0]
+```
+
+## `docker load -i id.tar`
+
+```text
+Loaded image ID: sha256:120b098b049ef8dbb2ce010168a4395fd580c6920688e85b3949b87fabc6b201
+[exit 0]
+```
+
+## `docker images`
+
+```text
+                                                                                                                                            i Info →   U  In Use
+IMAGE           ID             DISK USAGE   CONTENT SIZE   EXTRA
+alpine:latest   deacde40308b       13.1MB         3.97MB
+one:latest      120b098b049e         13MB         3.88MB
+three:latest    02d0783f4dfd         13MB         3.88MB
+two:latest      003523ab9e23         13MB         3.88MB
+[exit 0]
+```
+
+## `docker rmi one`
+
+```text
+Untagged: one:latest
+Deleted: sha256:120b098b049ef8dbb2ce010168a4395fd580c6920688e85b3949b87fabc6b201
+[exit 0]
+```
+
+## `docker load -i id.tar`
+
+```text
+Loaded image ID: sha256:120b098b049ef8dbb2ce010168a4395fd580c6920688e85b3949b87fabc6b201
+[exit 0]
+```
+
+## `docker images --tree`
+
+```text
+                                                                                                                                            i Info →   U  In Use
+IMAGE                   ID             DISK USAGE   CONTENT SIZE   EXTRA
+alpine:latest           deacde40308b       13.1MB         3.97MB
+├─ linux/amd64          4982316723c1         13MB         3.88MB
+├─ linux/arm/v6         8b9a409b7df5           0B             0B
+├─ linux/arm/v7         b436c30db943           0B             0B
+├─ linux/arm64/v8       b5ac4df5e996           0B             0B
+├─ linux/386            1a661359594e           0B             0B
+├─ linux/ppc64le        e94d26d050d2           0B             0B
+├─ linux/riscv64        72343fead60c           0B             0B
+└─ linux/s390x          b862f8f4429f           0B             0B
+
+three:latest            02d0783f4dfd         13MB         3.88MB
+└─ linux/amd64          02d0783f4dfd         13MB         3.88MB
+
+two:latest              003523ab9e23         13MB         3.88MB
+└─ linux/amd64          003523ab9e23         13MB         3.88MB
+[exit 0]
+```
+
+## `docker image prune -f`
+
+```text
+Deleted Images:
+untagged: sha256:120b098b049ef8dbb2ce010168a4395fd580c6920688e85b3949b87fabc6b201
+deleted: sha256:120b098b049ef8dbb2ce010168a4395fd580c6920688e85b3949b87fabc6b201
+deleted: sha256:1e60bc540411f2268459393d13b5720d3da80c8fa0723aa5becd72a831af6d34
+deleted: sha256:b5c29ab084260cbbb0056cc595fb4e5382f444abe4af1d54661cb23a21300683
+untagged: sha256:c0d8d69943095ab59019e88a6a7b4dec5d5a28595092b25f5615991dd5d7949c
+deleted: sha256:c0d8d69943095ab59019e88a6a7b4dec5d5a28595092b25f5615991dd5d7949c
+untagged: sha256:e6e1a406d87c3aff59a018feed7fb3681f02c170135c927f39b1545919ea5d65
+deleted: sha256:e6e1a406d87c3aff59a018feed7fb3681f02c170135c927f39b1545919ea5d65
+
+Total reclaimed space: 8.185kB
+[exit 0]
+```
+
+## `docker load -i one.tar`
+
+```text
+Loaded image: one:latest
+[exit 0]
+```
+
+## `docker history one`
+
+```text
+IMAGE          CREATED          CREATED BY                                      SIZE      COMMENT
+120b098b049e   39 seconds ago   CMD ["sleep" "300"]                             0B        buildkit.dockerfile.v0
+<missing>      39 seconds ago   RUN /bin/sh -c echo one > /one # buildkit       8.19kB    buildkit.dockerfile.v0
+<missing>      2 weeks ago      CMD ["/bin/sh"]                                 0B        buildkit.dockerfile.v0
+<missing>      2 weeks ago      ADD alpine-minirootfs-3.25.1-x86_64.tar.gz /…   9.12MB    buildkit.dockerfile.v0
+[exit 0]
+```
+
+## `docker image inspect one`
+
+```text
+[
+    {
+        "Id": "sha256:120b098b049ef8dbb2ce010168a4395fd580c6920688e85b3949b87fabc6b201",
+        "RepoTags": [
+            "one:latest"
+        ],
+        "RepoDigests": [
+            "one@sha256:120b098b049ef8dbb2ce010168a4395fd580c6920688e85b3949b87fabc6b201"
+        ],
+        "Comment": "buildkit.dockerfile.v0",
+        "Created": "2027-01-02T04:50:52.711102977Z",
+        "Config": {
+            "Env": [
+                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+            ],
+            "Cmd": [
+                "sleep",
+                "300"
+            ],
+            "WorkingDir": "/",
+            "ArgsEscaped": true
+        },
+        "Architecture": "amd64",
+        "Os": "linux",
+        "Size": 13005561,
+        "RootFS": {
+            "Type": "layers",
+            "Layers": [
+                "sha256:192ef72f2d77ba1ab2ecf129e48326122398b53a3b67f8b5301e97c807a02eb3",
+                "sha256:84285cd30e89b0d0979a5a0ab24552e3ff8b58c7158ac032dc74517f0476f396"
+            ]
+        },
+        "Metadata": {
+            "LastTagTime": "2027-01-02T04:51:30.723276908Z"
+        },
+        "Descriptor": {
+            "mediaType": "application/vnd.oci.image.index.v1+json",
+            "digest": "sha256:120b098b049ef8dbb2ce010168a4395fd580c6920688e85b3949b87fabc6b201",
+            "size": 855,
+            "annotations": {
+                "io.containerd.image.name": "docker.io/library/one:latest",
+                "org.opencontainers.image.ref.name": "latest"
+            }
+        }
+    }
+]
+[exit 0]
+```
+
+## `docker build -q -t one -f One .`
+
+```text
+sha256:726846b76b211e60a6b28df28b6c7fd71548832d3f65185951898727d3b79338
+[exit 0]
+```
+
+## `docker load -i one.tar`
+
+```text
+Loaded image: one:latest
+[exit 0]
+```
+
+## `docker images`
+
+```text
+                                                                                                                                            i Info →   U  In Use
+IMAGE           ID             DISK USAGE   CONTENT SIZE   EXTRA
+alpine:latest   deacde40308b       13.1MB         3.97MB
+one:latest      120b098b049e         13MB         3.88MB
+three:latest    02d0783f4dfd         13MB         3.88MB
+two:latest      003523ab9e23         13MB         3.88MB
+[exit 0]
+```
+
+## `docker save one alpine | docker load`
+
+```text
+Loaded image: one:latest
+Loaded image: alpine:latest
+[exit 0]
+```
+
+## `docker load --input two.tar --quiet`
+
+```text
+Loaded image: two:latest
+[exit 0]
+```
+
+## `docker image save`
+
+```text
+docker: 'docker image save' requires at least 1 argument
+
+Usage:  docker image save [OPTIONS] IMAGE [IMAGE...]
+
+See 'docker image save --help' for more information
+[exit 1]
+```
+
+## `docker image load extra`
+
+```text
+docker: 'docker image load' accepts no arguments
+
+Usage:  docker image load [OPTIONS]
+
+Run 'docker image load --help' for more information
+[exit 1]
+```
+
+## `docker container commit`
+
+```text
+docker: 'docker container commit' requires at least 1 and at most 2 arguments
+
+Usage:  docker container commit [OPTIONS] CONTAINER [REPOSITORY[:TAG]]
+
+Run 'docker container commit --help' for more information
+[exit 1]
+```
+
+## `docker pull -q nginx:alpine`
+
+```text
+docker.io/library/nginx:alpine
+[exit 0]
+```
+
+## `docker save -o n.tar nginx:alpine`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker pull -q node:24-alpine`
+
+```text
+docker.io/library/node:24-alpine
+[exit 0]
+```
+
+## `docker save -o node.tar node:24-alpine`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker pull -q hello-world`
+
+```text
+docker.io/library/hello-world:latest
+[exit 0]
+```
+
+## `docker save -o h.tar hello-world`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `ls -l n.tar node.tar h.tar`
+
+```text
+-rw-------    1 root     root         31232 Jan  2 04:53 h.tar
+-rw-------    1 root     root      29727232 Jan  2 04:52 n.tar
+-rw-------    1 root     root      63173120 Jan  2 04:53 node.tar
+[exit 0]
+```
+
+## `docker images`
+
+```text
+                                                                                                                                            i Info →   U  In Use
+IMAGE                ID             DISK USAGE   CONTENT SIZE   EXTRA
+alpine:latest        deacde40308b       13.1MB         3.97MB
+hello-world:latest   8c1bdbe92e92       25.9kB         9.49kB
+nginx:alpine         25a0ee122bb0        103MB         29.7MB
+node:24-alpine       deb5d6677935        244MB         63.2MB
+one:latest           120b098b049e         13MB         3.88MB
+three:latest         02d0783f4dfd         13MB         3.88MB
+two:latest           003523ab9e23         13MB         3.88MB
+[exit 0]
+```
