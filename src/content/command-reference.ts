@@ -34,7 +34,7 @@ export function groupCommands(list: CommandList): CommandGroup[] {
   return GROUPS.map((group) => ({
     ...group,
     commands: commands
-      .filter(({ command }) => findGroupId(command) === group.id)
+      .filter((command) => findGroupId(command) === group.id)
       .sort((first, second) => first.name.localeCompare(second.name, 'en')),
   })).filter((group) => group.commands.length > 0);
 }
@@ -59,9 +59,10 @@ function describe(reference: DockerCommandReference): ReferenceCommand {
   };
 }
 
-function findGroupId(command: string): string {
-  const word = command.split(' ')[1] ?? '';
-  return GROUPS.some(({ id }) => id === word) ? word : GROUP_OF_THE_REST;
+/** "docker buildx build" is also "docker image build", so it is about images. */
+function findGroupId({ command, aliases }: DockerCommandReference): string {
+  const words = [command, ...aliases].map((name) => name.split(' ')[1]);
+  return GROUPS.find(({ id }) => words.includes(id))?.id ?? GROUP_OF_THE_REST;
 }
 
 function countWords(text: string): number {

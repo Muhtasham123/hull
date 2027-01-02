@@ -23,7 +23,12 @@ export const CONTAINER_OPTIONS: readonly OptionDefinition[] = [
   { name: 'publish', shortName: 'p', kind: 'list', description: 'Publish a port' },
   { name: 'publish-all', shortName: 'P', kind: 'flag', description: 'Publish all exposed ports' },
   { name: 'env', shortName: 'e', kind: 'list', description: 'Set environment variables' },
-  { name: 'env-file', kind: 'list', description: 'Read in a file of environment variables' },
+  {
+    name: 'env-file',
+    kind: 'list',
+    description: 'Read in a file of environment variables',
+    completes: 'files',
+  },
   { name: 'workdir', shortName: 'w', kind: 'text', description: 'Working directory' },
   { name: 'user', shortName: 'u', kind: 'text', description: 'Username or UID' },
   { name: 'hostname', kind: 'text', description: 'Container host name' },
