@@ -1,0 +1,264 @@
+---
+title: Good Dockerfiles
+summary: Five points that make an image small, quick to build, safe and easy to trust.
+module: building
+order: 8
+minutes: 14
+level: intermediate
+scene: build
+labId: building/best-practices
+commands: ['docker build', 'docker run', 'docker images']
+---
+
+A Dockerfile can work and still be poor. The app starts, so nobody looks at it again. Months later the
+image is huge, each build takes minutes, and a stranger finds your password in it.
+
+You know all the tools to prevent this. This lesson puts them together in one list.
+
+## The idea
+
+Check five points in every Dockerfile:
+
+| Point | Why |
+|---|---|
+| 1. A small base image | Less to download, and fewer programs that can have a security problem |
+| 2. Fixed tags | The same Dockerfile gives the same result next month |
+| 3. A good order | New code does not install all packages again |
+| 4. A `.dockerignore` | No private and no useless files in the image |
+| 5. A user that is not root | A break-in does less damage |
+
+## See it
+
+This Dockerfile works. Before you go on, count how many of the points it misses:
+
+<CommandBlock command="cat poor/Dockerfile" />
+
+<Output
+  lines={[
+    "FROM node:24-slim",
+    "WORKDIR /app",
+    "COPY . .",
+    "RUN npm install",
+    "EXPOSE 3000",
+    "CMD [\"node\", \"server.js\"]",
+  ]}
+/>
+
+<CommandBlock command="docker build -t poor poor" />
+
+<CommandBlock command="docker run --rm poor whoami" />
+
+<Output
+  lines={[
+    "root",
+  ]}
+/>
+
+The app runs as `root`, the user who may do everything. What is in its folder?
+
+<CommandBlock command="docker run --rm poor ls -a" />
+
+<Output
+  lines={[
+    ".",
+    "..",
+    ".env",
+    "Dockerfile",
+    "node_modules",
+    "package-lock.json",
+    "package.json",
+    "server.js",
+  ]}
+/>
+
+The private file `.env` is in the image too. Now the same app with a good Dockerfile:
+
+<CommandBlock command="cat good/Dockerfile" />
+
+<Output
+  lines={[
+    "FROM node:24-alpine",
+    "WORKDIR /app",
+    "COPY package.json .",
+    "RUN npm install",
+    "COPY . .",
+    "USER node",
+    "EXPOSE 3000",
+    "CMD [\"node\", \"server.js\"]",
+  ]}
+/>
+
+<CommandBlock command="cat good/.dockerignore" />
+
+<Output
+  lines={[
+    "node_modules",
+    ".env",
+  ]}
+/>
+
+<CommandBlock command="docker build -t good:1.0 good" />
+
+<CommandBlock command="docker images" />
+
+<Output
+  isTable
+  lines={[
+    "IMAGE            ID             DISK USAGE   CONTENT SIZE   EXTRA",
+    "alpine:3.24      f59abe656b69         13MB         3.94MB",
+    "alpine:latest    deacde40308b       13.1MB         3.97MB",
+    "good:1.0         fea350f5f611        263MB         65.7MB",
+    "node:24-alpine   deb5d6677935        244MB         63.2MB",
+    "node:24-slim     57701ab7c5e9        333MB         83.9MB",
+    "poor:latest      951e554885d0        355MB         84.9MB",
+  ]}
+/>
+
+`good` is almost 100 MB smaller than `poor`. The Build scene shows its steps in the good order: `package.json` first, then
+`npm install`, then the code.
+
+## How it works
+
+### 1. A small base image
+
+Many official images come in several sizes. For Node.js 24, this computer has two:
+
+- `node:24-slim` is a small Debian Linux with Node.js.
+- `node:24-alpine` is the even smaller Alpine Linux with Node.js.
+
+Without `slim` or `alpine`, you get a much larger image with many tools that most apps never use. Try
+`alpine` first. Some packages do not work on it, and then `slim` is the next choice. And when you need
+tools only for the build, use two stages, as in the last lesson.
+
+### 2. Fixed tags
+
+`FROM alpine` means `alpine:latest`. What is that today?
+
+<CommandBlock command="docker run --rm alpine cat /etc/os-release" />
+
+<Output
+  lines={[
+    "VERSION_ID=3.25.1",
+  ]}
+/>
+
+And with a version in the tag?
+
+<CommandBlock command="docker run --rm alpine:3.24 cat /etc/os-release" />
+
+<Output
+  lines={[
+    "VERSION_ID=3.24.4",
+  ]}
+/>
+
+`latest` moved on when a new version came out. A build that worked yesterday can fail tomorrow,
+although you changed nothing. With `alpine:3.24` you decide yourself when to go to the next version. You
+still get small corrections, because the last number can change.
+
+Give your **own** images versions too, such as `good:1.0`. Then you can say exactly which one is running,
+and go back to an older one.
+
+### 3. A good order
+
+Put what changes rarely at the top, and your code near the end. `poor` copies all files before
+`npm install`, so each new line of code installs all packages again.
+
+### 4. A `.dockerignore`
+
+Without this file, `COPY . .` takes everything. With it, `.env` and the `node_modules` of your computer
+stay out.
+
+### 5. A user that is not root
+
+Without a `USER` line, most images run their program as <Term id="root-user">root</Term>. If somebody
+breaks into your app through a mistake in its code, they can then change everything in the container.
+
+`USER` names the user for all lines below it, and for the container. The images of Node.js already have a
+user for this, with the name `node`:
+
+<CommandBlock command="docker run --rm good:1.0 whoami" />
+
+<Output
+  lines={[
+    "node",
+  ]}
+/>
+
+In an image without such a user, make one first. On Alpine, the line is `RUN adduser -D app`, and then
+comes `USER app`.
+
+## Break it
+
+The new user has few rights. In the image `good`, all files belong to `root`. So the app can read them,
+but it cannot write next to them:
+
+<CommandBlock command="docker run --rm good:1.0 touch /app/new.txt" />
+
+<Output
+  lines={[
+    "touch: /app/new.txt: Permission denied",
+  ]}
+/>
+
+For most apps this is what you want. An app that has to write needs a folder of its own. Make it above
+`USER`, for example with `RUN mkdir data && chown node data`. `chown` gives the folder to the user
+`node`.
+
+The same rule explains a mistake that many people make. In the folder `early`, `USER node` stands too high,
+above `npm install`:
+
+<CommandBlock command="docker build -t early early" />
+
+The output is long. These are the lines that matter:
+
+<Output
+  lines={[
+    "0.200 npm error code EACCES",
+    "0.200 npm error syscall mkdir",
+    "0.200 npm error path /app/node_modules",
+    "0.200 npm error errno -13",
+  ]}
+/>
+
+`EACCES` means: access denied. `npm` wanted to make the folder `node_modules` in `/app`, as the user
+`node`. But `/app` belongs to `root`, because `WORKDIR` made it.
+
+<Callout kind="mistake">
+  When a `RUN` says `EACCES` or `Permission denied`, look for a `USER` line above it. Install first, and
+  change the user afterwards.
+</Callout>
+
+## Lab
+
+The folder `shop` has an app with a poor Dockerfile, like the one at the start. Improve it until all
+five tasks are done. The lab looks at the image you build, and not at your text. So build again after
+each change.
+
+Use the **Editor** tab, or type `nano shop/Dockerfile`. The last task is the whole picture: one image
+that passes everything, with a fixed version as its tag.
+
+<TryLocally>
+
+Docker can check a Dockerfile for you, without building it. Go to a folder with one of your own, and type:
+
+<CommandBlock command="docker build --check ." isLocal />
+
+It lists problems such as a password in `ARG`, or a command without brackets. It does not know all five
+points of this lesson, so go through the list yourself too.
+
+See as which user your images run. Put the name of an image at the end:
+
+<CommandBlock command="docker run --rm node:24-alpine whoami" isLocal />
+
+If the answer is `root`, the Dockerfile has no `USER` line.
+
+This simulator does not have `--check`.
+
+</TryLocally>
+
+## Remember
+
+- Small base image, fixed tags, good order, `.dockerignore`, and a user that is not root.
+- Put `USER` below the lines that install something.
+- Check the finished image: its size, its files, and the answer of `whoami`.
