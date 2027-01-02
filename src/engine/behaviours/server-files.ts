@@ -36,8 +36,27 @@ export function findSiteFileState(container: Container, image: Image): SiteFileS
   if (entry.content?.includes(IPV6_LISTEN_LINE.trim()) === true) {
     return 'has-ipv6';
   }
+  return entry.content === stockSiteText(image) ? 'stock' : 'changed';
+}
+
+/** True when default.conf is as the image brought it, with or without the line for IPv6. */
+export function isStockSiteFile(container: Container, image: Image): boolean {
+  const entry = findEntry(containerFileView(container), NGINX_CONFIG);
+  const stock = stockSiteText(image);
+  return (
+    entry?.kind === 'file' &&
+    stock !== null &&
+    (entry.content === stock || entry.content === addIpv6Line(stock))
+  );
+}
+
+function stockSiteText(image: Image): string | null {
   const stock = findCatalogueImageById(image.id)?.files[NGINX_CONFIG];
-  return stock?.kind === 'file' && stock.content === entry.content ? 'stock' : 'changed';
+  return stock?.kind === 'file' ? stock.content : null;
+}
+
+function addIpv6Line(siteText: string): string {
+  return siteText.replace(IPV4_LISTEN_LINE, IPV4_LISTEN_LINE + IPV6_LISTEN_LINE);
 }
 
 /**
@@ -128,7 +147,7 @@ function nginxStartFiles(container: Container, image: Image, logs: LogLine[]): F
   const config = findEntry(containerFileView(container), NGINX_CONFIG);
   const state = findSiteFileState(container, image);
   if (config?.kind === 'file' && config.content !== null && state === 'stock') {
-    const content = config.content.replace(IPV4_LISTEN_LINE, IPV4_LISTEN_LINE + IPV6_LISTEN_LINE);
+    const content = addIpv6Line(config.content);
     files[NGINX_CONFIG] = { ...config, content, sizeBytes: content.length, modifiedAtMs: startMs };
     files[parentDirectory(NGINX_CONFIG)] = rootDirectory(startMs);
   } else if (config?.kind === 'file' && state === 'has-ipv6') {

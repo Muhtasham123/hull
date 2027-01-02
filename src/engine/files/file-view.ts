@@ -1,6 +1,6 @@
 import { findCatalogueImageById } from '../catalogue/catalogue';
 import { packageChanges } from '../catalogue/packages/packages';
-import { UBUNTU_24_04 } from '../catalogue/ubuntu';
+import { UBUNTU_24_04 } from '../catalogue/ubuntu-24-04';
 import type { Container, FileEntry, FileTree, Machine } from '../types/machine';
 import { childPath, isSameOrInside, normalisePath, parentDirectory, ROOT_DIRECTORY } from './paths';
 

@@ -23,7 +23,10 @@ export { measureUsage } from './behaviours/resource-usage';
 export { listCommands } from './commands/command-list';
 export { formatBinarySize, formatDecimalSize } from './format/size';
 export { assertMachineIsValid } from './testing/assert-machine-is-valid';
+export { collectAskedData, MissingEngineData, provideEngineData } from './data/engine-data';
+export { findDataOfMachine } from './data/data-of-machine';
 
+export type { EngineData, EngineDataName } from './data/engine-data';
 export type { Completion } from './suggest/suggest-completions';
 export type { CommandList, DockerCommandReference, OptionReference } from './commands/command-list';
 export type { ContainerProcess } from './behaviours/processes';

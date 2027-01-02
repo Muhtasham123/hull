@@ -1,6 +1,6 @@
 import { containerFileView, listNames, lookUp } from '../files/file-view';
 import type { FileView } from '../files/file-view';
-import { isNginxDirective } from '../catalogue/nginx-directives';
+import { NGINX_DIRECTIVES } from '../catalogue/nginx-directives';
 import type { Container } from '../types/machine';
 import { ConfigProblem, NginxFileReader, UnknownToSimulator } from './nginx-config-reader';
 import type { Directive } from './nginx-config-reader';
@@ -269,7 +269,7 @@ function findRule(name: string, place: string): DirectiveRule {
   if (rule !== undefined) {
     return rule;
   }
-  throw isNginxDirective(name)
+  throw NGINX_DIRECTIVES.has(name)
     ? new UnknownToSimulator(`the nginx setting "${name}"`)
     : new ConfigProblem(`unknown directive "${name}"${place}`);
 }

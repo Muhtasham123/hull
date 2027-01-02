@@ -4,10 +4,13 @@ describe('the public functions of the engine', () => {
   it('are the ones 08-simulator-spec.md, section 13, lists, and nothing else', () => {
     expect(Object.keys(engine).sort()).toEqual([
       'HOST_KERNEL',
+      'MissingEngineData',
       'applyEvent',
       'applyEvents',
       'assertMachineIsValid',
+      'collectAskedData',
       'createMachine',
+      'findDataOfMachine',
       'formatBinarySize',
       'formatDecimalSize',
       'getPrompt',
@@ -24,6 +27,7 @@ describe('the public functions of the engine', () => {
       'planKeyPress',
       'planLine',
       'planWhileAttached',
+      'provideEngineData',
       'readUnfinishedLine',
       'rememberLines',
       'suggestCompletions',

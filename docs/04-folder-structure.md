@@ -119,6 +119,7 @@ hull/
 │   │   ├── compose/                 parse, validate, start-order
 │   │   ├── catalogue/               One file per simulated image; packages/ has what apk and apt-get install
 │   │   ├── behaviours/              web-server.ts, database.ts, one-shot.ts ...
+│   │   ├── data/                    Parts that the browser loads only when a command needs them
 │   │   ├── files/                   Simulated file system
 │   │   ├── format/                  table.ts, size.ts, age.ts, id.ts
 │   │   └── suggest/

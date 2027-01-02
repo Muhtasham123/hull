@@ -39,13 +39,18 @@ function parseRun(...words: string[]): OptionParseResult {
   return parseOptions({
     words,
     options: RUN_OPTIONS,
-    knownFlags: KNOWN_RUN_FLAGS,
+    readKnownFlags: () => KNOWN_RUN_FLAGS,
     stopsAtFirstArgument: true,
   });
 }
 
 function parsePs(...words: string[]): OptionParseResult {
-  return parseOptions({ words, options: PS_OPTIONS, knownFlags: [], stopsAtFirstArgument: false });
+  return parseOptions({
+    words,
+    options: PS_OPTIONS,
+    readKnownFlags: () => [],
+    stopsAtFirstArgument: false,
+  });
 }
 
 function expectParsed(result: OptionParseResult) {

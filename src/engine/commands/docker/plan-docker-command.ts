@@ -65,14 +65,14 @@ export function planDockerCommand(
   const root = parseOptions({
     words: words.slice(1),
     options: ROOT_OPTIONS,
-    knownFlags: readKnownFlags(ROOT_HELP),
+    readKnownFlags: () => readKnownFlags(ROOT_HELP),
     stopsAtFirstArgument: true,
   });
   if (root.kind !== 'parsed') {
     return planOptionProblem(root, context, {
       commandPath: 'docker',
       usage: ROOT_USAGE,
-      helpText: ROOT_HELP,
+      readHelpText: () => ROOT_HELP,
     });
   }
   if (root.parsed.options['version'] === true) {
@@ -165,12 +165,17 @@ function planGroup(
   if (groupHelp === null) {
     return planUnsupported(machine, groupPath);
   }
-  const result = parseOptions({ words, options: [], knownFlags: [], stopsAtFirstArgument: true });
+  const result = parseOptions({
+    words,
+    options: [],
+    readKnownFlags: () => [],
+    stopsAtFirstArgument: true,
+  });
   if (result.kind !== 'parsed') {
     return planOptionProblem(result, context, {
       commandPath: groupPath,
       usage: groupPath,
-      helpText: groupHelp,
+      readHelpText: () => groupHelp,
     });
   }
   if (PLUGIN_NAMES.has(groupPath.replace('docker ', ''))) {
@@ -186,16 +191,16 @@ function planKnownCommand(
   context: DockerCallContext,
 ): CommandPlan {
   const { definition, commandPath } = entry;
-  const helpText = requireHelpText(listTypedPaths(definition), commandPath);
+  const readHelpText = (): string => requireHelpText(listTypedPaths(definition), commandPath);
   const usage = renameUsage(definition.usage, definition.path.join(' '), commandPath);
   const result = parseOptions({
     words,
     options: definition.options,
-    knownFlags: readKnownFlags(helpText),
+    readKnownFlags: () => readKnownFlags(readHelpText()),
     stopsAtFirstArgument: definition.stopsAtFirstArgument === true,
   });
   if (result.kind !== 'parsed') {
-    return planOptionProblem(result, context, { commandPath, usage, helpText });
+    return planOptionProblem(result, context, { commandPath, usage, readHelpText });
   }
   const argumentCount = result.parsed.arguments.length;
   const countError = describeArgumentCountError(definition, argumentCount, commandPath, usage);
@@ -208,7 +213,8 @@ function planKnownCommand(
 interface CommandText {
   commandPath: string;
   usage: string;
-  helpText: string;
+  /** The help texts are loaded on demand, so only a command that needs one asks for it. */
+  readHelpText: () => string;
 }
 
 /** Help, a flag error, or a real flag the simulator does not have. */
@@ -220,7 +226,7 @@ function planOptionProblem(
   const { machine } = context;
   switch (result.kind) {
     case 'help':
-      return planHelp(machine, command.helpText, {
+      return planHelp(machine, command.readHelpText(), {
         stream: 'stdout',
         deprecationNoteStream: describeNoteStream(result.isDeprecatedShorthand, command),
       });

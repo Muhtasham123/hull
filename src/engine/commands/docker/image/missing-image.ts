@@ -1,4 +1,4 @@
-import { CATALOGUE, hasCatalogueRepository } from '../../../catalogue/catalogue';
+import { CATALOGUE_INDEX, hasCatalogueRepository } from '../../../catalogue/catalogue-index';
 import { isWellKnownImage } from '../../../catalogue/well-known-images';
 import { PlanBuilder } from '../../../plan/plan-builder';
 import type { Machine } from '../../../types/machine';
@@ -23,11 +23,13 @@ export function isRealButNotSimulated(reference: ImageReference): boolean {
 
 function describeWhatIsHere(reference: ImageReference): string {
   const repository = shortRepository(reference);
-  const tags = CATALOGUE.filter((entry) => entry.repository === repository).map(({ tag }) => tag);
+  const tags = CATALOGUE_INDEX.filter((entry) => entry.repository === repository).map(
+    ({ tag }) => tag,
+  );
   if (tags.length > 0) {
     return `of ${repository} it has these tags: ${tags.join(', ')}.`;
   }
-  const repositories = new Set(CATALOGUE.map((entry) => entry.repository));
+  const repositories = new Set(CATALOGUE_INDEX.map((entry) => entry.repository));
   return `it has these images: ${[...repositories].sort().join(', ')}.`;
 }
 

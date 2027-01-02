@@ -1,17 +1,13 @@
 import { findCatalogueImageById } from '../catalogue/catalogue';
+import { CATALOGUE_INDEX } from '../catalogue/catalogue-index';
+import { needEngineData } from '../data/engine-data';
 import type { Container, Image, LogLine } from '../types/machine';
 import { logLinesAt } from './log-times';
-import { readNginxConfig } from './nginx-config';
-import { findSiteFileState } from './server-files';
+import type { RecordedLog } from './log-times';
+import type { NginxConfigResult } from './nginx-config';
+import { findSiteFileState, isStockSiteFile } from './server-files';
 import { isPostgresReady, postgresStartLogs, postgresStopLogs } from './postgres';
-import {
-  HELLO_WORLD,
-  NGINX_ALPINE_START,
-  NGINX_DEBIAN_START,
-  POSTGRES_WITHOUT_PASSWORD,
-  REDIS_ALPINE_START,
-  REDIS_DEBIAN_START,
-} from './recorded-logs';
+import { HELLO_WORLD, POSTGRES_WITHOUT_PASSWORD } from './recorded-logs';
 import { redisStartLogs, redisStopLogs } from './redis';
 
 /*
@@ -54,19 +50,14 @@ export function startServer(
   image: Image,
   atMs: number,
 ): ServerStart | UnsupportedStart {
-  const flavour = describeFlavour(image);
   switch (image.behaviourId) {
     case 'one-shot':
       return { logs: logLinesAt(HELLO_WORLD, atMs), exitsAfterMs: 0, exitCode: 0 };
     case 'web-server':
-      return startNginx(container, image, flavour, atMs);
+      return startNginx(container, image, atMs);
     case 'cache':
       return {
-        logs: redisStartLogs(
-          container,
-          flavour === 'alpine' ? REDIS_ALPINE_START : REDIS_DEBIAN_START,
-          atMs,
-        ),
+        logs: redisStartLogs(container, recordedStartOf(image), atMs),
         exitsAfterMs: null,
         exitCode: 0,
       };
@@ -77,10 +68,14 @@ export function startServer(
   }
 }
 
-type Flavour = 'alpine' | 'debian';
-
-function describeFlavour(image: Image): Flavour {
-  return isAlpineImage(image) ? 'alpine' : 'debian';
+/** What the server of a loaded image logged when it was recorded. */
+function recordedStartOf(image: Image): RecordedLog {
+  const entry = CATALOGUE_INDEX.find(({ imageId }) => imageId === image.id);
+  const log = entry?.dataName ? needEngineData(entry.dataName).startLog : undefined;
+  if (log === undefined) {
+    throw new Error(`No start is recorded for ${image.tags.join(', ')}.`);
+  }
+  return log;
 }
 
 export function isAlpineImage(image: Image): boolean {
@@ -112,20 +107,32 @@ function startPostgres(
 }
 
 /**
+ * Reads the settings of nginx as they are in the container now. Settings that nobody changed are
+ * valid, and then the long list of everything nginx understands does not have to be loaded.
+ */
+export function checkNginxConfig(container: Container, image: Image): NginxConfigResult {
+  const isUnchanged = Object.keys(container.writableLayer).every(
+    (path) => !path.startsWith('/etc/nginx/') || path === '/etc/nginx/conf.d' || path === SITE_FILE,
+  );
+  return isUnchanged && isStockSiteFile(container, image)
+    ? { kind: 'valid' }
+    : needEngineData('nginx-config').readNginxConfig(container);
+}
+
+/**
  * The start script logs what it finds in default.conf, then nginx reads its configuration.
  * It writes a mistake to its log twice: with the time, and with its name in front.
  */
 function startNginx(
   container: Container,
   image: Image,
-  flavour: Flavour,
   atMs: number,
 ): ServerStart | UnsupportedStart {
-  const config = readNginxConfig(container);
+  const config = checkNginxConfig(container, image);
   if (config.kind === 'unsupported') {
     return { unsupported: config.what };
   }
-  const logs = nginxStartLogs(container, image, flavour, atMs);
+  const logs = nginxStartLogs(container, image, atMs);
   if (config.kind === 'valid') {
     return { logs, exitsAfterMs: null, exitCode: 0 };
   }
@@ -145,13 +152,8 @@ const IPV6_SCRIPT = '10-listen-on-ipv6-by-default.sh: info:';
 const SITE_FILE = '/etc/nginx/conf.d/default.conf';
 
 /** The start script adds an IPv6 line to the stock default.conf, and leaves any other alone. */
-function nginxStartLogs(
-  container: Container,
-  image: Image,
-  flavour: Flavour,
-  atMs: number,
-): LogLine[] {
-  const logs = logLinesAt(flavour === 'alpine' ? NGINX_ALPINE_START : NGINX_DEBIAN_START, atMs);
+function nginxStartLogs(container: Container, image: Image, atMs: number): LogLine[] {
+  const logs = logLinesAt(recordedStartOf(image), atMs);
   const checksum = logs.findIndex((line) => line.text.includes('Getting the checksum'));
   const note = (text: string): LogLine => ({
     atMs,

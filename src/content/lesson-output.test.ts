@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { z } from 'astro/zod';
-import { Student } from './testing/student';
+import { readLessonCommands } from './lesson-data';
+import { Student } from './student';
 
 /*
  * A lesson may show only output that the simulator really prints. This runs the commands of
@@ -43,9 +44,7 @@ function readLesson(path: string): LessonParts {
   const labId = /^labId: (.+)$/m.exec(text)?.[1] ?? 'null';
   return {
     labId: labId === 'null' ? null : labId,
-    commands: [...text.matchAll(/<CommandBlock command="([^"]+)" \/>/g)].map(
-      (match) => match[1] ?? '',
-    ),
+    commands: readLessonCommands(text),
     outputs: [...text.matchAll(OUTPUTS)].map((match) => readOutput(match[1])),
     olderOutputs: [...text.matchAll(OLDER_OUTPUTS)].map((match) => readOutput(match[1])),
     mistakes: [...readSection(text, 'Break it').matchAll(COMMAND_THEN_OUTPUT)].map(

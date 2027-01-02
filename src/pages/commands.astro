@@ -2,8 +2,10 @@
 import { getCollection } from 'astro:content';
 import { groupCommands } from '@/content/command-reference';
 import { listCommands } from '@/engine';
+import { provideAllEngineData } from '@/engine/data/all-data';
 import TextLayout from '@/layouts/text-layout.astro';
 
+provideAllEngineData();
 const list = listCommands();
 const groups = groupCommands(list);
 const lessons = await getCollection('lessons');

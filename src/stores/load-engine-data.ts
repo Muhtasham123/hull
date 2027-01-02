@@ -1,0 +1,72 @@
+import { MissingEngineData, provideEngineData } from '@/engine';
+import type { EngineDataName } from '@/engine';
+
+/*
+ * Brings the large parts of the engine's data into the page when they are needed. The engine
+ * itself cannot wait for anything: it throws MissingEngineData, this file loads the part, and
+ * then the same question is asked again (03-architecture.md, section 10).
+ */
+
+/** Each part is a file of its own. This is the one place that reads inside src/engine. */
+const LOADERS: Readonly<Record<EngineDataName, () => Promise<void>>> = {
+  'help-texts': async () => {
+    const { HELP_TEXTS } = await import('@/engine/data/help-texts.data');
+    provideEngineData('help-texts', HELP_TEXTS);
+  },
+  'nginx-config': async () => {
+    const { NGINX_CONFIG_DATA } = await import('@/engine/data/nginx-config.data');
+    provideEngineData('nginx-config', NGINX_CONFIG_DATA);
+  },
+  packages: async () => {
+    const { PACKAGE_DATA } = await import('@/engine/data/packages.data');
+    provideEngineData('packages', PACKAGE_DATA);
+  },
+  'nginx-alpine': async () => {
+    provideEngineData('nginx-alpine', (await import('@/engine/data/nginx-alpine.data')).IMAGE_DATA);
+  },
+  'nginx-latest': async () => {
+    provideEngineData('nginx-latest', (await import('@/engine/data/nginx-latest.data')).IMAGE_DATA);
+  },
+  'postgres-17-alpine': async () => {
+    provideEngineData(
+      'postgres-17-alpine',
+      (await import('@/engine/data/postgres-17-alpine.data')).IMAGE_DATA,
+    );
+  },
+  'postgres-latest': async () => {
+    provideEngineData(
+      'postgres-latest',
+      (await import('@/engine/data/postgres-latest.data')).IMAGE_DATA,
+    );
+  },
+  'redis-alpine': async () => {
+    provideEngineData('redis-alpine', (await import('@/engine/data/redis-alpine.data')).IMAGE_DATA);
+  },
+  'redis-latest': async () => {
+    provideEngineData('redis-latest', (await import('@/engine/data/redis-latest.data')).IMAGE_DATA);
+  },
+  'ubuntu-latest': async () => {
+    provideEngineData(
+      'ubuntu-latest',
+      (await import('@/engine/data/ubuntu-latest.data')).IMAGE_DATA,
+    );
+  },
+};
+
+export async function loadEngineData(names: readonly EngineDataName[]): Promise<void> {
+  await Promise.all(names.map((name) => LOADERS[name]()));
+}
+
+/** Gives the answer of the engine, after loading whatever the engine misses on the way. */
+export async function askWithData<Answer>(ask: () => Answer): Promise<Answer> {
+  for (;;) {
+    try {
+      return ask();
+    } catch (error) {
+      if (!(error instanceof MissingEngineData)) {
+        throw error;
+      }
+      await loadEngineData([error.dataName]);
+    }
+  }
+}

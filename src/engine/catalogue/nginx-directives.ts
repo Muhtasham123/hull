@@ -4,7 +4,7 @@
  * docs/real-output/22-memory-settings-and-paths.md.
  */
 
-const NGINX_DIRECTIVES: ReadonlySet<string> = new Set(
+export const NGINX_DIRECTIVES: ReadonlySet<string> = new Set(
   `
     absolute_redirect accept_mutex accept_mutex_delay access_log add_after_body add_before_body
     add_header add_header_inherit add_trailer add_trailer_inherit addition_types aio aio_write alias
@@ -133,7 +133,3 @@ const NGINX_DIRECTIVES: ReadonlySet<string> = new Set(
     .trim()
     .split(/\s+/),
 );
-
-export function isNginxDirective(name: string): boolean {
-  return NGINX_DIRECTIVES.has(name);
-}

@@ -1,0 +1,213 @@
+import type { RecordedLog } from './log-times';
+import type { PostgresLogs } from './postgres-logs';
+
+/*
+ * What postgres:17-alpine logs, copied by a script from
+ * docs/real-output/14-starting-and-stopping.md and 08-containers.md. behaviours/postgres.ts
+ * chooses between them.
+ */
+
+/** postgres:17-alpine sets itself up, from "docker logs pg2", with the times of "docker logs -t pg2". */
+const START: RecordedLog = {
+  recordedAtMs: 1798566683361,
+  timeFormat: 'postgres',
+  lineTimesMs: [
+    0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 26, 26, 98, 172, 301, 302, 1165, 2255, 2258, 6304, 7471, 7471,
+    7471, 7471, 7471, 7471, 7471, 7471, 7471, 7663, 7670, 7714, 7743, 7786, 7786, 7884, 7884, 7884,
+    7888, 7903, 7913, 7915, 7919, 7952, 7965, 7991, 7991, 7994, 7994, 7994, 8059, 8059, 8059, 8073,
+    8091, 8109,
+  ],
+  lines: [
+    'The files belonging to this database system will be owned by user "postgres".',
+    'This user must also own the server process.',
+    '',
+    'The database cluster will be initialized with locale "en_US.utf8".',
+    'The default database encoding has accordingly been set to "UTF8".',
+    'The default text search configuration will be set to "english".',
+    '',
+    'Data page checksums are disabled.',
+    '',
+    'fixing permissions on existing directory /var/lib/postgresql/data ... ok',
+    'creating subdirectories ... ok',
+    'selecting dynamic shared memory implementation ... posix',
+    'selecting default "max_connections" ... 100',
+    'selecting default "shared_buffers" ... 128MB',
+    'selecting default time zone ... UTC',
+    'creating configuration files ... ok',
+    'running bootstrap script ... ok',
+    'sh: line 0: locale: not found',
+    '2026-12-29 17:51:25.619 UTC [35] WARNING:  no usable system locales were found',
+    'performing post-bootstrap initialization ... ok',
+    'syncing data to disk ... ok',
+    '',
+    '',
+    'initdb: warning: enabling "trust" authentication for local connections',
+    'Success. You can now start the database server using:',
+    'initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.',
+    '',
+    '    pg_ctl -D /var/lib/postgresql/data -l logfile start',
+    '',
+    'waiting for server to start....2026-12-29 17:51:31.023 UTC [41] LOG:  starting PostgreSQL 17.12 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit',
+    '2026-12-29 17:51:31.030 UTC [41] LOG:  listening on Unix socket "/run/postgresql/.s.PGSQL.5432"',
+    '2026-12-29 17:51:31.074 UTC [44] LOG:  database system was shut down at 2026-12-29 17:51:29 UTC',
+    '2026-12-29 17:51:31.104 UTC [41] LOG:  database system is ready to accept connections',
+    ' done',
+    'server started',
+    '',
+    '/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*',
+    '',
+    'waiting for server to shut down...2026-12-29 17:51:31.248 UTC [41] LOG:  received fast shutdown request',
+    '.2026-12-29 17:51:31.259 UTC [41] LOG:  aborting any active transactions',
+    '2026-12-29 17:51:31.274 UTC [41] LOG:  background worker "logical replication launcher" (PID 47) exited with exit code 1',
+    '2026-12-29 17:51:31.276 UTC [42] LOG:  shutting down',
+    '2026-12-29 17:51:31.280 UTC [42] LOG:  checkpoint starting: shutdown immediate',
+    '2026-12-29 17:51:31.313 UTC [42] LOG:  checkpoint complete: wrote 3 buffers (0.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.008 s, sync=0.008 s, total=0.037 s; sync files=2, longest=0.006 s, average=0.004 s; distance=0 kB, estimate=0 kB; lsn=0/1505EE8, redo lsn=0/1505EE8',
+    '2026-12-29 17:51:31.326 UTC [41] LOG:  database system is shut down',
+    ' done',
+    'server stopped',
+    '',
+    'PostgreSQL init process complete; ready for start up.',
+    '',
+    '2026-12-29 17:51:31.419 UTC [1] LOG:  starting PostgreSQL 17.12 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit',
+    '2026-12-29 17:51:31.420 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432',
+    '2026-12-29 17:51:31.420 UTC [1] LOG:  listening on IPv6 address "::", port 5432',
+    '2026-12-29 17:51:31.430 UTC [1] LOG:  listening on Unix socket "/run/postgresql/.s.PGSQL.5432"',
+    '2026-12-29 17:51:31.451 UTC [55] LOG:  database system was shut down at 2026-12-29 17:51:31 UTC',
+    '2026-12-29 17:51:31.470 UTC [1] LOG:  database system is ready to accept connections',
+  ],
+};
+
+/**
+ * The same with a terminal, from "docker run -it --name itpg". That run was not timed line by
+ * line, so lines without a time of their own come when they did in the run above.
+ */
+const TERMINAL_START: RecordedLog = {
+  recordedAtMs: 1798566834485,
+  lineTimesMs: [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 9, 34, 60, 106, 106, 409, 792, 793, 6304, 7471, 7471, 7471,
+    7471, 7471, 7471, 7471, 7471, 7471, 7663, 7673, 7712, 7757, 7757, 7757, 7757, 7757, 7757, 7908,
+    7915, 7928, 7937, 7946, 7982, 7998, 7998, 7998, 7998, 7998, 7998, 8080, 8085, 8085, 8105, 8127,
+    8149,
+  ],
+  timeFormat: 'postgres',
+  lines: [
+    'The files belonging to this database system will be owned by user "postgres".',
+    'This user must also own the server process.',
+    '',
+    'The database cluster will be initialized with locale "en_US.utf8".',
+    'The default database encoding has accordingly been set to "UTF8".',
+    'The default text search configuration will be set to "english".',
+    '',
+    'Data page checksums are disabled.',
+    '',
+    'fixing permissions on existing directory /var/lib/postgresql/data ... ok',
+    'creating subdirectories ... ok',
+    'selecting dynamic shared memory implementation ... posix',
+    'selecting default "max_connections" ... 100',
+    'selecting default "shared_buffers" ... 128MB',
+    'selecting default time zone ... UTC',
+    'creating configuration files ... ok',
+    'running bootstrap script ... ok',
+    'performing post-bootstrap initialization ... sh: line 0: locale: not found',
+    '2026-12-29 17:53:55.278 UTC [35] WARNING:  no usable system locales were found',
+    'ok',
+    'syncing data to disk ... ok',
+    '',
+    'initdb: warning: enabling "trust" authentication for local connections',
+    'initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.',
+    '',
+    'Success. You can now start the database server using:',
+    '',
+    '    pg_ctl -D /var/lib/postgresql/data -l logfile start',
+    '',
+    'waiting for server to start....2026-12-29 17:54:02.148 UTC [41] LOG:  starting PostgreSQL 17.12 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit',
+    '2026-12-29 17:54:02.158 UTC [41] LOG:  listening on Unix socket "/run/postgresql/.s.PGSQL.5432"',
+    '2026-12-29 17:54:02.197 UTC [44] LOG:  database system was shut down at 2026-12-29 17:54:00 UTC',
+    '2026-12-29 17:54:02.242 UTC [41] LOG:  database system is ready to accept connections',
+    ' done',
+    'server started',
+    '',
+    '/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*',
+    '',
+    'waiting for server to shut down...2026-12-29 17:54:02.393 UTC [41] LOG:  received fast shutdown request',
+    '.2026-12-29 17:54:02.400 UTC [41] LOG:  aborting any active transactions',
+    '2026-12-29 17:54:02.413 UTC [41] LOG:  background worker "logical replication launcher" (PID 47) exited with exit code 1',
+    '2026-12-29 17:54:02.422 UTC [42] LOG:  shutting down',
+    '2026-12-29 17:54:02.431 UTC [42] LOG:  checkpoint starting: shutdown immediate',
+    '2026-12-29 17:54:02.467 UTC [42] LOG:  checkpoint complete: wrote 3 buffers (0.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.011 s, sync=0.004 s, total=0.046 s; sync files=2, longest=0.002 s, average=0.002 s; distance=0 kB, estimate=0 kB; lsn=0/1505EE8, redo lsn=0/1505EE8',
+    '2026-12-29 17:54:02.483 UTC [41] LOG:  database system is shut down',
+    ' done',
+    'server stopped',
+    '',
+    'PostgreSQL init process complete; ready for start up.',
+    '',
+    '2026-12-29 17:54:02.565 UTC [1] LOG:  starting PostgreSQL 17.12 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit',
+    '2026-12-29 17:54:02.570 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432',
+    '2026-12-29 17:54:02.570 UTC [1] LOG:  listening on IPv6 address "::", port 5432',
+    '2026-12-29 17:54:02.590 UTC [1] LOG:  listening on Unix socket "/run/postgresql/.s.PGSQL.5432"',
+    '2026-12-29 17:54:02.612 UTC [55] LOG:  database system was shut down at 2026-12-29 17:54:02 UTC',
+    '2026-12-29 17:54:02.634 UTC [1] LOG:  database system is ready to accept connections',
+  ],
+};
+
+/** A later start after a clean stop. */
+const RESTART: RecordedLog = {
+  recordedAtMs: 1798566698797,
+  timeFormat: 'postgres',
+  lines: [
+    '',
+    'PostgreSQL Database directory appears to contain a database; Skipping initialization',
+    '',
+    '2026-12-29 17:51:38.797 UTC [1] LOG:  starting PostgreSQL 17.12 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit',
+    '2026-12-29 17:51:38.800 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432',
+    '2026-12-29 17:51:38.800 UTC [1] LOG:  listening on IPv6 address "::", port 5432',
+    '2026-12-29 17:51:38.811 UTC [1] LOG:  listening on Unix socket "/run/postgresql/.s.PGSQL.5432"',
+    '2026-12-29 17:51:38.839 UTC [29] LOG:  database system was shut down at 2026-12-29 17:51:37 UTC',
+    '2026-12-29 17:51:38.866 UTC [1] LOG:  database system is ready to accept connections',
+  ],
+};
+
+/** A later start after "docker kill". */
+const RECOVERY: RecordedLog = {
+  recordedAtMs: 1798566702403,
+  timeFormat: 'postgres',
+  lines: [
+    '',
+    'PostgreSQL Database directory appears to contain a database; Skipping initialization',
+    '',
+    '2026-12-29 17:51:42.403 UTC [1] LOG:  starting PostgreSQL 17.12 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit',
+    '2026-12-29 17:51:42.403 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432',
+    '2026-12-29 17:51:42.404 UTC [1] LOG:  listening on IPv6 address "::", port 5432',
+    '2026-12-29 17:51:42.417 UTC [1] LOG:  listening on Unix socket "/run/postgresql/.s.PGSQL.5432"',
+    '2026-12-29 17:51:42.443 UTC [27] LOG:  database system was interrupted; last known up at 2026-12-29 17:51:38 UTC',
+    '2026-12-29 17:51:43.399 UTC [27] LOG:  database system was not properly shut down; automatic recovery in progress',
+    '2026-12-29 17:51:43.411 UTC [27] LOG:  invalid record length at 0/1505FD8: expected at least 24, got 0',
+    '2026-12-29 17:51:43.411 UTC [27] LOG:  redo is not required',
+    '2026-12-29 17:51:43.425 UTC [25] LOG:  checkpoint starting: end-of-recovery immediate wait',
+    '2026-12-29 17:51:43.478 UTC [25] LOG:  checkpoint complete: wrote 3 buffers (0.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.017 s, sync=0.005 s, total=0.060 s; sync files=2, longest=0.003 s, average=0.003 s; distance=0 kB, estimate=0 kB; lsn=0/1505FD8, redo lsn=0/1505FD8',
+    '2026-12-29 17:51:43.498 UTC [1] LOG:  database system is ready to accept connections',
+  ],
+};
+
+/** A clean stop, from "docker logs --tail 9 pg2". */
+const STOP: RecordedLog = {
+  recordedAtMs: 1798566697150,
+  timeFormat: 'postgres',
+  lines: [
+    '2026-12-29 17:51:37.150 UTC [1] LOG:  received fast shutdown request',
+    '2026-12-29 17:51:37.162 UTC [1] LOG:  aborting any active transactions',
+    '2026-12-29 17:51:37.171 UTC [1] LOG:  background worker "logical replication launcher" (PID 58) exited with exit code 1',
+    '2026-12-29 17:51:37.188 UTC [53] LOG:  shutting down',
+    '2026-12-29 17:51:37.203 UTC [53] LOG:  checkpoint starting: shutdown immediate',
+    '2026-12-29 17:51:37.309 UTC [53] LOG:  checkpoint complete: wrote 3 buffers (0.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.013 s, sync=0.004 s, total=0.121 s; sync files=2, longest=0.002 s, average=0.002 s; distance=0 kB, estimate=0 kB; lsn=0/1505F60, redo lsn=0/1505F60',
+    '2026-12-29 17:51:37.323 UTC [1] LOG:  database system is shut down',
+  ],
+};
+
+export const POSTGRES_17_ALPINE_LOGS: PostgresLogs = {
+  start: START,
+  terminalStart: TERMINAL_START,
+  restart: RESTART,
+  recovery: RECOVERY,
+  stop: STOP,
+};

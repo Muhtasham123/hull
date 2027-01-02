@@ -1,19 +1,8 @@
 import { findCatalogueImageById } from '../catalogue/catalogue';
+import { needEngineData } from '../data/engine-data';
 import type { Container, Image, LogLine } from '../types/machine';
 import { formatPostgresSeconds, logLinesAt } from './log-times';
-import type { RecordedLog } from './log-times';
-import {
-  POSTGRES_ALPINE_RECOVERY,
-  POSTGRES_ALPINE_RESTART,
-  POSTGRES_ALPINE_START,
-  POSTGRES_ALPINE_STOP,
-  POSTGRES_ALPINE_TERMINAL_START,
-  POSTGRES_DEBIAN_RECOVERY,
-  POSTGRES_DEBIAN_RESTART,
-  POSTGRES_DEBIAN_START,
-  POSTGRES_DEBIAN_STOP,
-  POSTGRES_DEBIAN_TERMINAL_START,
-} from './postgres-logs';
+import type { PostgresLogs } from './postgres-logs';
 
 /*
  * How postgres starts and stops, from docs/real-output/14-starting-and-stopping.md. The
@@ -24,11 +13,7 @@ import {
 type StartKind = 'setup' | 'restart' | 'recovery';
 
 interface PostgresImage {
-  start: RecordedLog;
-  terminalStart: RecordedLog;
-  restart: RecordedLog;
-  recovery: RecordedLog;
-  stop: RecordedLog;
+  logsFrom: 'postgres-17-alpine' | 'postgres-latest';
   /** The helpers' names in the order they start, with the ID each start gives them. */
   helpers: readonly PostgresHelper[];
   dataFolder: string;
@@ -57,11 +42,7 @@ function helper(name: string, setup: number, restart: number, recovery: number):
  * is left out belongs to the process that opens the files and ends.
  */
 const POSTGRES_17: PostgresImage = {
-  start: POSTGRES_ALPINE_START,
-  terminalStart: POSTGRES_ALPINE_TERMINAL_START,
-  restart: POSTGRES_ALPINE_RESTART,
-  recovery: POSTGRES_ALPINE_RECOVERY,
-  stop: POSTGRES_ALPINE_STOP,
+  logsFrom: 'postgres-17-alpine',
   dataFolder: '/var/lib/postgresql/data',
   helpers: [
     helper('checkpointer', 53, 27, 25),
@@ -73,11 +54,7 @@ const POSTGRES_17: PostgresImage = {
 };
 
 const POSTGRES_LATEST: PostgresImage = {
-  start: POSTGRES_DEBIAN_START,
-  terminalStart: POSTGRES_DEBIAN_TERMINAL_START,
-  restart: POSTGRES_DEBIAN_RESTART,
-  recovery: POSTGRES_DEBIAN_RECOVERY,
-  stop: POSTGRES_DEBIAN_STOP,
+  logsFrom: 'postgres-latest',
   dataFolder: '/var/lib/postgresql/19/docker',
   helpers: [
     helper('io worker 0', 66, 25, 26),
@@ -95,6 +72,14 @@ function describeImage(image: Image): PostgresImage {
   return isAlpine ? POSTGRES_17 : POSTGRES_LATEST;
 }
 
+function logsOf(image: Image): PostgresLogs {
+  const { postgresLogs } = needEngineData(describeImage(image).logsFrom);
+  if (postgresLogs === undefined) {
+    throw new Error('The postgres images have no recorded logs.');
+  }
+  return postgresLogs;
+}
+
 /**
  * What postgres logs when the container starts at atMs. Null when an earlier start was
  * ended during the setup: how postgres goes on then depends on how far it had come.
@@ -104,7 +89,7 @@ export function postgresStartLogs(
   image: Image,
   atMs: number,
 ): LogLine[] | null {
-  const recorded = describeImage(image);
+  const recorded = logsOf(image);
   // After Ctrl+C during initdb the data folder is empty, so the setup starts from nothing.
   const hasNoFiles = container.logs.at(-1)?.text.startsWith(SETUP_GIVEN_UP) === true;
   if (container.startedAtMs === null || hasNoFiles) {
@@ -133,9 +118,9 @@ function replaceTimeAfter(lines: LogLine[], words: string, time: string): LogLin
 
 /** A clean stop, after "docker stop" or Ctrl+C. It names the helpers by their IDs. */
 export function postgresStopLogs(container: Container, image: Image, atMs: number): LogLine[] {
-  const { helpers, stop } = describeImage(image);
+  const { helpers } = describeImage(image);
   const kind = findStartKind(container);
-  return logLinesAt(stop, atMs).map((line) => {
+  return logLinesAt(logsOf(image).stop, atMs).map((line) => {
     let { text } = line;
     for (const { pids } of helpers) {
       // The stop was recorded after a setup, so its IDs are the ones of a setup.

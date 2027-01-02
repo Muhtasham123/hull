@@ -7,6 +7,7 @@ import {
   planWhileAttached,
 } from '@/engine';
 import type { Attachment, CommandPlan, Machine } from '@/engine';
+import type { LabDefinition } from '@/labs/lab-types';
 import { loadLab } from '@/labs/load-lab';
 
 const NOW_MS = Date.UTC(2027, 0, 1);
@@ -20,11 +21,15 @@ export class Student {
   private nowMs = NOW_MS;
   private attachment: Attachment | null = null;
 
-  constructor(public machine: Machine) {}
+  /** The machine of a lesson page is the one of its lab. */
+  machine: Machine;
 
-  /** The machine of a lesson page, which is the one of its lab. */
+  constructor(lab: LabDefinition) {
+    this.machine = lab.createStartingMachine(NOW_MS);
+  }
+
   static async openLesson(labId: string): Promise<Student> {
-    return new Student((await loadLab(labId)).createStartingMachine(NOW_MS));
+    return new Student(await loadLab(labId));
   }
 
   run(command: string): string[] {

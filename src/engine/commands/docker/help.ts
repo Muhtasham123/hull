@@ -1,11 +1,13 @@
 import { createLine, PlanBuilder } from '../../plan/plan-builder';
 import type { Machine } from '../../types/machine';
 import type { CommandPlan } from '../../types/plan';
-import { DOCKER_HELP_TEXTS } from './help-texts';
+import { needEngineData } from '../../data/engine-data';
+import { ROOT_HELP_TEXT } from './root-help-text';
 
 /*
  * Reads the recorded help texts: what "--help" prints, which commands a group has, and
- * which flags a command takes. The texts themselves are in help-texts.ts.
+ * which flags a command takes. The texts themselves are in
+ * src/engine/data/help-texts.data.ts, which is loaded when a command needs one.
  */
 
 const USAGE_PREFIX = 'Usage:  ';
@@ -19,7 +21,8 @@ export const DEPRECATED_HELP_SHORTHAND = 'Flag shorthand -h has been deprecated,
  */
 export function findHelpText(recordedPaths: readonly string[], commandPath: string): string | null {
   for (const recordedPath of recordedPaths) {
-    const text = DOCKER_HELP_TEXTS[recordedPath];
+    const text =
+      recordedPath === 'docker' ? ROOT_HELP_TEXT : needEngineData('help-texts')[recordedPath];
     if (text !== undefined && text.startsWith(USAGE_PREFIX)) {
       const usage = text.slice(USAGE_PREFIX.length);
       return USAGE_PREFIX + renameUsage(usage, recordedPath, commandPath);

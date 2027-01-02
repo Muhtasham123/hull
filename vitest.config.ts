@@ -19,6 +19,10 @@ export default defineConfig({
           name: 'engine',
           globals: true,
           environment: 'node',
+          // The engine keeps nothing between calls, so its tests can share one worker. A new
+          // one for each file took most of the time of the whole run.
+          isolate: false,
+          setupFiles: ['./tests/setup-engine-data.ts'],
           include: ['src/{config,content,engine,labs,lib}/**/*.test.ts', 'scripts/**/*.test.ts'],
         },
       },
@@ -28,7 +32,7 @@ export default defineConfig({
           name: 'ui',
           globals: true,
           environment: 'jsdom',
-          setupFiles: ['./tests/setup-ui.ts'],
+          setupFiles: ['./tests/setup-ui.ts', './tests/setup-engine-data.ts'],
           include: ['src/{features,components,stores}/**/*.test.{ts,tsx}'],
         },
       },

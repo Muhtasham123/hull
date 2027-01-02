@@ -1,4 +1,4 @@
-import { CATALOGUE } from '../catalogue/catalogue';
+import { CATALOGUE_INDEX } from '../catalogue/catalogue-index';
 import { HOST_COMMANDS } from '../commands/host/host-commands';
 import { listProgramNames } from '../commands/in-container/programs';
 import { DOCKER_COMMANDS } from '../commands/registry';
@@ -180,7 +180,10 @@ function listObjects(kind: 'containers' | 'images' | 'catalogue', machine: Machi
     case 'images':
       return Object.values(machine.images).flatMap((image) => image.tags);
     case 'catalogue':
-      return CATALOGUE.flatMap((entry) => [entry.repository, `${entry.repository}:${entry.tag}`]);
+      return CATALOGUE_INDEX.flatMap((entry) => [
+        entry.repository,
+        `${entry.repository}:${entry.tag}`,
+      ]);
   }
 }
 

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import {
   createMachine,
+  MissingEngineData,
   planAnswer,
   planElapsedTime,
   planInterrupt,
@@ -9,7 +10,15 @@ import {
   planWhileAttached,
   rememberLines,
 } from '@/engine';
-import type { Attachment, CommandPlan, InterruptTarget, Machine } from '@/engine';
+import type {
+  Attachment,
+  CommandPlan,
+  EngineDataName,
+  InterruptTarget,
+  Machine,
+  OutputLine,
+} from '@/engine';
+import { loadEngineData } from './load-engine-data';
 import {
   applyExplainedStep,
   continueReplay,
@@ -66,6 +75,8 @@ interface WorkspaceState extends PlaybackState {
   /** Lines typed into the open shell of a container. A new shell starts without any. */
   containerHistory: readonly string[];
   terminalColumns: number;
+  /** True while a command waits for data of the simulator. The prompt is away until then. */
+  isLoading: boolean;
   /** Set when our own code failed. The page then offers to start again. */
   hasCrashed: boolean;
 
@@ -99,8 +110,22 @@ interface WorkspaceState extends PlaybackState {
 
 const FIRST_SEED = 'hull';
 const DEFAULT_COLUMNS = 80;
+/** Our own words. A command that could not be planned must not look like an error of Docker. */
+const LOADING_FAILED: readonly OutputLine[] = [
+  ['error', 'A part of the simulator could not be loaded, so this command did not run.'],
+  ['hint', 'hint: check your internet connection and type it again, or reload the page.'],
+].map(([tone, text]) => ({
+  stream: 'stderr',
+  text: text ?? '',
+  tone: tone === 'hint' ? 'hint' : 'error',
+  replaceKey: null,
+  hasNewline: true,
+}));
 
 export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
+  /** The newest request for data. An answer to an older one comes too late to matter. */
+  let loadNumber = 0;
+
   /** Makes a change, and notes a bug of ours instead of leaving a shell that hangs. */
   function change(makeNext: (state: WorkspaceState) => Partial<WorkspaceState>): void {
     try {
@@ -108,9 +133,36 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
       const changed = makeNext(before);
       set({ ...changed, ...recordFinishedLine({ ...before, ...changed }) });
     } catch (error) {
+      if (error instanceof MissingEngineData) {
+        loadThenChange(error.dataName, makeNext);
+        return;
+      }
       set({ hasCrashed: true });
       reportError(error);
     }
+  }
+
+  /** The engine needs more data for its answer: brings it, and asks the same question again. */
+  function loadThenChange(
+    dataName: EngineDataName,
+    makeNext: (state: WorkspaceState) => Partial<WorkspaceState>,
+  ): void {
+    loadNumber += 1;
+    const number = loadNumber;
+    set({ isLoading: true });
+    loadEngineData([dataName]).then(
+      () => {
+        if (number === loadNumber) {
+          // In one step, so that the prompt does not come back in between.
+          change((state) => ({ ...makeNext(state), isLoading: false }));
+        }
+      },
+      () => {
+        if (number === loadNumber) {
+          set((state) => ({ ...addOutput(state, LOADING_FAILED), isLoading: false }));
+        }
+      },
+    );
   }
 
   function startFromAttachment(
@@ -132,9 +184,11 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
     commandHistory: [],
     containerHistory: [],
     terminalColumns: DEFAULT_COLUMNS,
+    isLoading: false,
     hasCrashed: false,
 
     openMachine: (machine, opening) => {
+      loadNumber += 1;
       set((state) => ({
         ...createPlaybackState(machine),
         clockAheadMs: opening?.clockAheadMs ?? 0,
@@ -144,6 +198,7 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
         runningLine: null,
         commandHistory: opening?.commandHistory ?? [],
         containerHistory: [],
+        isLoading: false,
         hasCrashed: false,
       }));
     },
@@ -151,7 +206,9 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
       set({ terminalColumns });
     },
     submitLine: (line) => {
-      change((state) => (state.playbackStatus === 'idle' ? runLine(state, line) : {}));
+      if (get().playbackStatus === 'idle' && !get().isLoading) {
+        change((state) => runLine(state, line));
+      }
     },
     submitAnswer: (answer) => {
       change((state) =>
@@ -170,10 +227,12 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
       );
     },
     interrupt: () => {
+      // A command that waits for its data is given up, so the data comes for nothing.
+      loadNumber += 1;
       change((state) => {
         const nowMs = readNowMs(state);
         const plan = planInterrupt(findInterruptTarget(state), state.machine, nowMs);
-        return startInterruptPlan(state, plan, nowMs);
+        return { ...startInterruptPlan(state, plan, nowMs), isLoading: false };
       });
     },
     applyNextStep: () => {
@@ -223,7 +282,9 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
       change(showNextReplayStep);
     },
     passTime: () => {
-      change((state) => (isPlanRunning(state) ? {} : letTimePass(state)));
+      if (!get().isLoading) {
+        change((state) => (isPlanRunning(state) ? {} : letTimePass(state)));
+      }
     },
   };
 });
@@ -277,11 +338,11 @@ function runLine(state: WorkspaceState, line: string): Partial<WorkspaceState> {
   };
 }
 
-function findInterruptTarget(state: PlaybackState): InterruptTarget {
+function findInterruptTarget(state: WorkspaceState): InterruptTarget {
   if (isPlanRunning(state)) {
     return findPlayingStep(state)?.attachment ?? { kind: 'command' };
   }
-  return findAttachment(state) ?? { kind: 'prompt' };
+  return findAttachment(state) ?? { kind: state.isLoading ? 'command' : 'prompt' };
 }
 
 function letTimePass(state: WorkspaceState): Partial<WorkspaceState> {

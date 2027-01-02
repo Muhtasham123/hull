@@ -1,11 +1,7 @@
 import { findRecordedBlock, readRecordedBlocks } from '../../../tests/real-output';
 import { formatDecimalSize, IMAGE_SIZE_DIGITS } from '../format/size';
-import {
-  CATALOGUE,
-  findCatalogueImage,
-  findCatalogueImageById,
-  hasCatalogueRepository,
-} from './catalogue';
+import { findCatalogueImage, findCatalogueImageById } from './catalogue';
+import { CATALOGUE_INDEX, hasCatalogueRepository } from './catalogue-index';
 
 const IMAGES_CAPTURE = '07-images.md';
 
@@ -19,7 +15,22 @@ function describe12(imageId: string): string {
   return imageId.slice('sha256:'.length, 'sha256:'.length + 12);
 }
 
+const CATALOGUE = CATALOGUE_INDEX.map(({ repository, tag }) => {
+  const entry = findCatalogueImage(repository, tag);
+  if (entry === null) {
+    throw new Error(`The catalogue has no ${repository}:${tag}.`);
+  }
+  return entry;
+});
+
 describe('the catalogue', () => {
+  it('has each image of the index under its own name and ID', () => {
+    const names = CATALOGUE.map(({ repository, tag, image }) => [repository, tag, image.id]);
+    expect(names).toEqual(
+      CATALOGUE_INDEX.map(({ repository, tag, imageId }) => [repository, tag, imageId]),
+    );
+  });
+
   const table = readImagesTable();
 
   it.each(CATALOGUE.map((entry) => [`${entry.repository}:${entry.tag}`, entry] as const))(

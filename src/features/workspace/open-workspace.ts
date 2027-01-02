@@ -1,7 +1,9 @@
-import { createMachine } from '@/engine';
+import { createMachine, findDataOfMachine } from '@/engine';
+import type { EngineDataName, Machine } from '@/engine';
 import { loadLab } from '@/labs/load-lab';
 import type { LabDefinition } from '@/labs/lab-types';
 import type { SceneId } from '@/features/visualizer/visualizer-types';
+import { askWithData, loadEngineData } from '@/stores/load-engine-data';
 import { loadSavedLab, saveLab } from '@/stores/saved-labs';
 import { readNowMs, useWorkspaceStore } from '@/stores/workspace-store';
 
@@ -11,7 +13,14 @@ import { readNowMs, useWorkspaceStore } from '@/stores/workspace-store';
 
 /** What the workspace is for. The page passes it as plain data. */
 export type WorkspacePurpose =
-  | { kind: 'lesson'; lessonId: string; labId: string | null; sceneId: SceneId }
+  | {
+      kind: 'lesson';
+      lessonId: string;
+      labId: string | null;
+      sceneId: SceneId;
+      /** What the commands of the lesson need. It is loaded ahead, so that none of them waits. */
+      dataNames: readonly EngineDataName[];
+    }
   | { kind: 'playground' }
   /** The home page shows what the site does. Its machine is new on every visit. */
   | { kind: 'home'; firstLine: string };
@@ -24,22 +33,36 @@ export async function openWorkspace(purpose: WorkspacePurpose): Promise<LabDefin
   const lab = hasLab ? await loadLab(purpose.labId ?? '') : null;
   const saveName = findSaveName(purpose);
   const saved = saveName === null ? null : loadSavedLab(saveName);
+  // A reset makes this machine again, and then nothing may have to be loaded.
+  const newMachine = await askWithData(() => createNewMachine(purpose, lab));
   if (saved === null) {
-    openNewMachine(purpose, lab);
+    useWorkspaceStore.getState().openMachine(newMachine);
   } else {
+    await loadEngineData(findDataOfMachine(saved.machine));
     useWorkspaceStore.getState().openMachine(saved.machine, {
       commandHistory: saved.commandHistory,
       clockAheadMs: Math.max(0, saved.savedAtMs - Date.now()),
     });
   }
+  if (purpose.kind === 'lesson') {
+    loadAhead(purpose.dataNames);
+  }
   return lab;
 }
 
+/** A failure does not matter here: the command that needs the data tries again and says so. */
+function loadAhead(dataNames: readonly EngineDataName[]): void {
+  loadEngineData(dataNames).catch(() => undefined);
+}
+
 export function openNewMachine(purpose: WorkspacePurpose, lab: LabDefinition | null): void {
+  useWorkspaceStore.getState().openMachine(createNewMachine(purpose, lab));
+}
+
+function createNewMachine(purpose: WorkspacePurpose, lab: LabDefinition | null): Machine {
   const nowMs = Date.now();
   const seed = findSaveName(purpose) ?? purpose.kind;
-  const machine = lab?.createStartingMachine(nowMs) ?? createMachine(seed, nowMs);
-  useWorkspaceStore.getState().openMachine(machine);
+  return lab?.createStartingMachine(nowMs) ?? createMachine(seed, nowMs);
 }
 
 /** The name the machine is saved under. Null when it is not saved. */
