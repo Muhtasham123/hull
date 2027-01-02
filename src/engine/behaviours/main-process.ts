@@ -1,4 +1,4 @@
-import { findCatalogueImageById } from '../catalogue/catalogue';
+import { baseImageIdOf, findBaseImage } from '../catalogue/catalogue';
 import { CATALOGUE_INDEX } from '../catalogue/catalogue-index';
 import { needEngineData } from '../data/engine-data';
 import type { Container, Image, LogLine } from '../types/machine';
@@ -70,7 +70,7 @@ export function startServer(
 
 /** What the server of a loaded image logged when it was recorded. */
 function recordedStartOf(image: Image): RecordedLog {
-  const entry = CATALOGUE_INDEX.find(({ imageId }) => imageId === image.id);
+  const entry = CATALOGUE_INDEX.find(({ imageId }) => imageId === baseImageIdOf(image));
   const log = entry?.dataName ? needEngineData(entry.dataName).startLog : undefined;
   if (log === undefined) {
     throw new Error(`No start is recorded for ${image.tags.join(', ')}.`);
@@ -79,7 +79,7 @@ function recordedStartOf(image: Image): RecordedLog {
 }
 
 export function isAlpineImage(image: Image): boolean {
-  const entry = findCatalogueImageById(image.id);
+  const entry = findBaseImage(image);
   return entry?.repository === 'alpine' || entry?.tag.includes('alpine') === true;
 }
 
@@ -111,7 +111,8 @@ function startPostgres(
  * valid, and then the long list of everything nginx understands does not have to be loaded.
  */
 export function checkNginxConfig(container: Container, image: Image): NginxConfigResult {
-  const isUnchanged = Object.keys(container.writableLayer).every(
+  const changedFiles = { ...container.built?.files, ...container.writableLayer };
+  const isUnchanged = Object.keys(changedFiles).every(
     (path) => !path.startsWith('/etc/nginx/') || path === '/etc/nginx/conf.d' || path === SITE_FILE,
   );
   return isUnchanged && isStockSiteFile(container, image)
@@ -271,6 +272,6 @@ export function formatNginxTime(atMs: number): string {
 
 /** The signal the image asks "docker stop" to send, SIGTERM when it names none. */
 export function stopSignalOf(image: Image): StopSignal {
-  const signal = findCatalogueImageById(image.id)?.inspect.stopSignal;
+  const signal = findBaseImage(image)?.inspect.stopSignal;
   return signal === 'SIGQUIT' || signal === 'SIGINT' ? signal : 'SIGTERM';
 }

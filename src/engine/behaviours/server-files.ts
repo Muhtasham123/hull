@@ -1,4 +1,4 @@
-import { findCatalogueImageById } from '../catalogue/catalogue';
+import { findBaseImage } from '../catalogue/catalogue';
 import { containerFileView, findEntry } from '../files/file-view';
 import { parentDirectory } from '../files/paths';
 import type { MachineEvent } from '../types/events';
@@ -51,7 +51,7 @@ export function isStockSiteFile(container: Container, image: Image): boolean {
 }
 
 function stockSiteText(image: Image): string | null {
-  const stock = findCatalogueImageById(image.id)?.files[NGINX_CONFIG];
+  const stock = findBaseImage(image)?.files[NGINX_CONFIG];
   return stock?.kind === 'file' ? stock.content : null;
 }
 
@@ -180,7 +180,7 @@ function nginxStartFiles(container: Container, image: Image, logs: LogLine[]): F
 function postgresStartFiles(image: Image, logs: LogLine[]): FileTree {
   const listening = logs.filter((line) => line.text.includes('listening on Unix socket')).at(-1);
   const atMs = listening?.atMs ?? logs[0]?.atMs ?? 0;
-  const isAlpine = findCatalogueImageById(image.id)?.tag.includes('alpine') === true;
+  const isAlpine = findBaseImage(image)?.tag.includes('alpine') === true;
   const dataFolder = isAlpine ? '/var/lib/postgresql/data' : '/var/lib/postgresql/19/docker';
   const socketFolder = isAlpine ? '/run/postgresql' : '/var/run/postgresql';
   const seconds = String(Math.floor(atMs / 1000));

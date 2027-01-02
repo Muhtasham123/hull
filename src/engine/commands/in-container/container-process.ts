@@ -1,6 +1,6 @@
-import { findCatalogueImageById } from '../../catalogue/catalogue';
+import { findBaseImage } from '../../catalogue/catalogue';
 import type { ToolSet } from '../../types/command';
-import type { Container, Machine } from '../../types/machine';
+import type { Container } from '../../types/machine';
 
 /*
  * Facts about the processes Docker starts in a container: their environment, their
@@ -43,8 +43,8 @@ function homeOf(user: string): string {
 }
 
 /** BusyBox answers in Alpine and BusyBox images, GNU in Debian and Ubuntu ones. */
-export function toolsOf(machine: Machine, container: Container): ToolSet {
-  const entry = findCatalogueImageById(machine.images[container.imageId]?.id ?? '');
+export function toolsOf(container: Container): ToolSet {
+  const entry = findBaseImage(container);
   if (entry === null) {
     return 'busybox';
   }
@@ -55,10 +55,10 @@ export function toolsOf(machine: Machine, container: Container): ToolSet {
 
 /** The image's repository on Docker Hub, such as "nginx", or null when it was not pulled. */
 export function repositoryOf(container: Container): string | null {
-  return findCatalogueImageById(container.imageId)?.repository ?? null;
+  return findBaseImage(container)?.repository ?? null;
 }
 
 /** The shell the image has: Alpine and BusyBox images have no bash. */
-export function hasBash(machine: Machine, container: Container): boolean {
-  return toolsOf(machine, container) === 'gnu';
+export function hasBash(container: Container): boolean {
+  return toolsOf(container) === 'gnu';
 }

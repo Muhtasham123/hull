@@ -255,6 +255,7 @@ export const POSTGRES_LATEST: CatalogueImage = {
     },
     behaviourId: 'database',
     reusedLayerDigests: [],
+    built: null,
   },
   pullBlobs: [
     {

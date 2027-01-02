@@ -244,6 +244,7 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
     },
     behaviourId: 'database',
     reusedLayerDigests: [],
+    built: null,
   },
   pullBlobs: [
     {

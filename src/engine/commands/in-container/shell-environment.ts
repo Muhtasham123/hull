@@ -1,4 +1,4 @@
-import { findCatalogueImageById } from '../../catalogue/catalogue';
+import { findBaseImage } from '../../catalogue/catalogue';
 import { HOST_ENVIRONMENT } from '../../state/host-environment';
 import type { ShellKind, ToolSet } from '../../types/command';
 import type { Container } from '../../types/machine';
@@ -83,7 +83,7 @@ function readsUbuntuSettings(place: ShellPlace, variables: Record<string, string
 /** The host is Ubuntu 24.04 too, so it has the same colors. */
 function colorsOf(container: Container): string {
   const colors = HOST_ENVIRONMENT['LS_COLORS'] ?? '';
-  if (findCatalogueImageById(container.imageId)?.tag === '24.04') {
+  if (findBaseImage(container)?.tag === '24.04') {
     return colors;
   }
   const others = colors.split(':').filter((entry) => entry !== '' && !entry.endsWith(GREY));

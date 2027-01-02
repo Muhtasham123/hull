@@ -58,6 +58,26 @@ export interface Image {
    * is removed the next pull downloads the layer again.
    */
   reusedLayerDigests: string[];
+  /** Null for a pulled image, whose files are in the catalogue. */
+  built: BuiltImage | null;
+}
+
+/** What a build or "docker commit" put on top of an image of the catalogue. */
+export interface BuiltFiles {
+  /** The ID of the catalogue image below. Empty for an image made "FROM scratch". */
+  baseImageId: string;
+  /** Files added or changed since that image. */
+  files: FileTree;
+  packages: PackageState;
+}
+
+/** The files, and what Docker prints about an image that no registry knows. */
+export interface BuiltImage extends BuiltFiles {
+  /** Empty when neither the Dockerfile nor the image below sets one. */
+  stopSignal: string;
+  /** What "docker image prune" deletes after the image's own ID. */
+  manifestDigest: string;
+  attestationDigest: string;
 }
 
 export interface ImageLayer {
@@ -202,6 +222,8 @@ export interface Container {
   publishesAllPorts: boolean;
   labels: Record<string, string>;
   packages: PackageState;
+  /** What the image adds to one of the catalogue. Null for a container of a pulled image. */
+  built: BuiltFiles | null;
   /** Files added or changed since the image: the writable layer, without those of "packages". */
   writableLayer: FileTree;
   logs: LogLine[];

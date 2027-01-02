@@ -78,7 +78,7 @@ function listCommandNames(machine: Machine): string[] {
   if (container === undefined) {
     return [];
   }
-  return [...listProgramNames(machine, container), ...CONTAINER_SHELL_BUILTINS];
+  return [...listProgramNames(container), ...CONTAINER_SHELL_BUILTINS];
 }
 
 /** After "docker": the next word of a command's path, an option, or an object's name. */

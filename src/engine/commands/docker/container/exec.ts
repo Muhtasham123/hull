@@ -163,7 +163,7 @@ function planOpenShell(
     return failBadPath(builder, path, problem);
   }
   const program = path.split('/').pop();
-  if (program === 'bash' && !hasBash(builder.machine, container)) {
+  if (program === 'bash' && !hasBash(container)) {
     return path.includes('/')
       ? failBadPath(builder, path, 'no-such-file')
       : failNotFound(builder, 'bash');

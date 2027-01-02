@@ -53,7 +53,7 @@ function planAtPrompt(machine: Machine): CommandPlan {
     session.shell === 'sh' &&
     container !== null &&
     container !== undefined &&
-    toolsOf(machine, container) === 'busybox';
+    toolsOf(container) === 'busybox';
   if (isBusyBox) {
     builder.addStep({ title: 'Give up the line', output: [createLine('')] });
   }

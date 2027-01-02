@@ -223,6 +223,7 @@ export const NGINX_ALPINE: CatalogueImage = {
     },
     behaviourId: 'web-server',
     reusedLayerDigests: [],
+    built: null,
   },
   pullBlobs: [
     {

@@ -7,7 +7,7 @@ import { createId } from '../../../format/id';
 import type { PlanBuilder } from '../../../plan/plan-builder';
 import { isContainerUp, listContainers } from '../../../state/selectors';
 import type { MachineEvent, SignalName } from '../../../types/events';
-import type { Container, Image, LogLine, Machine } from '../../../types/machine';
+import type { BuiltFiles, Container, Image, LogLine, Machine } from '../../../types/machine';
 import type { OutputLine } from '../../../types/plan';
 import type { ContainerRequest } from './container-options';
 import { choosePorts } from './container-options';
@@ -92,6 +92,7 @@ export function buildContainer(
     restarts: { count: 0, waitMs: 0, nextStartAtMs: null },
     programs: { lastPid: 0, started: [] },
     packages: { hasLists: false, installed: [] },
+    built: image.built === null ? null : builtFilesOf(image.built),
     isAutoRemoved: request.isAutoRemoved,
     isDetached: request.isDetached,
     isInteractive: request.isInteractive,
@@ -117,6 +118,11 @@ function mergeEnvironment(
     environment[name] ??= value;
   }
   return environment;
+}
+
+/** A container keeps what its image brought, so that its files can be read without the image. */
+function builtFilesOf({ baseImageId, files, packages }: BuiltFiles): BuiltFiles {
+  return { baseImageId, files, packages };
 }
 
 export function addCreateStep(builder: PlanBuilder, container: Container): void {

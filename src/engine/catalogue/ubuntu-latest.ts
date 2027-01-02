@@ -109,6 +109,7 @@ export const UBUNTU_LATEST: CatalogueImage = {
     },
     behaviourId: 'interactive-shell',
     reusedLayerDigests: [],
+    built: null,
   },
   pullBlobs: [
     {

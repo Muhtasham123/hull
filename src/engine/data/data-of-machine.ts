@@ -1,4 +1,6 @@
+import { baseImageIdOf } from '../catalogue/catalogue';
 import { CATALOGUE_INDEX } from '../catalogue/catalogue-index';
+import { packagesIn } from '../catalogue/packages/packages';
 import type { Machine } from '../types/machine';
 import type { EngineDataName } from './engine-data';
 
@@ -8,14 +10,17 @@ import type { EngineDataName } from './engine-data';
  */
 export function findDataOfMachine(machine: Machine): EngineDataName[] {
   const usedIds = new Set([
-    ...Object.keys(machine.images),
-    ...Object.values(machine.containers).map(({ imageId }) => imageId),
+    ...Object.values(machine.images).map(baseImageIdOf),
+    ...Object.values(machine.containers).map(baseImageIdOf),
   ]);
   const imageData = CATALOGUE_INDEX.filter(({ imageId }) => usedIds.has(imageId)).flatMap(
     ({ dataName }) => (dataName === null ? [] : [dataName]),
   );
   const hasPackages = Object.values(machine.containers).some(
-    ({ packages }) => packages.hasLists || packages.installed.length > 0,
+    (container) => {
+      const { hasLists, installed } = packagesIn(container);
+      return hasLists || installed.length > 0;
+    },
   );
   return [...imageData, ...(hasPackages ? (['packages'] as const) : [])];
 }

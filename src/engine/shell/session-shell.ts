@@ -116,7 +116,7 @@ export class SessionShell {
   }
 
   private containerShell(session: ContainerSession): ContainerShell {
-    const kind = shellKindOf(session.shell, toolsOf(this.machine, this.containerOf(session)));
+    const kind = shellKindOf(session.shell, toolsOf(this.containerOf(session)));
     return {
       kind,
       runsLine: false,

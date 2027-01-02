@@ -53,6 +53,7 @@ export function createTestImage(overrides: Partial<Image> = {}): Image {
     },
     behaviourId: 'interactive-shell',
     reusedLayerDigests: [],
+    built: null,
     ...overrides,
   };
 }
@@ -87,6 +88,7 @@ export function createTestContainer(image: Image, overrides: Partial<Container> 
     restarts: { count: 0, waitMs: 0, nextStartAtMs: null },
     programs: { lastPid: 0, started: [] },
     packages: { hasLists: false, installed: [] },
+    built: null,
     isAutoRemoved: false,
     isDetached: true,
     isInteractive: false,

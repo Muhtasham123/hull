@@ -1,6 +1,6 @@
 import { needEngineData } from '../../data/engine-data';
 import { catalogueNameOf } from '../catalogue';
-import type { Container, SimulatedPackage } from '../../types/machine';
+import type { Container, PackageState, SimulatedPackage } from '../../types/machine';
 import { readChangedPaths } from './package-files';
 import type { RecordedChange } from './package-files';
 import type { ApkImage, AptImage } from './package-image';
@@ -14,7 +14,18 @@ export function aptImageOf(container: Container): AptImage | null {
 }
 
 export function hasInstalled(container: Container, name: SimulatedPackage): boolean {
-  return container.packages.installed.includes(name);
+  return packagesIn(container).installed.includes(name);
+}
+
+/** What was installed while the image was built, and in the container itself. */
+export function packagesIn({ packages, built }: Container): PackageState {
+  if (built === null) {
+    return packages;
+  }
+  return {
+    hasLists: packages.hasLists || built.packages.hasLists,
+    installed: [...new Set([...built.packages.installed, ...packages.installed])],
+  };
 }
 
 /** The output of "curl --version" once curl is there. Null where it was not recorded. */
@@ -26,8 +37,10 @@ export function curlVersionOf(container: Container): readonly string[] | null {
  * The files "apt-get" or "apk" added and changed in the container. Installing two packages
  * changes the files of each, whatever the order, as the recordings show.
  */
-export function packageChanges(container: Container): Map<string, RecordedChange> {
-  const { hasLists, installed } = container.packages;
+export function packageChanges(
+  container: Container,
+  { hasLists, installed }: PackageState = container.packages,
+): Map<string, RecordedChange> {
   const changes = new Map<string, RecordedChange>();
   if (!hasLists && installed.length === 0) {
     return changes;

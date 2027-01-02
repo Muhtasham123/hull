@@ -36,7 +36,7 @@ export function getPromptParts(machine: Machine): PromptPart[] {
   }
   const user = session.user === '' ? 'root' : session.user;
   const sign = user === 'root' || user === '0' ? '#' : '$';
-  const isBusyBox = toolsOf(machine, container) === 'busybox';
+  const isBusyBox = toolsOf(container) === 'busybox';
   if (session.shell === 'bash') {
     // Alpine's bash, which postgres:17-alpine has, leaves the user out.
     const owner = isBusyBox ? container.hostname : `${user}@${container.hostname}`;

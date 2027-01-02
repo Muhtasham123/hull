@@ -83,7 +83,7 @@ export function topScreen(
   context: TopContext,
   frame: number,
 ): string[] {
-  const isGnu = toolsOf(context.machine, context.container) === 'gnu';
+  const isGnu = toolsOf(context.container) === 'gnu';
   const draw = isGnu ? gnuScreen : busyBoxScreen;
   return draw(processes, context, activityOf(frame));
 }

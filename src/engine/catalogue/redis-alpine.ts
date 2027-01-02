@@ -165,6 +165,7 @@ export const REDIS_ALPINE: CatalogueImage = {
     },
     behaviourId: 'cache',
     reusedLayerDigests: [],
+    built: null,
   },
   pullBlobs: [
     {

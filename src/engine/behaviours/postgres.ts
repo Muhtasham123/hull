@@ -1,4 +1,4 @@
-import { findCatalogueImageById } from '../catalogue/catalogue';
+import { findBaseImage } from '../catalogue/catalogue';
 import { needEngineData } from '../data/engine-data';
 import type { Container, Image, LogLine } from '../types/machine';
 import { formatPostgresSeconds, logLinesAt } from './log-times';
@@ -68,7 +68,7 @@ const POSTGRES_LATEST: PostgresImage = {
 };
 
 function describeImage(image: Image): PostgresImage {
-  const isAlpine = findCatalogueImageById(image.id)?.tag.includes('alpine') === true;
+  const isAlpine = findBaseImage(image)?.tag.includes('alpine') === true;
   return isAlpine ? POSTGRES_17 : POSTGRES_LATEST;
 }
 

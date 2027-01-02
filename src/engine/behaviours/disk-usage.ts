@@ -1,4 +1,4 @@
-import { findCatalogueImageById } from '../catalogue/catalogue';
+import { findBaseImage, findCatalogueImageById } from '../catalogue/catalogue';
 import { packageChanges } from '../catalogue/packages/packages';
 import { parentDirectory, ROOT_DIRECTORY } from '../files/paths';
 import type { Container, FileEntry, Image, Machine } from '../types/machine';
@@ -23,7 +23,9 @@ import { describeImagePath } from './image-paths';
  *   the image's size leaves out. The total of all images includes the indexes.
  */
 
-const BLOCK_BYTES = 4096;
+export const BLOCK_BYTES = 4096;
+/** The image index of every recorded build: one image and its attestation. */
+export const BUILT_INDEX_BYTES = 856;
 /** A symbolic link this short is kept in the inode itself, so it takes no block. */
 const SHORT_LINK_LENGTH = 60;
 
@@ -35,7 +37,7 @@ export function containerSizeBytes(container: Container): number | null {
   if (packageChanges(container).size > 0) {
     return null;
   }
-  const image = findCatalogueImageById(container.imageId);
+  const image = findBaseImage(container);
   const paths = pathsOfWritableLayer(container);
   let total = BLOCK_BYTES;
   for (const path of paths) {
@@ -122,7 +124,7 @@ export function measureImages(machine: Machine): Map<string, ImageSpace> | null 
   const images = Object.values(machine.images);
   const spaces = new Map<string, ImageSpace>();
   for (const image of images) {
-    if (findCatalogueImageById(image.id) === null) {
+    if (image.built === null && findCatalogueImageById(image.id) === null) {
       return null;
     }
     const others = images.filter((other) => other.id !== image.id);
@@ -148,7 +150,9 @@ export function totalImageBytes(machine: Machine): number {
 }
 
 function indexBytes(image: Image): number {
-  return findCatalogueImageById(image.id)?.inspect.descriptorSizeBytes ?? 0;
+  return image.built === null
+    ? (findCatalogueImageById(image.id)?.inspect.descriptorSizeBytes ?? 0)
+    : BUILT_INDEX_BYTES;
 }
 
 /** The bytes removing these images frees, or null when one of them is not known. */
@@ -159,11 +163,10 @@ export function bytesFreedByRemoving(machine: Machine, imageIds: readonly string
   const leaving = images.filter((image) => removed.has(image.id));
   let total = layerBytesUsedBy(images) - layerBytesUsedBy(remaining);
   for (const image of leaving) {
-    const entry = findCatalogueImageById(image.id);
-    if (entry === null) {
+    if (image.built === null && findCatalogueImageById(image.id) === null) {
       return null;
     }
-    total += ownMetadataBytes(image) + entry.inspect.descriptorSizeBytes;
+    total += ownMetadataBytes(image) + indexBytes(image);
   }
   return total;
 }

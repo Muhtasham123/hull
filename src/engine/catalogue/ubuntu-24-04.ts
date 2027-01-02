@@ -81,6 +81,7 @@ export const UBUNTU_24_04: CatalogueImage = {
     },
     behaviourId: 'interactive-shell',
     reusedLayerDigests: [],
+    built: null,
   },
   pullBlobs: [
     {

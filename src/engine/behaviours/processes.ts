@@ -1,4 +1,4 @@
-import { findCatalogueImageById } from '../catalogue/catalogue';
+import { findBaseImage } from '../catalogue/catalogue';
 import { mainProcessPid } from '../state/process-ids';
 import type { Container, Image, Machine, StartedProgram } from '../types/machine';
 import { NGINX_WORKER_PIDS, runsDefaultCommand } from './main-process';
@@ -197,7 +197,7 @@ function listServerProcesses(container: Container, image: Image): ContainerProce
 }
 
 function listPostgresProcesses(container: Container, image: Image): ContainerProcess[] {
-  const isAlpine = findCatalogueImageById(image.id)?.tag.includes('alpine') === true;
+  const isAlpine = findBaseImage(image)?.tag.includes('alpine') === true;
   const uid = isAlpine ? POSTGRES_ALPINE_UID : POSTGRES_DEBIAN_UID;
   return [
     mainRunProcess(container, 1, uid, 'postgres'),
@@ -206,6 +206,8 @@ function listPostgresProcesses(container: Container, image: Image): ContainerPro
     ),
   ];
 }
+
+const PASSWD_FILE = '/etc/passwd';
 
 /** A user name or number, read from the image's /etc/passwd as the kernel would. */
 export function readUid(user: string, image: Image): number | null {
@@ -216,7 +218,7 @@ export function readUid(user: string, image: Image): number | null {
   if (/^\d+$/.test(name)) {
     return Number(name);
   }
-  const passwd = findCatalogueImageById(image.id)?.files['/etc/passwd'];
+  const passwd = image.built?.files[PASSWD_FILE] ?? findBaseImage(image)?.files[PASSWD_FILE];
   const content = passwd?.kind === 'file' ? (passwd.content ?? '') : '';
   return findUidIn(content, name);
 }

@@ -28,7 +28,7 @@ const DOCKER_DNS = '127.0.0.11';
 const WGET_AGENT = 'Wget';
 
 export function planPing(words: readonly string[], context: ProgramContext): ProgramPlan {
-  if (toolsOf(context.machine, context.container) === 'gnu') {
+  if (toolsOf(context.container) === 'gnu') {
     return planIputilsPing(words, context);
   }
   const [flag, countText, host] = words;

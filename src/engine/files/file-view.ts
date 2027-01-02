@@ -1,5 +1,5 @@
-import { findCatalogueImageById } from '../catalogue/catalogue';
-import { packageChanges } from '../catalogue/packages/packages';
+import { findBaseImage } from '../catalogue/catalogue';
+import { packageChanges, packagesIn } from '../catalogue/packages/packages';
 import { UBUNTU_24_04 } from '../catalogue/ubuntu-24-04';
 import type { Container, FileEntry, FileTree, Machine } from '../types/machine';
 import { childPath, isSameOrInside, normalisePath, parentDirectory, ROOT_DIRECTORY } from './paths';
@@ -50,17 +50,20 @@ export function hostFileView(machine: Machine): FileView {
   };
 }
 
-/** The image's files with the container's writable layer on top. */
+/** The image's files, what a build added to them, and the container's writable layer on top. */
 export function containerFileView(container: Container): FileView {
-  const catalogueImage = findCatalogueImageById(container.imageId);
+  const catalogueImage = findBaseImage(container);
   const imageFiles = catalogueImage?.files ?? {};
-  const createdDirectories = Object.keys(container.writableLayer).filter(
-    (path) => container.writableLayer[path]?.kind === 'directory' && imageFiles[path] === undefined,
+  const builtFiles = container.built?.files ?? {};
+  const addedFiles = { ...builtFiles, ...container.writableLayer };
+  const createdDirectories = Object.keys(addedFiles).filter(
+    (path) => addedFiles[path]?.kind === 'directory' && imageFiles[path] === undefined,
   );
   const packages = describePackageFiles(container);
   return {
     layers: [
       withoutPaths(imageFiles, packages.paths),
+      builtFiles,
       dockerWrittenFiles(container),
       container.writableLayer,
     ],
@@ -78,7 +81,7 @@ export function containerFileView(container: Container): FileView {
  * simulator no longer knows these files, nor how the folders that hold them look in a list.
  */
 function describePackageFiles(container: Container): { paths: Set<string>; folders: Set<string> } {
-  const changes = packageChanges(container);
+  const changes = packageChanges(container, packagesIn(container));
   const foldersWithChanges = new Set([...changes.keys()].map(parentDirectory));
   const paths = new Set<string>();
   const folders = new Set<string>();

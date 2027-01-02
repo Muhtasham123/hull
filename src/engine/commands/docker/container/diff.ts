@@ -1,4 +1,4 @@
-import { findCatalogueImageById } from '../../../catalogue/catalogue';
+import { findBaseImage } from '../../../catalogue/catalogue';
 import type { CatalogueImage } from '../../../catalogue/catalogue-image';
 import { packageChanges } from '../../../catalogue/packages/packages';
 import { parentDirectory, ROOT_DIRECTORY } from '../../../files/paths';
@@ -81,7 +81,7 @@ function planDiff(parsed: ParsedCommand, context: CommandContext): CommandPlan {
 
 /** The changes in path order, or null when one of them cannot be told apart. */
 export function listChanges(container: Container): { kind: ChangeKind; path: string }[] | null {
-  const image = findCatalogueImageById(container.imageId);
+  const image = findBaseImage(container);
   const changes = new Map<string, ChangeKind>(packageChanges(container));
   for (const [path, entry] of Object.entries(container.writableLayer)) {
     if (entry.kind === 'deleted') {

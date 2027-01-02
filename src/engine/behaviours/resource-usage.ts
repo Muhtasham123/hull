@@ -1,4 +1,4 @@
-import { findCatalogueImageById } from '../catalogue/catalogue';
+import { findBaseImage } from '../catalogue/catalogue';
 import { isBusyLoop } from '../commands/in-container/endless-loop';
 import type { Container, Image } from '../types/machine';
 
@@ -90,7 +90,7 @@ export function measureUsage(container: Container, image: Image): ResourceUsage 
 
 /** The recorded usage of the image's containers, or null for an image that was not measured. */
 function recordedUsageOf(image: Image): ResourceUsage | null {
-  const entry = findCatalogueImageById(image.id);
+  const entry = findBaseImage(image);
   if (entry === null) {
     return null;
   }

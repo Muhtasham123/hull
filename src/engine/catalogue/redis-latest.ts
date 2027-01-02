@@ -157,6 +157,7 @@ export const REDIS_LATEST: CatalogueImage = {
     },
     behaviourId: 'cache',
     reusedLayerDigests: [],
+    built: null,
   },
   pullBlobs: [
     {

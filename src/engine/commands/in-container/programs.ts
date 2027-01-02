@@ -155,7 +155,7 @@ const ID_OUTPUTS: Readonly<Record<string, string>> = {
 };
 
 /** The programs a shell in the container can run, for Tab completion. */
-export function listProgramNames(machine: Machine, container: Container): string[] {
+export function listProgramNames(container: Container): string[] {
   const names = [
     ...SHARED_PROGRAMS.map((command) => command.name),
     'env',
@@ -167,7 +167,7 @@ export function listProgramNames(machine: Machine, container: Container): string
     'true',
     'uname',
   ];
-  if (toolsOf(machine, container) === 'gnu') {
+  if (toolsOf(container) === 'gnu') {
     names.push('bash');
   }
   return names;
@@ -413,12 +413,12 @@ function isMissingFromImage(name: string, context: ProgramContext): boolean {
   if (lacks !== null) {
     return lacks;
   }
-  return name === 'bash' && toolsOf(context.machine, context.container) === 'busybox';
+  return name === 'bash' && toolsOf(context.container) === 'busybox';
 }
 
 export function createShellContext(context: ProgramContext): ShellCommandContext {
   const { container, machine } = context;
-  const tools = toolsOf(machine, container);
+  const tools = toolsOf(container);
   const directory = context.workingDir === '' ? '/' : context.workingDir;
   const shell = context.shell ?? null;
   const env = environmentOf({
@@ -841,7 +841,7 @@ function exportedToShell(context: ProgramContext): Record<string, string> {
 
 /** The shell of "sh -c '...'". bash and ash count one more shell; dash leaves the count alone. */
 function createLineShell(name: 'sh' | 'bash', context: ProgramContext): ContainerShell {
-  const kind = shellKindOf(name, toolsOf(context.machine, context.container));
+  const kind = shellKindOf(name, toolsOf(context.container));
   const outerLevel = context.shell?.level ?? null;
   return {
     kind,
@@ -986,7 +986,7 @@ function shellOfLastProgram({ shell }: ShellRun): ContainerShell {
 
 /** dash is the sh of Debian and Ubuntu. */
 function isDash(shell: string, context: ProgramContext): boolean {
-  return shell === 'sh' && toolsOf(context.machine, context.container) === 'gnu';
+  return shell === 'sh' && toolsOf(context.container) === 'gnu';
 }
 
 /** The shell says why it could not start a program. False when its words are not recorded. */

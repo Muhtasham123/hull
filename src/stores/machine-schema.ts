@@ -35,6 +35,13 @@ const layer = z.object({
   comment: z.string(),
 });
 
+const packages = z.object({
+  hasLists: z.boolean(),
+  installed: z.array(z.enum(['curl', 'iputils-ping'])),
+});
+
+const builtFiles = { baseImageId: z.string(), files: fileTree, packages };
+
 const image = z.object({
   id: z.string(),
   tags: z.array(z.string()),
@@ -72,6 +79,14 @@ const image = z.object({
     'crash-on-start',
   ]),
   reusedLayerDigests: z.array(z.string()),
+  built: z
+    .object({
+      ...builtFiles,
+      stopSignal: z.string(),
+      manifestDigest: z.string(),
+      attestationDigest: z.string(),
+    })
+    .nullable(),
 });
 
 const mount = z.discriminatedUnion('kind', [
@@ -161,10 +176,8 @@ const container = z.object({
   hasTty: z.boolean(),
   publishesAllPorts: z.boolean(),
   labels: texts,
-  packages: z.object({
-    hasLists: z.boolean(),
-    installed: z.array(z.enum(['curl', 'iputils-ping'])),
-  }),
+  packages,
+  built: z.object(builtFiles).nullable(),
   writableLayer: fileTree,
   logs: z.array(
     z.object({ atMs: z.number(), stream: z.enum(['stdout', 'stderr']), text: z.string() }),

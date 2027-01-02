@@ -204,6 +204,7 @@ export const NGINX_LATEST: CatalogueImage = {
     },
     behaviourId: 'web-server',
     reusedLayerDigests: [],
+    built: null,
   },
   pullBlobs: [
     {

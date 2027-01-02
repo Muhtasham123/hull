@@ -1,4 +1,4 @@
-import { findCatalogueImageById } from '../catalogue/catalogue';
+import { findBaseImage } from '../catalogue/catalogue';
 import { commandsOfImage } from '../catalogue/image-commands';
 import { hasInstalled } from '../catalogue/packages/packages';
 import type { Container, SimulatedPackage } from '../types/machine';
@@ -97,7 +97,7 @@ const PROGRAMS_OF_PACKAGES: Readonly<Record<string, SimulatedPackage>> = {
 
 /** True for a command the image really has, whether or not the simulator runs it. */
 export function isInImage(container: Container, program: string): boolean {
-  const entry = findCatalogueImageById(container.imageId);
+  const entry = findBaseImage(container);
   const commands = entry === null ? null : commandsOfImage(entry.repository, entry.tag);
   return commands?.has(program) === true;
 }
@@ -111,7 +111,7 @@ export function containerLacks(container: Container, program: string): boolean |
   if (addedBy !== undefined && hasInstalled(container, addedBy)) {
     return false;
   }
-  const entry = findCatalogueImageById(container.imageId);
+  const entry = findBaseImage(container);
   if (entry === null) {
     return null;
   }

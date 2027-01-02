@@ -3,6 +3,7 @@ import { ALPINE_3_24, ALPINE_LATEST } from './alpine';
 import { BUSYBOX_LATEST } from './busybox';
 import { CATALOGUE_INDEX } from './catalogue-index';
 import type { CatalogueEntry } from './catalogue-index';
+import type { Container, Image } from '../types/machine';
 import type { CatalogueImage } from './catalogue-image';
 import { HELLO_WORLD_LATEST } from './hello-world';
 import { UBUNTU_24_04 } from './ubuntu-24-04';
@@ -30,9 +31,25 @@ export function findCatalogueImageById(imageId: string): CatalogueImage | null {
   return entry === undefined ? null : readImage(entry);
 }
 
-/** "nginx:alpine", or an empty text for an image the catalogue does not have. */
-export function catalogueNameOf(container: { imageId: string }): string {
-  const entry = CATALOGUE_INDEX.find((candidate) => candidate.imageId === container.imageId);
+/** Anything that got its files from an image: an image itself, or a container. */
+export type FromImage =
+  Pick<Image, 'id' | 'built'> | Pick<Container, 'imageId' | 'built'>;
+
+/** The ID of the catalogue image below everything that a build added. */
+export function baseImageIdOf(owner: FromImage): string {
+  const ownId = 'imageId' in owner ? owner.imageId : owner.id;
+  return owner.built?.baseImageId ?? ownId;
+}
+
+/** The catalogue image that an image was built from, or that a container runs in the end. */
+export function findBaseImage(owner: FromImage): CatalogueImage | null {
+  return findCatalogueImageById(baseImageIdOf(owner));
+}
+
+/** "nginx:alpine", or an empty text when no image of the catalogue is below. */
+export function catalogueNameOf(owner: FromImage): string {
+  const baseImageId = baseImageIdOf(owner);
+  const entry = CATALOGUE_INDEX.find((candidate) => candidate.imageId === baseImageId);
   return entry === undefined ? '' : `${entry.repository}:${entry.tag}`;
 }
 
