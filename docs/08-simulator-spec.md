@@ -1480,6 +1480,7 @@ The commands above are built, but these parts of them are not. Each one gives th
 | `images` | Filters other than `reference` and `dangling` |
 | `rmi` | `-f` on an image that a container uses |
 | `system df` | Paused containers |
+| In a Dockerfile | `MAINTAINER`, `ONBUILD`, "here" documents (`<<EOF`), `# escape=`, `FROM --platform`, every option of `RUN`, options of `COPY` and `ADD` other than `--from` and `--chown`, `ADD` of a web address or an archive, `HEALTHCHECK --start-interval`, and variable forms such as `${NAME#word}` |
 | Every command | An ID prefix that fits more than one container or image |
 
 ### Docker Compose (phase 8)
@@ -1551,6 +1552,12 @@ All four were recorded in `docs/real-output/22-memory-settings-and-paths.md`.
 Copy real layer counts and sizes when adding an image, using `docker history` and `docker images` on a real computer. The `alpine`, `nginx:alpine` and `redis:alpine` values are in the captures. Before using a tag from this table, check that it exists on Docker Hub.
 
 ## 10. Builds
+
+**Reading the Dockerfile.** `src/engine/dockerfile/parse-dockerfile.ts` turns the text into instructions, each with its lines. It knows `FROM` (with `AS`), `RUN`, `CMD`, `ENTRYPOINT`, `COPY` (with `--from` and `--chown`), `ADD` of local files (with `--chown`), `WORKDIR`, `ENV`, `ARG`, `EXPOSE`, `USER`, `LABEL`, `VOLUME`, `HEALTHCHECK`, `SHELL` and `STOPSIGNAL`, comments, lines continued with `\`, and both forms of a command. Wrong syntax gives the recorded error of [24-dockerfile-errors.md](real-output/24-dockerfile-errors.md) with its line and "did you mean". Valid syntax we do not simulate gives our own "not supported" message, never a made-up error: see the table in section 8. A `# syntax=` line is read as a comment.
+
+**Variables.** `$NAME`, `${NAME}`, `${NAME:-word}`, `${NAME-word}`, `${NAME:+word}` and `${NAME+word}` are filled in from `ENV` and `ARG` in every instruction but `RUN`, `CMD` and `ENTRYPOINT`, where the shell does it.
+
+**`.dockerignore`.** `readDockerignore` and `listContextPaths` decide which files are sent. `*` stays inside one folder, `**` crosses folders, `?` is one character, and a later line that starts with `!` brings files back.
 
 **Cache rule.** The key for a step is a hash of: the parent step's key, the instruction text after variables are filled in, and, for `COPY` and `ADD`, the paths and contents of the copied files. One miss means every later step in that stage misses too.
 
