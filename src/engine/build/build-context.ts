@@ -81,11 +81,9 @@ export function sentContextBytes(
     const name = path.slice(1);
     const before = earlier?.files[path];
     if (entry.kind !== 'file') {
-      const packageBytes = entry.kind === 'directory' ? (entry.unknownBytes ?? 0) : 0;
-      const isNewPackage = packageBytes > 0 && !isSameFolder(before, entry);
-      bytes += UNCHANGED_INFO_BYTES + name.length;
-      bytes += isNewPackage ? Math.round(packageBytes * SENT_PACKAGE_PART) : 0;
-      fileCount += isNewPackage ? 1 : 0;
+      const packageBytes = newPackageBytes(before, entry);
+      bytes += UNCHANGED_INFO_BYTES + name.length + packageBytes;
+      fileCount += packageBytes > 0 ? 1 : 0;
       continue;
     }
     const isSame =
@@ -98,13 +96,16 @@ export function sentContextBytes(
   return { bytes: Math.max(bytes, NOTHING_SENT_BYTES), fileCount };
 }
 
-function isSameFolder(before: FileEntry | undefined, entry: FileEntry): boolean {
-  return (
+/** What the files of an installed package add, unless the daemon has them already. */
+function newPackageBytes(before: FileEntry | undefined, entry: FileEntry): number {
+  if (entry.kind !== 'directory' || entry.unknownBytes === undefined) {
+    return 0;
+  }
+  const isSame =
     before?.kind === 'directory' &&
-    entry.kind === 'directory' &&
     before.unknownBytes === entry.unknownBytes &&
-    before.modifiedAtMs === entry.modifiedAtMs
-  );
+    before.modifiedAtMs === entry.modifiedAtMs;
+  return isSame ? 0 : Math.round(entry.unknownBytes * SENT_PACKAGE_PART);
 }
 
 export function contextKey(folder: string): string {
