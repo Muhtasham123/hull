@@ -1445,6 +1445,7 @@ The commands above are built, but these parts of them are not. Each one gives th
 | A program given as a path | A path in a folder the simulator knows only in part, such as `/etc/nosuch`, and one through a file, such as `/etc/passwd/x`. In a typed shell, a path that leads to no program |
 | Filling the memory with `tail /dev/zero` | Without `--memory`, with swap that has no limit, in `ubuntu:latest`, in a typed shell, and where a bash waits for it |
 | Options after the image name | `redis` and, with a password, `postgres` hand them to their server. In `nginx:alpine`, anything but one letter |
+| `nginx` as a program | Everything but `nginx -t`, `nginx -t -q` and `nginx -v` with `docker exec` or in a shell. Also `-t` as another user than root, and as the command of `docker run` |
 | nginx settings | Valid settings that change the site, such as another port, another folder or `proxy_pass`. They are named, and nginx does not start |
 | `export` inside a container | `-p`, `-n`, a name that has no value yet, `PWD`, `OLDPWD`, `SHLVL`, and a `PATH` that loses a folder |
 | Any shell | A variable for one command only, such as `X=5 env`, and `unset` |
@@ -1475,7 +1476,7 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 
 ### Inside a container
 
-`ls cd pwd cat echo mkdir touch rm env printenv export whoami hostname uname id ps top ping curl wget nslookup ip apt-get apk sleep exit`, plus `psql`, `redis-cli`, `node` and `python` with a few fixed answers in images that have them. A command missing from the image fails, because `curl: not found` in a slim image is a lesson in itself.
+`ls cd pwd cat echo mkdir touch rm env printenv export whoami hostname uname id ps top ping curl wget nslookup ip apt-get apk sleep exit`, plus `nginx -t` (also with `-q`) and `nginx -v`, and `psql`, `redis-cli`, `node` and `python` with a few fixed answers in images that have them. A command missing from the image fails, because `curl: not found` in a slim image is a lesson in itself.
 
 **Variables.** A shell adds `PWD`, `SHLVL` and, after the first `cd`, `OLDPWD` to the variables Docker gave it, and prints them in the order of its own table. `NAME=value`, `export` and `cd` work in a typed shell and inside `sh -c`. They last as long as that shell. The texts are in `docs/real-output/18-container-shells.md`.
 
@@ -1589,6 +1590,10 @@ If the version is older, run a migration. Settings and labs that do not match th
 | `rememberLines(lines)` | The lines bash keeps in its history, for Up and Down |
 | `applyEvent(machine, event)`, `applyEvents(machine, events)` | Next machine |
 | `assertMachineIsValid(machine)` | Throws when a machine breaks one of the rules of section 1. Used in tests, and for a machine that comes out of the browser's storage |
+| `provideEngineData(name, data)` | Hands over a part of the data that the site loaded, such as the files of an image (03-architecture.md, section 10) |
+| `MissingEngineData` | Thrown by any function here when it needs a part that was not handed over yet. `dataName` says which. The caller loads it and asks again |
+| `collectAskedData(action)` | The parts an action asks for, so that a lesson page can load them ahead |
+| `findDataOfMachine(machine)` | The parts a saved machine needs |
 | `suggestCompletions(textBeforeCursor, machine)` | Tab completion |
 | `getPrompt(machine)` | Prompt text for the active session |
 | `getPromptParts(machine)` | The same text in parts, so the shell can color them |

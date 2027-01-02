@@ -47,6 +47,7 @@ import { uniqCommand } from '../text-filters/uniq';
 import { wcCommand } from '../text-filters/wc';
 import { toolsOf } from './container-process';
 import { planIp } from './ip';
+import { planNginx } from './nginx-program';
 import { exitCodeOfProblem, findPathProblem, shellPathMessage } from './program-path';
 import type { PathProblem } from './program-path';
 import { planMemoryFiller } from './memory-filler';
@@ -361,6 +362,7 @@ const IMAGE_PROGRAMS: Readonly<
   'apt-get': planAptGet,
   curl: planContainerCurl,
   ip: planIp,
+  nginx: planNginx,
   nslookup: planNslookup,
   ping: planPing,
   ps: planPs,

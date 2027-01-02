@@ -3311,3 +3311,235 @@ Error response from daemon: Could not find the file /usr/share/nginx/htlm in con
 html
 [exit 0]
 ```
+
+# Checking the settings with `nginx -t`
+
+Recorded in a separate Docker Engine 29.10.2 that was made only for this, with the containers `web1` of nginx:alpine and `web2` of nginx. The time and the process ID are different each time.
+
+## `docker run -d --name web1 nginx:alpine`
+
+```text
+fab477d33a05bba6fbb7cd2d797a62869a1868281f3c00d43341a109b2fd88f3
+[exit 0]
+```
+
+## `docker exec web1 nginx -t`
+
+```text
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+[exit 0]
+```
+
+## `docker exec web1 nginx -t 2>/dev/null`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker exec web1 nginx -t -q`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker exec web1 nginx -v`
+
+```text
+nginx version: nginx/1.31.11
+[exit 0]
+```
+
+## `docker exec -u nginx web1 nginx -t`
+
+```text
+2027/01/01 23:40:12 [warn] 54#54: the "user" directive makes sense only if the master process runs with super-user privileges, ignored in /etc/nginx/nginx.conf:2
+nginx: [warn] the "user" directive makes sense only if the master process runs with super-user privileges, ignored in /etc/nginx/nginx.conf:2
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+2027/01/01 23:40:12 [emerg] 54#54: open() "/run/nginx.pid" failed (13: Permission denied)
+nginx: [emerg] open() "/run/nginx.pid" failed (13: Permission denied)
+nginx: configuration file /etc/nginx/nginx.conf test failed
+[exit 1]
+```
+
+## `docker exec web1 sh -c 'echo "colour red;" > /etc/nginx/conf.d/default.conf'`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker exec web1 nginx -t`
+
+```text
+2027/01/01 23:40:16 [emerg] 66#66: unknown directive "colour" in /etc/nginx/conf.d/default.conf:1
+nginx: [emerg] unknown directive "colour" in /etc/nginx/conf.d/default.conf:1
+nginx: configuration file /etc/nginx/nginx.conf test failed
+[exit 1]
+```
+
+## `docker exec web1 nginx -t -q`
+
+```text
+2027/01/01 23:40:18 [emerg] 72#72: unknown directive "colour" in /etc/nginx/conf.d/default.conf:1
+nginx: [emerg] unknown directive "colour" in /etc/nginx/conf.d/default.conf:1
+nginx: configuration file /etc/nginx/nginx.conf test failed
+[exit 1]
+```
+
+## `docker exec web1 sh -c 'echo "worker_processes;" > /etc/nginx/nginx.conf'`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker exec web1 nginx -t`
+
+```text
+2027/01/01 23:40:22 [emerg] 83#83: invalid number of arguments in "worker_processes" directive in /etc/nginx/nginx.conf:1
+nginx: [emerg] invalid number of arguments in "worker_processes" directive in /etc/nginx/nginx.conf:1
+nginx: configuration file /etc/nginx/nginx.conf test failed
+[exit 1]
+```
+
+## `docker logs web1 2>&1 | tail -2`
+
+```text
+2027/01/01 23:40:01 [notice] 1#1: start worker process 31
+2027/01/01 23:40:01 [notice] 1#1: start worker process 32
+[exit 0]
+```
+
+## `docker run --name once1 nginx:alpine nginx -t`
+
+```text
+/docker-entrypoint.sh: /docker-entrypoint.d/ is not empty, will attempt to perform configuration
+/docker-entrypoint.sh: Looking for shell scripts in /docker-entrypoint.d/
+/docker-entrypoint.sh: Launching /docker-entrypoint.d/10-listen-on-ipv6-by-default.sh
+10-listen-on-ipv6-by-default.sh: info: Getting the checksum of /etc/nginx/conf.d/default.conf
+10-listen-on-ipv6-by-default.sh: info: Enabled listen on IPv6 in /etc/nginx/conf.d/default.conf
+/docker-entrypoint.sh: Sourcing /docker-entrypoint.d/15-local-resolvers.envsh
+/docker-entrypoint.sh: Launching /docker-entrypoint.d/20-envsubst-on-templates.sh
+/docker-entrypoint.sh: Launching /docker-entrypoint.d/30-tune-worker-processes.sh
+/docker-entrypoint.sh: Configuration complete; ready for start up
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+[exit 0]
+```
+
+## `docker run -d --name web2 nginx`
+
+```text
+d453f49be4780c5fa7fe98c9e63c2cb19abd8bbd7056a115f594304d2907ad22
+[exit 0]
+```
+
+## `docker exec web2 nginx -t`
+
+```text
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+[exit 0]
+```
+
+## `docker exec web2 nginx -t 2>/dev/null`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker exec web2 nginx -t -q`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker exec web2 nginx -v`
+
+```text
+nginx version: nginx/1.31.11
+[exit 0]
+```
+
+## `docker exec -u nginx web2 nginx -t`
+
+```text
+2027/01/01 23:40:42 [warn] 54#54: the "user" directive makes sense only if the master process runs with super-user privileges, ignored in /etc/nginx/nginx.conf:2
+nginx: [warn] the "user" directive makes sense only if the master process runs with super-user privileges, ignored in /etc/nginx/nginx.conf:2
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+2027/01/01 23:40:42 [emerg] 54#54: open() "/run/nginx.pid" failed (13: Permission denied)
+nginx: [emerg] open() "/run/nginx.pid" failed (13: Permission denied)
+nginx: configuration file /etc/nginx/nginx.conf test failed
+[exit 1]
+```
+
+## `docker exec web2 sh -c 'echo "colour red;" > /etc/nginx/conf.d/default.conf'`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker exec web2 nginx -t`
+
+```text
+2027/01/01 23:40:46 [emerg] 66#66: unknown directive "colour" in /etc/nginx/conf.d/default.conf:1
+nginx: [emerg] unknown directive "colour" in /etc/nginx/conf.d/default.conf:1
+nginx: configuration file /etc/nginx/nginx.conf test failed
+[exit 1]
+```
+
+## `docker exec web2 nginx -t -q`
+
+```text
+2027/01/01 23:40:49 [emerg] 72#72: unknown directive "colour" in /etc/nginx/conf.d/default.conf:1
+nginx: [emerg] unknown directive "colour" in /etc/nginx/conf.d/default.conf:1
+nginx: configuration file /etc/nginx/nginx.conf test failed
+[exit 1]
+```
+
+## `docker exec web2 sh -c 'echo "worker_processes;" > /etc/nginx/nginx.conf'`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker exec web2 nginx -t`
+
+```text
+2027/01/01 23:40:53 [emerg] 83#83: invalid number of arguments in "worker_processes" directive in /etc/nginx/nginx.conf:1
+nginx: [emerg] invalid number of arguments in "worker_processes" directive in /etc/nginx/nginx.conf:1
+nginx: configuration file /etc/nginx/nginx.conf test failed
+[exit 1]
+```
+
+## `docker logs web2 2>&1 | tail -2`
+
+```text
+2027/01/01 23:40:33 [notice] 1#1: start worker process 29
+2027/01/01 23:40:33 [notice] 1#1: start worker process 30
+[exit 0]
+```
+
+## `docker run --name once2 nginx nginx -t`
+
+```text
+/docker-entrypoint.sh: /docker-entrypoint.d/ is not empty, will attempt to perform configuration
+/docker-entrypoint.sh: Looking for shell scripts in /docker-entrypoint.d/
+/docker-entrypoint.sh: Launching /docker-entrypoint.d/10-listen-on-ipv6-by-default.sh
+10-listen-on-ipv6-by-default.sh: info: Getting the checksum of /etc/nginx/conf.d/default.conf
+10-listen-on-ipv6-by-default.sh: info: Enabled listen on IPv6 in /etc/nginx/conf.d/default.conf
+/docker-entrypoint.sh: Sourcing /docker-entrypoint.d/15-local-resolvers.envsh
+/docker-entrypoint.sh: Launching /docker-entrypoint.d/20-envsubst-on-templates.sh
+/docker-entrypoint.sh: Launching /docker-entrypoint.d/30-tune-worker-processes.sh
+/docker-entrypoint.sh: Configuration complete; ready for start up
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+[exit 0]
+```
