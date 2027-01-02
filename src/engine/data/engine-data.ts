@@ -5,13 +5,16 @@ import type { NginxConfigResult } from '../behaviours/nginx-config';
 import type { PostgresLogs } from '../behaviours/postgres-logs';
 import type { AskedEnd, SignalToServer } from '../app-programs/server-end';
 import type { Answer, HttpRequest } from '../behaviours/web-server';
+import type { drawStatsFrame } from '../commands/docker/container/plan-stats';
+import type { drawTopFrame } from '../commands/in-container/top';
 import type { ProgramContext, ProgramPlan } from '../commands/in-container/programs';
 import type { CommandContext, ParsedCommand } from '../types/command';
 import type { CommandPlan } from '../types/plan';
 import type { AppServer, Container } from '../types/machine';
 
 /*
- * Large recorded data that only some lessons need, such as the files of the nginx image.
+ * Large parts that only some lessons need: recorded data, such as the files of the nginx
+ * image, and the plans of some commands.
  * It is not part of the engine's own file, so that a page loads only what its commands use.
  *
  * The engine cannot load anything: it has no async and knows no browser. When it needs a
@@ -49,11 +52,17 @@ export type ImageDataName =
   | 'redis-latest'
   | 'ubuntu-latest';
 
+type PlanCommands<Name extends string> = Readonly<
+  Record<Name, (parsed: ParsedCommand, context: CommandContext) => CommandPlan>
+>;
+type PlanProgram = (words: readonly string[], context: ProgramContext) => ProgramPlan;
+
 export interface EngineData extends Record<ImageDataName, ImageData> {
   /** Reads settings of nginx that the student changed. */
   'nginx-config': { readNginxConfig: (container: Container) => NginxConfigResult };
-  /** What apk and apt-get print and write, by image name. */
+  /** What apk and apt-get print and write, by image name, and the plans of apt-get. */
   packages: {
+    planAptGet: PlanProgram;
     apk: Readonly<Record<string, ApkImage>>;
     apt: Readonly<Record<string, AptImage>>;
   };
@@ -64,12 +73,28 @@ export interface EngineData extends Record<ImageDataName, ImageData> {
     end: (container: Container, signal: SignalToServer, atMs: number) => AskedEnd;
   };
   /** Reads Dockerfiles and builds images, and the other commands that make images. */
-  build: Readonly<
-    Record<
-      'plan' | 'commit' | 'save' | 'load',
-      (parsed: ParsedCommand, context: CommandContext) => CommandPlan
-    >
+  build: PlanCommands<'plan' | 'commit' | 'save' | 'load'>;
+  /** The commands that measure and free the disk. */
+  'disk-commands': PlanCommands<
+    'systemDf' | 'containerPrune' | 'imagePrune' | 'systemPrune' | 'builderPrune'
   >;
+  /** "docker history". */
+  history: PlanCommands<'planHistory'>;
+  /** Docker commands that few lessons use, and what bash's "help" lists. */
+  'other-commands': PlanCommands<'cp' | 'update' | 'info' | 'port' | 'top'> & {
+    formatBashHelp: (terminalColumns: number) => string[];
+  };
+  /** "docker inspect" and everything it knows about a container and an image. */
+  inspect: PlanCommands<'planInspect' | 'planContainerInspect' | 'planImageInspect'>;
+  /** Screens that draw themselves again and again. */
+  'live-screens': {
+    planStats: (parsed: ParsedCommand, context: CommandContext) => CommandPlan;
+    drawStatsFrame: typeof drawStatsFrame;
+    planTopProgram: PlanProgram;
+    drawTopFrame: typeof drawTopFrame;
+  };
+  /** Programs in a container that look at its network. */
+  'network-tools': Readonly<Record<'ip' | 'curl' | 'iputilsPing', PlanProgram>>;
   /** What "--help" prints for each command, by its path. */
   'help-texts': Readonly<Record<string, string>>;
 }

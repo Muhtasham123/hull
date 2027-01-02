@@ -18,7 +18,6 @@ import type { TemplateValue } from '../../../format/go-template';
 import { createId, shortenId } from '../../../format/id';
 import { mainProcessPid } from '../../../state/process-ids';
 import { isContainerUp, lookUpContainer } from '../../../state/selectors';
-import type { CommandDefinition } from '../../../types/command';
 import type {
   Container,
   Machine,
@@ -27,8 +26,7 @@ import type {
   RestartPolicy,
 } from '../../../types/machine';
 import { requireImage } from './container-lifecycle';
-import { FORMAT_OPTION, planInspect } from '../inspect-output';
-import type { InspectLookup } from '../inspect-output';
+import type { InspectLookup } from '../inspect-objects';
 
 /*
  * "docker container inspect": what Docker knows about a container, as JSON. The keys,
@@ -57,20 +55,6 @@ const MASKED_PATHS = [
   '/sys/firmware',
 ];
 const READONLY_PATHS = ['/proc/bus', '/proc/fs', '/proc/irq', '/proc/sys', '/proc/sysrq-trigger'];
-
-export const containerInspectCommand: CommandDefinition = {
-  path: ['docker', 'container', 'inspect'],
-  completes: 'containers',
-  summary: 'Display detailed information on one or more containers',
-  usage: 'docker container inspect [OPTIONS] CONTAINER [CONTAINER...]',
-  options: [FORMAT_OPTION],
-  minArguments: 1,
-  maxArguments: null,
-  plan: (parsed, context) =>
-    planInspect(parsed, context, (machine, text) =>
-      findContainerObject(machine, text, 'container'),
-    ),
-};
 
 /** "wording" picks the error: plain "docker inspect" only says nothing fits. */
 export function findContainerObject(

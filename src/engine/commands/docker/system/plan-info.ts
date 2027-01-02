@@ -2,7 +2,7 @@ import { HOST_KERNEL } from '../../../behaviours/host-kernel';
 import { createId } from '../../../format/id';
 import { formatBinarySize } from '../../../format/size';
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
-import type { CommandContext, CommandDefinition } from '../../../types/command';
+import type { CommandContext } from '../../../types/command';
 import type { Machine } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
 import { HOST_CPUS, HOST_MEMORY_BYTES } from '../container/container-options';
@@ -16,22 +16,11 @@ import { HOST_CPUS, HOST_MEMORY_BYTES } from '../container/container-options';
  * goes to stderr, after the empty line that ends stdout.
  */
 
-export const infoCommand: CommandDefinition = {
-  path: ['docker', 'system', 'info'],
-  aliases: [['docker', 'info']],
-  summary: 'Display system-wide information',
-  usage: 'docker system info [OPTIONS]',
-  options: [],
-  minArguments: 0,
-  maxArguments: 0,
-  plan: planInfo,
-};
-
 const HOST_NAME = 'hull';
 const CGROUP_WARNING =
   'WARNING: Support for cgroup v1 is deprecated and planned to be removed by no later than May 2029 (https://github.com/moby/moby/issues/51111)';
 
-function planInfo(_parsed: unknown, context: CommandContext): CommandPlan {
+export function planInfo(_parsed: unknown, context: CommandContext): CommandPlan {
   const { machine } = context;
   const builder = new PlanBuilder(machine);
   builder.addStep({

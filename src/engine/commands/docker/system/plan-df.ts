@@ -12,7 +12,7 @@ import { formatDecimalSize, TOTAL_SIZE_DIGITS } from '../../../format/size';
 import { formatTable } from '../../../format/table';
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
 import { listContainers } from '../../../state/selectors';
-import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
+import type { CommandContext, ParsedCommand } from '../../../types/command';
 import type { Container, Image, Machine } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
 import { commandCell, imageCell, statusText } from '../container/container-format';
@@ -26,29 +26,12 @@ import { repositoryOf, tagOf } from '../image/image-rows';
  * later phase, so a machine with them is not measured yet.
  */
 
-export const systemDfCommand: CommandDefinition = {
-  path: ['docker', 'system', 'df'],
-  summary: 'Show docker disk usage',
-  usage: 'docker system df [OPTIONS]',
-  options: [
-    {
-      name: 'verbose',
-      shortName: 'v',
-      kind: 'flag',
-      description: 'Show detailed information on space usage',
-    },
-  ],
-  minArguments: 0,
-  maxArguments: 0,
-  plan: planSystemDf,
-};
-
 interface Usage {
   images: Map<string, ImageSpace>;
   containerSizes: Map<string, number>;
 }
 
-function planSystemDf(parsed: ParsedCommand, context: CommandContext): CommandPlan {
+export function planSystemDf(parsed: ParsedCommand, context: CommandContext): CommandPlan {
   const { machine } = context;
   const usage = measure(machine);
   if (usage.kind === 'unsupported') {

@@ -5,7 +5,7 @@ import { formatDecimalSize } from '../../../format/size';
 import { formatTable, shortenWithEllipsis } from '../../../format/table';
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
 import { lookUpImage } from '../../../state/selectors';
-import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
+import type { CommandContext, ParsedCommand } from '../../../types/command';
 import type { Image, ImageCommit, ImageLayer, Machine } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
 import { planUnsupported } from '../errors';
@@ -18,28 +18,6 @@ import { readImageReference, shortName } from '../image-reference';
  * the others are "<missing>", because a build does not make an image of each step. Below the
  * layer of a "docker commit" comes the ID of the image that the container was made from.
  */
-
-export const historyCommand: CommandDefinition = {
-  path: ['docker', 'image', 'history'],
-  aliases: [['docker', 'history']],
-  completes: 'images',
-  summary: 'Show the history of an image',
-  usage: 'docker image history [OPTIONS] IMAGE',
-  options: [
-    { name: 'format', kind: 'text', description: 'Format output using a custom template' },
-    {
-      name: 'human',
-      shortName: 'H',
-      kind: 'flag',
-      description: 'Print sizes and dates in human readable format (default true)',
-    },
-    { name: 'no-trunc', kind: 'flag', description: "Don't truncate output" },
-    { name: 'quiet', shortName: 'q', kind: 'flag', description: 'Only show image IDs' },
-  ],
-  minArguments: 1,
-  maxArguments: 1,
-  plan: planHistory,
-};
 
 /** Docker cuts CREATED BY to this many characters, the last one being "…". */
 const CREATED_BY_LENGTH = 45;
@@ -65,7 +43,7 @@ interface RowOptions {
   nowMs: number;
 }
 
-function planHistory(parsed: ParsedCommand, context: CommandContext): CommandPlan {
+export function planHistory(parsed: ParsedCommand, context: CommandContext): CommandPlan {
   const typed = parsed.arguments[0] ?? '';
   const found = lookUpImage(context.machine, typed);
   if (found.kind === 'ambiguous') {

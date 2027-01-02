@@ -1,5 +1,11 @@
 import { APP_PROGRAMS_DATA } from './app-programs.data';
 import { BUILD_DATA } from './build.data';
+import { DISK_COMMANDS } from './disk-commands.data';
+import { HISTORY_DATA } from './history.data';
+import { INSPECT_DATA } from './inspect.data';
+import { LIVE_SCREENS } from './live-screens.data';
+import { NETWORK_TOOLS } from './network-tools.data';
+import { OTHER_COMMANDS } from './other-commands.data';
 import { provideEngineData } from './engine-data';
 import { IMAGE_DATA as NODE_24_ALPINE } from './node-24-alpine.data';
 import { IMAGE_DATA as NODE_24_SLIM } from './node-24-slim.data';
@@ -23,7 +29,13 @@ import { PACKAGE_DATA } from './packages.data';
 export function provideAllEngineData(): void {
   provideEngineData('app-programs', APP_PROGRAMS_DATA);
   provideEngineData('build', BUILD_DATA);
+  provideEngineData('disk-commands', DISK_COMMANDS);
   provideEngineData('help-texts', HELP_TEXTS);
+  provideEngineData('history', HISTORY_DATA);
+  provideEngineData('inspect', INSPECT_DATA);
+  provideEngineData('live-screens', LIVE_SCREENS);
+  provideEngineData('network-tools', NETWORK_TOOLS);
+  provideEngineData('other-commands', OTHER_COMMANDS);
   provideEngineData('nginx-config', NGINX_CONFIG_DATA);
   provideEngineData('packages', PACKAGE_DATA);
   provideEngineData('node-24-alpine', NODE_24_ALPINE);

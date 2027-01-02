@@ -1,7 +1,7 @@
 import { parseMemorySize } from '../../../format/size';
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
 import { lookUpContainer } from '../../../state/selectors';
-import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
+import type { CommandContext, ParsedCommand } from '../../../types/command';
 import type { Container, ResourceLimits, RestartPolicy } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
 import { planUnsupported } from '../errors';
@@ -14,31 +14,6 @@ import { noSuchContainer } from './each-container';
  * 08-containers.md. Each container that worked prints its name; the errors come last,
  * after every name, as Docker collects them.
  */
-
-export const updateCommand: CommandDefinition = {
-  path: ['docker', 'container', 'update'],
-  aliases: [['docker', 'update']],
-  completes: 'containers',
-  summary: 'Update configuration of one or more containers',
-  usage: 'docker container update [OPTIONS] CONTAINER [CONTAINER...]',
-  options: [
-    { name: 'memory', shortName: 'm', kind: 'size', description: 'Memory limit' },
-    {
-      name: 'memory-swap',
-      kind: 'text',
-      description: 'Swap limit equal to memory plus swap: -1 to enable unlimited swap',
-    },
-    { name: 'cpus', kind: 'decimal', description: 'Number of CPUs' },
-    {
-      name: 'restart',
-      kind: 'text',
-      description: 'Restart policy to apply when a container exits',
-    },
-  ],
-  minArguments: 1,
-  maxArguments: null,
-  plan: planUpdate,
-};
 
 interface UpdateRequest {
   memoryBytes: number | null;
@@ -55,7 +30,7 @@ type UpdateOutcome =
 
 const UNLIMITED_SWAP = -1;
 
-function planUpdate(parsed: ParsedCommand, context: CommandContext): CommandPlan {
+export function planUpdate(parsed: ParsedCommand, context: CommandContext): CommandPlan {
   const request = readRequest(parsed);
   if (request === null) {
     return new PlanBuilder(context.machine).fail(

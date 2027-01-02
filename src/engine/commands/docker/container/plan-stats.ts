@@ -11,7 +11,7 @@ import { formatBinarySize, formatDecimalSize } from '../../../format/size';
 import { formatTable } from '../../../format/table';
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
 import { listContainers, lookUpContainer } from '../../../state/selectors';
-import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
+import type { CommandContext, ParsedCommand } from '../../../types/command';
 import type { Container, Machine } from '../../../types/machine';
 import type { CommandPlan, OutputLine, StatsView } from '../../../types/plan';
 import { createFrame } from '../../live-frame';
@@ -28,31 +28,6 @@ import { noSuchContainer } from './each-container';
  * Without --no-stream the table is drawn again and again until Ctrl+C, as recorded in
  * 19-live-screens.md. The measured values are fixed, so only the containers can change.
  */
-
-export const statsCommand: CommandDefinition = {
-  path: ['docker', 'container', 'stats'],
-  aliases: [['docker', 'stats']],
-  completes: 'containers',
-  summary: 'Display a live stream of container(s) resource usage statistics',
-  usage: 'docker container stats [OPTIONS] [CONTAINER...]',
-  options: [
-    {
-      name: 'all',
-      shortName: 'a',
-      kind: 'flag',
-      description: 'Show all containers (default shows just running)',
-    },
-    { name: 'format', kind: 'text', description: 'Format output using a custom template' },
-    {
-      name: 'no-stream',
-      kind: 'flag',
-      description: 'Disable streaming stats and only pull the first result',
-    },
-  ],
-  minArguments: 0,
-  maxArguments: null,
-  plan: planStats,
-};
 
 const ZERO_TEXT = { cpu: '0.00%', pair: '0B / 0B' };
 
@@ -83,7 +58,7 @@ type Measurement =
   | { kind: 'missing'; typed: string }
   | { kind: 'unsupported'; what: string };
 
-function planStats(parsed: ParsedCommand, context: CommandContext): CommandPlan {
+export function planStats(parsed: ParsedCommand, context: CommandContext): CommandPlan {
   const { format, 'no-stream': noStream } = parsed.options;
   const isLive = noStream !== true;
   const request: StatsRequest = {

@@ -1,6 +1,7 @@
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
 import type { CommandContext, ParsedCommand } from '../../../types/command';
 import type { CommandPlan } from '../../../types/plan';
+import { isYes } from '../../../plan/is-yes';
 
 /*
  * What the prune commands ask without -f. The warnings are copied from
@@ -9,11 +10,6 @@ import type { CommandPlan } from '../../../types/plan';
 
 export const BUILDER_PRUNE = 'docker buildx prune';
 const QUESTION = 'Are you sure you want to continue? [y/N] ';
-
-/** Only "y" and "Y" go on. "yes" does not. */
-export function isYes(answer: string): boolean {
-  return answer.trim().toLowerCase() === 'y';
-}
 
 /** Prints the warning and waits for the answer, or takes it from a pipe. */
 export function askBeforePruning(

@@ -1,7 +1,7 @@
+import { needEngineData } from '../../data/engine-data';
 import type { ShellCommand } from '../../types/command';
 import { planUnsupported } from '../docker/errors';
 import { planShellResult, ShellOutput } from '../shell-output';
-import { BASH_HELP_ENTRIES } from './bash-help-entries';
 
 const HELP_HEADING = [
   'GNU bash, version 5.2.21(1)-release (x86_64-pc-linux-gnu)',
@@ -24,36 +24,12 @@ export const helpCommand: ShellCommand = {
       return planUnsupported(context.machine, ['help', ...words].join(' '));
     }
     const output = new ShellOutput();
-    output.out([...HELP_HEADING, ...formatBashHelp(context.terminalColumns)].join('\n') + '\n');
+    output.out(
+      [
+        ...HELP_HEADING,
+        ...needEngineData('other-commands').formatBashHelp(context.terminalColumns),
+      ].join('\n') + '\n',
+    );
     return planShellResult(context.machine, { output, exitCode: 0, title: 'Show shell help' });
   },
 };
-
-/**
- * Two columns, each half the terminal wide, as bash's "help" prints them. bash cuts an
- * entry that does not fit and puts ">" in its last place.
- */
-export function formatBashHelp(terminalColumns: number): string[] {
-  const columnWidth = Math.floor(terminalColumns / 2);
-  const rowCount = Math.ceil(BASH_HELP_ENTRIES.length / 2);
-  const rows: string[] = [];
-  for (let row = 0; row < rowCount; row += 1) {
-    const left = fitEntry(row, columnWidth - 3);
-    const right =
-      BASH_HELP_ENTRIES[row + rowCount] === undefined
-        ? null
-        : fitEntry(row + rowCount, columnWidth - 4);
-    rows.push(right === null ? left : left.padEnd(columnWidth) + right);
-  }
-  return rows;
-}
-
-/** An entry in "room" characters, with bash's mark for a long one. */
-function fitEntry(index: number, room: number): string {
-  const entry = BASH_HELP_ENTRIES[index];
-  if (entry === undefined) {
-    return '';
-  }
-  const isLong = entry.isCut || entry.text.length >= room;
-  return ` ${entry.text.slice(0, room)}${isLong ? '>' : ''}`;
-}

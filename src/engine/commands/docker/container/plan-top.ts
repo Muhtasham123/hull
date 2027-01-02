@@ -9,7 +9,7 @@ import { formatStartTime } from '../../../format/ps-time';
 import { DOCKER_TOP_TABLE, formatTable } from '../../../format/table';
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
 import { lookUpContainer } from '../../../state/selectors';
-import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
+import type { CommandContext, ParsedCommand } from '../../../types/command';
 import type { Machine } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
 import { planUnsupported } from '../errors';
@@ -22,23 +22,9 @@ import { isRestartingMessage, noSuchContainer } from './each-container';
  * Which processes run comes from 11-container-tools.md; errors from 11 and 06.
  */
 
-export const topCommand: CommandDefinition = {
-  path: ['docker', 'container', 'top'],
-  aliases: [['docker', 'top']],
-  completes: 'containers',
-  summary: 'Display the running processes of a container',
-  usage: 'docker container top CONTAINER [ps OPTIONS]',
-  options: [],
-  minArguments: 1,
-  maxArguments: null,
-  // Everything after the container is for "ps", such as "docker top web -o pid".
-  stopsAtFirstArgument: true,
-  plan: planTop,
-};
-
 const HEADINGS = ['UID', 'PID', 'PPID', 'C', 'STIME', 'TTY', 'TIME', 'CMD'];
 
-function planTop(parsed: ParsedCommand, context: CommandContext): CommandPlan {
+export function planTop(parsed: ParsedCommand, context: CommandContext): CommandPlan {
   const [typed = '', ...psOptions] = parsed.arguments;
   if (psOptions.length > 0) {
     return planUnsupported(context.machine, `docker top with ps options: ${psOptions.join(' ')}`);

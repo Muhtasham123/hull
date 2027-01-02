@@ -12,7 +12,6 @@ import { unpauseCommand } from './docker/container/unpause';
 import { waitCommand } from './docker/container/wait';
 import { logsCommand } from './docker/container/logs';
 import { execCommand } from './docker/container/exec';
-import { containerInspectCommand } from './docker/container/inspect';
 import { portCommand } from './docker/container/port';
 import { diffCommand } from './docker/container/diff';
 import { cpCommand } from './docker/container/cp';
@@ -37,8 +36,7 @@ import {
   imagePruneCommand,
   systemPruneCommand,
 } from './docker/system/prune';
-import { imageInspectCommand } from './docker/image/inspect';
-import { inspectCommand } from './docker/inspect';
+import { containerInspectCommand, imageInspectCommand, inspectCommand } from './docker/inspect';
 
 /**
  * Every Docker command the simulator runs. A real Docker command that is missing here

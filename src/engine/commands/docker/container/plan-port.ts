@@ -1,6 +1,6 @@
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
 import { isContainerUp, lookUpContainer } from '../../../state/selectors';
-import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
+import type { CommandContext, ParsedCommand } from '../../../types/command';
 import type { Container, PublishedPort } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
 import { planUnsupported } from '../errors';
@@ -13,21 +13,9 @@ import { noSuchContainer } from './each-container';
  * recordings are not printed, as real-output/README.md says.
  */
 
-export const portCommand: CommandDefinition = {
-  path: ['docker', 'container', 'port'],
-  completes: 'containers',
-  aliases: [['docker', 'port']],
-  summary: 'List port mappings or a specific mapping for the container',
-  usage: 'docker container port CONTAINER [PRIVATE_PORT[/PROTO]]',
-  options: [],
-  minArguments: 1,
-  maxArguments: 2,
-  plan: planPort,
-};
-
 const PRIVATE_PORT = /^(\d+)(?:\/(tcp|udp))?$/;
 
-function planPort(parsed: ParsedCommand, context: CommandContext): CommandPlan {
+export function planPort(parsed: ParsedCommand, context: CommandContext): CommandPlan {
   const [typed = '', privatePort] = parsed.arguments;
   const builder = new PlanBuilder(context.machine);
   const found = lookUpContainer(context.machine, typed);

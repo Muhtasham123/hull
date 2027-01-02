@@ -1,7 +1,7 @@
 import { renderInspectTemplate } from '../../format/go-template';
 import type { TemplateValue } from '../../format/go-template';
 import { createLine, PlanBuilder } from '../../plan/plan-builder';
-import type { CommandContext, OptionDefinition, ParsedCommand } from '../../types/command';
+import type { CommandContext, ParsedCommand } from '../../types/command';
 import type { Machine } from '../../types/machine';
 import type { CommandPlan, OutputLine } from '../../types/plan';
 import { planUnsupported } from './errors';
@@ -26,17 +26,10 @@ export type InspectLookup =
 
 export type FindObject = (machine: Machine, text: string) => InspectLookup;
 
-export const FORMAT_OPTION: OptionDefinition = {
-  name: 'format',
-  shortName: 'f',
-  kind: 'text',
-  description: 'Format output using a custom template',
-};
-
 /** The four spaces Go's json.MarshalIndent uses. */
 const JSON_INDENT = 4;
 
-export function planInspect(
+export function planInspectOf(
   parsed: ParsedCommand,
   context: CommandContext,
   findObject: FindObject,

@@ -1,5 +1,5 @@
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
-import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
+import type { CommandContext, ParsedCommand } from '../../../types/command';
 import type { CommandPlan } from '../../../types/plan';
 import { planUnsupported } from '../errors';
 import { askBeforePruning } from './prune-question';
@@ -20,65 +20,19 @@ import {
  * answer does in 19-live-screens.md; plan/plan-answer.ts plans the answer.
  */
 
-const FORCE_OPTION = {
-  name: 'force',
-  shortName: 'f',
-  kind: 'flag',
-  description: 'Do not prompt for confirmation',
-} as const;
-
-export const containerPruneCommand: CommandDefinition = {
-  path: ['docker', 'container', 'prune'],
-  summary: 'Remove all stopped containers',
-  usage: 'docker container prune [OPTIONS]',
-  options: [FORCE_OPTION],
-  minArguments: 0,
-  maxArguments: 0,
-  plan: (parsed, context) =>
-    planPrune(parsed, context, ['/containers/prune'], (builder) => [addContainerRemoval(builder)]),
-};
-
-export const imagePruneCommand: CommandDefinition = {
-  path: ['docker', 'image', 'prune'],
-  summary: 'Remove unused images',
-  usage: 'docker image prune [OPTIONS]',
-  options: [
-    {
-      name: 'all',
-      shortName: 'a',
-      kind: 'flag',
-      description: 'Remove all unused images, not just dangling ones',
-    },
-    FORCE_OPTION,
-  ],
-  minArguments: 0,
-  maxArguments: 0,
-  plan: (parsed, context) =>
-    planPrune(parsed, context, ['/images/prune'], (builder) => [
-      addImageRemoval(builder, parsed.options['all'] === true),
-    ]),
-};
-
-export const systemPruneCommand: CommandDefinition = {
-  path: ['docker', 'system', 'prune'],
-  summary: 'Remove unused data',
-  usage: 'docker system prune [OPTIONS]',
-  options: [
-    {
-      name: 'all',
-      shortName: 'a',
-      kind: 'flag',
-      description: 'Remove all unused images not just dangling ones',
-    },
-    FORCE_OPTION,
-    { name: 'volumes', kind: 'flag', description: 'Prune anonymous volumes' },
-  ],
-  minArguments: 0,
-  maxArguments: 0,
-  plan: planSystemPrune,
-};
-
 type Removals = (builder: PlanBuilder) => PruneOutcome[];
+
+export function planContainerPrune(parsed: ParsedCommand, context: CommandContext): CommandPlan {
+  return planPrune(parsed, context, ['/containers/prune'], (builder) => [
+    addContainerRemoval(builder),
+  ]);
+}
+
+export function planImagePrune(parsed: ParsedCommand, context: CommandContext): CommandPlan {
+  return planPrune(parsed, context, ['/images/prune'], (builder) => [
+    addImageRemoval(builder, parsed.options['all'] === true),
+  ]);
+}
 
 function planPrune(
   parsed: ParsedCommand,
@@ -105,7 +59,7 @@ function planPrune(
   return parsed.options['force'] === true ? pruning : askBeforePruning(parsed, context, pruning);
 }
 
-function planSystemPrune(parsed: ParsedCommand, context: CommandContext): CommandPlan {
+export function planSystemPrune(parsed: ParsedCommand, context: CommandContext): CommandPlan {
   const { machine } = context;
   // Networks are made in a later phase.
   if (unusedNetworkNames(machine).length > 0) {

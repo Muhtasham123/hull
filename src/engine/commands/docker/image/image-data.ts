@@ -4,13 +4,11 @@ import { goTimeNano } from '../../../format/go-time';
 import { OMITTED_TEXT } from '../../../format/go-template';
 import type { TemplateValue } from '../../../format/go-template';
 import { lookUpImage } from '../../../state/selectors';
-import type { CommandDefinition } from '../../../types/command';
 import type { BuiltImage, Image, ImageCommit, Machine } from '../../../types/machine';
 import { fullName, readImageReference, shortName } from '../image-reference';
 import { builtConfigData, committedConfigData, imageConfigData } from './image-config-data';
 import { BUILT_INDEX_BYTES } from '../../../behaviours/disk-usage';
-import { FORMAT_OPTION, planInspect } from '../inspect-output';
-import type { InspectLookup } from '../inspect-output';
+import type { InspectLookup } from '../inspect-objects';
 
 /*
  * "docker image inspect": what Docker knows about an image, as JSON. The keys and their
@@ -22,18 +20,6 @@ import type { InspectLookup } from '../inspect-output';
 /** The manifest of an image that "docker commit" made. */
 const MANIFEST_BYTES = 744;
 const OFFICIAL_REGISTRY = 'docker.io/library';
-
-export const imageInspectCommand: CommandDefinition = {
-  path: ['docker', 'image', 'inspect'],
-  completes: 'images',
-  summary: 'Display detailed information on one or more images',
-  usage: 'docker image inspect [OPTIONS] IMAGE [IMAGE...]',
-  options: [FORMAT_OPTION],
-  minArguments: 1,
-  maxArguments: null,
-  plan: (parsed, context) =>
-    planInspect(parsed, context, (machine, text) => findImageObject(machine, text, 'image')),
-};
 
 /**
  * Finds an image for "docker inspect". "wording" picks the error: "docker image inspect"

@@ -17,6 +17,30 @@ const LOADERS: Readonly<Record<EngineDataName, () => Promise<void>>> = {
     const { BUILD_DATA } = await import('@/engine/data/build.data');
     provideEngineData('build', BUILD_DATA);
   },
+  'disk-commands': async () => {
+    const { DISK_COMMANDS } = await import('@/engine/data/disk-commands.data');
+    provideEngineData('disk-commands', DISK_COMMANDS);
+  },
+  history: async () => {
+    const { HISTORY_DATA } = await import('@/engine/data/history.data');
+    provideEngineData('history', HISTORY_DATA);
+  },
+  inspect: async () => {
+    const { INSPECT_DATA } = await import('@/engine/data/inspect.data');
+    provideEngineData('inspect', INSPECT_DATA);
+  },
+  'live-screens': async () => {
+    const { LIVE_SCREENS } = await import('@/engine/data/live-screens.data');
+    provideEngineData('live-screens', LIVE_SCREENS);
+  },
+  'network-tools': async () => {
+    const { NETWORK_TOOLS } = await import('@/engine/data/network-tools.data');
+    provideEngineData('network-tools', NETWORK_TOOLS);
+  },
+  'other-commands': async () => {
+    const { OTHER_COMMANDS } = await import('@/engine/data/other-commands.data');
+    provideEngineData('other-commands', OTHER_COMMANDS);
+  },
   'help-texts': async () => {
     const { HELP_TEXTS } = await import('@/engine/data/help-texts.data');
     provideEngineData('help-texts', HELP_TEXTS);

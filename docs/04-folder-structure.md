@@ -103,7 +103,7 @@ hull/
 │   │   ├── commands/
 │   │   │   ├── registry.ts
 │   │   │   ├── option-parser.ts
-│   │   │   ├── docker/
+│   │   │   ├── docker/              cp.ts says what "docker cp" accepts; plan-cp.ts plans it and is loaded on demand
 │   │   │   │   ├── container/       run.ts, ps.ts, stop.ts, logs.ts, exec.ts ...
 │   │   │   │   ├── image/           pull.ts, ls.ts, build.ts, history.ts ...
 │   │   │   │   ├── network/

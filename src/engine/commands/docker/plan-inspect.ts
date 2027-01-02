@@ -1,11 +1,12 @@
 import { PlanBuilder } from '../../plan/plan-builder';
-import type { CommandDefinition } from '../../types/command';
+import type { CommandContext, ParsedCommand } from '../../types/command';
 import type { Machine } from '../../types/machine';
-import { findContainerObject } from './container/inspect';
+import type { CommandPlan } from '../../types/plan';
+import { findContainerObject } from './container/container-data';
 import { planUnsupported } from './errors';
-import { findImageObject } from './image/inspect';
-import { FORMAT_OPTION, planInspect } from './inspect-output';
-import type { FindObject, InspectLookup } from './inspect-output';
+import { findImageObject } from './image/image-data';
+import { planInspectOf } from './inspect-objects';
+import type { FindObject, InspectLookup } from './inspect-objects';
 
 /*
  * "docker inspect": finds each name among containers first, then images. Texts from
@@ -27,33 +28,31 @@ const KNOWN_TYPES = [
   'volume',
 ];
 
-export const inspectCommand: CommandDefinition = {
-  path: ['docker', 'inspect'],
-  completes: 'containers',
-  summary: 'Return low-level information on Docker objects',
-  usage: 'docker inspect [OPTIONS] NAME|ID [NAME|ID...]',
-  options: [
-    FORMAT_OPTION,
-    { name: 'type', kind: 'text', description: 'Only inspect objects of the given type' },
-  ],
-  minArguments: 1,
-  maxArguments: null,
-  plan: (parsed, context) => {
-    const type = typeof parsed.options['type'] === 'string' ? parsed.options['type'] : '';
-    if (type !== '' && !KNOWN_TYPES.includes(type)) {
-      const choices = KNOWN_TYPES.map((known) => `"${known}"`).join(', ');
-      return new PlanBuilder(context.machine).fail(
-        `unknown type: "${type}": must be one of ${choices}`,
-        1,
-      );
-    }
-    const findObject = finderFor(type);
-    if (findObject === null) {
-      return planUnsupported(context.machine, `docker inspect --type ${type}`);
-    }
-    return planInspect(parsed, context, findObject);
-  },
-};
+export function planInspect(parsed: ParsedCommand, context: CommandContext): CommandPlan {
+  const type = typeof parsed.options['type'] === 'string' ? parsed.options['type'] : '';
+  if (type !== '' && !KNOWN_TYPES.includes(type)) {
+    const choices = KNOWN_TYPES.map((known) => `"${known}"`).join(', ');
+    return new PlanBuilder(context.machine).fail(
+      `unknown type: "${type}": must be one of ${choices}`,
+      1,
+    );
+  }
+  const findObject = finderFor(type);
+  if (findObject === null) {
+    return planUnsupported(context.machine, `docker inspect --type ${type}`);
+  }
+  return planInspectOf(parsed, context, findObject);
+}
+
+export function planContainerInspect(parsed: ParsedCommand, context: CommandContext): CommandPlan {
+  return planInspectOf(parsed, context, (machine, text) =>
+    findContainerObject(machine, text, 'container'),
+  );
+}
+
+export function planImageInspect(parsed: ParsedCommand, context: CommandContext): CommandPlan {
+  return planInspectOf(parsed, context, (machine, text) => findImageObject(machine, text, 'image'));
+}
 
 function finderFor(type: string): FindObject | null {
   switch (type) {

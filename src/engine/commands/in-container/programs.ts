@@ -50,14 +50,11 @@ import { tailCommand } from '../text-filters/tail';
 import { uniqCommand } from '../text-filters/uniq';
 import { wcCommand } from '../text-filters/wc';
 import { toolsOf } from './container-process';
-import { planIp } from './ip';
 import { planNginx } from './nginx-program';
 import { exitCodeOfProblem, findPathProblem, shellPathMessage } from './program-path';
 import type { PathProblem } from './program-path';
 import { planMemoryFiller } from './memory-filler';
 import { planApk } from './apk';
-import { planAptGet } from './apt-get';
-import { planContainerCurl } from './container-curl';
 import { busyBoxBuildOf } from './busybox-builds';
 import { planNslookup, planPing, planWget } from './network-programs';
 import { planPs } from './ps';
@@ -65,7 +62,6 @@ import { planPsql, planRedisCli } from './service-clients';
 import { canSetVariable, environmentOf, KEPT_BY_SHELL, shellKindOf } from './shell-environment';
 import type { ContainerShell } from './shell-environment';
 import { answerTest } from './test-command';
-import { planTopProgram } from './top';
 
 /*
  * Programs a container runs, as its main process ("docker run alpine echo hi") or
@@ -394,16 +390,16 @@ const IMAGE_PROGRAMS: Readonly<
   Record<string, (words: readonly string[], context: ProgramContext) => ProgramPlan>
 > = {
   apk: planApk,
-  'apt-get': planAptGet,
-  curl: planContainerCurl,
-  ip: planIp,
+  'apt-get': (words, context) => needEngineData('packages').planAptGet(words, context),
+  curl: (words, context) => needEngineData('network-tools').curl(words, context),
+  ip: (words, context) => needEngineData('network-tools').ip(words, context),
   nginx: planNginx,
   nslookup: planNslookup,
   ping: planPing,
   ps: planPs,
   psql: planPsql,
   'redis-cli': planRedisCli,
-  top: planTopProgram,
+  top: (words, context) => needEngineData('live-screens').planTopProgram(words, context),
   uname: (words, context) =>
     ranOrUnsupported(
       planUname(words, createShellContext(context), unameStyleOf(context.container)),

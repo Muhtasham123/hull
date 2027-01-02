@@ -120,3 +120,32 @@ export const BASH_HELP_ENTRIES: readonly BashHelpEntry[] = [
   { text: 'while COMMANDS; do COMMANDS-2; done', isCut: false },
   { text: '{ COMMANDS ; }', isCut: false },
 ];
+
+/**
+ * Two columns, each half the terminal wide, as bash's "help" prints them. bash cuts an
+ * entry that does not fit and puts ">" in its last place.
+ */
+export function formatBashHelp(terminalColumns: number): string[] {
+  const columnWidth = Math.floor(terminalColumns / 2);
+  const rowCount = Math.ceil(BASH_HELP_ENTRIES.length / 2);
+  const rows: string[] = [];
+  for (let row = 0; row < rowCount; row += 1) {
+    const left = fitEntry(row, columnWidth - 3);
+    const right =
+      BASH_HELP_ENTRIES[row + rowCount] === undefined
+        ? null
+        : fitEntry(row + rowCount, columnWidth - 4);
+    rows.push(right === null ? left : left.padEnd(columnWidth) + right);
+  }
+  return rows;
+}
+
+/** An entry in "room" characters, with bash's mark for a long one. */
+function fitEntry(index: number, room: number): string {
+  const entry = BASH_HELP_ENTRIES[index];
+  if (entry === undefined) {
+    return '';
+  }
+  const isLong = entry.isCut || entry.text.length >= room;
+  return ` ${entry.text.slice(0, room)}${isLong ? '>' : ''}`;
+}

@@ -4,7 +4,7 @@ import { baseName, childPath, parentDirectory, resolvePath } from '../../../file
 import { formatDecimalSize } from '../../../format/size';
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
 import { lookUpContainer } from '../../../state/selectors';
-import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
+import type { CommandContext, ParsedCommand } from '../../../types/command';
 import type { Container, FileEntry, Machine } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
 import { FileChanges, type FileChangesContext } from '../../host/file-changes';
@@ -29,27 +29,6 @@ import { noSuchContainer } from './each-container';
  * student on the host, as the Docker reference for "docker cp" says.
  */
 
-export const cpCommand: CommandDefinition = {
-  path: ['docker', 'container', 'cp'],
-  aliases: [['docker', 'cp']],
-  completes: 'containers',
-  summary: 'Copy files/folders between a container and the local filesystem',
-  usage:
-    'docker container cp [OPTIONS] CONTAINER:SRC_PATH DEST_PATH|-\n\tdocker cp [OPTIONS] SRC_PATH|- CONTAINER:DEST_PATH',
-  options: [
-    {
-      name: 'quiet',
-      shortName: 'q',
-      kind: 'flag',
-      description:
-        'Suppress progress output during copy. Progress output is automatically suppressed if no terminal is attached',
-    },
-  ],
-  minArguments: 2,
-  maxArguments: 2,
-  plan: planCp,
-};
-
 type CopyEnd =
   | { kind: 'host'; typed: string }
   | { kind: 'container'; typed: string; container: string; path: string }
@@ -71,7 +50,7 @@ interface Side {
 
 type Outcome = { kind: 'error'; message: string } | { kind: 'unsupported'; what: string };
 
-function planCp(parsed: ParsedCommand, context: CommandContext): CommandPlan {
+export function planCp(parsed: ParsedCommand, context: CommandContext): CommandPlan {
   const [sourceText = '', destinationText = ''] = parsed.arguments;
   const typedLine = `docker cp ${sourceText} ${destinationText}`;
   const source = splitCopyArgument(sourceText);

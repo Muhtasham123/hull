@@ -1,3 +1,4 @@
+import { needEngineData } from '../../data/engine-data';
 import { findPeer, lookUpName } from '../../behaviours/container-network';
 import type { Peer } from '../../behaviours/container-network';
 import { findListener } from '../../behaviours/listening-ports';
@@ -8,7 +9,6 @@ import type { MachineEvent } from '../../types/events';
 import { readCurlUrl } from '../host/curl';
 import { planShellResult, ShellOutput } from '../shell-output';
 import { toolsOf } from './container-process';
-import { planIputilsPing } from './iputils-ping';
 import type { ProgramContext, ProgramPlan } from './programs';
 
 /*
@@ -29,7 +29,7 @@ const WGET_AGENT = 'Wget';
 
 export function planPing(words: readonly string[], context: ProgramContext): ProgramPlan {
   if (toolsOf(context.container) === 'gnu') {
-    return planIputilsPing(words, context);
+    return needEngineData('network-tools').iputilsPing(words, context);
   }
   const [flag, countText, host] = words;
   const count = Number(countText);
