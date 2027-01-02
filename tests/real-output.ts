@@ -14,7 +14,7 @@ export interface RecordedBlock {
   exitCode: number;
 }
 
-const BLOCK = /^## `(.*)`\n\n```text\n([\s\S]*?)\n\[exit (\d+)\]\n```$/gm;
+const BLOCK = /^###? `(.*)`\n\n```text\n([\s\S]*?)\n\[exit (\d+)\]\n```$/gm;
 
 export function readRecordedBlocks(fileName: string): RecordedBlock[] {
   const url = new URL(`../docs/real-output/${fileName}`, import.meta.url);

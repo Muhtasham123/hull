@@ -35,6 +35,12 @@ These files are the ground truth for the simulated shell. They were recorded by 
 | [29-more-builds.md](29-more-builds.md) | `COPY --from` an image, a stage on top of a stage, a step that fails in the middle, a base image that is not on the computer, what `RUN` sees, unusual options, and Ctrl+C during a build |
 | [30-again-files-and-help.md](30-again-files-and-help.md) | A second build with the same tag while a container uses the old image, `WORKDIR` and `COPY` where a file is in the way, `date` and `/etc/os-release` in every catalogue image, `curl --help` |
 | [31-good-dockerfiles.md](31-good-dockerfiles.md) | A `--build-arg` that no `ARG` knows, `npm install` as a user without permission, a build context with and without `node_modules`, a `COPY` of an ignored file |
+| [32-volumes-and-mounts.md](32-volumes-and-mounts.md) | `docker volume` commands, `-v`, `--mount`, `--volumes-from`, their errors, `inspect` of each kind of mount, `rm -v`, `cp` and `commit` with volumes, owners in a mounted folder |
+| [33-read-only-and-tmpfs.md](33-read-only-and-tmpfs.md) | `--read-only`, `:ro` and `--tmpfs`, what each program says when it may not write, nginx, redis and postgres in a read-only container |
+| [34-tar.md](34-tar.md) | `tar` in busybox and GNU images: create, list, extract, backup and restore of a volume, errors |
+| [35-redis-data.md](35-redis-data.md) | `redis-cli` set, get and others, `dump.rdb`, logs of a start with data, full `inspect` of redis containers |
+| [36-postgres-data.md](36-postgres-data.md) | `psql` with simple statements and their errors, logs of a start with data, wrong mount paths, `POSTGRES_USER` and `POSTGRES_DB`, full `inspect` |
+| [37-volumes-on-disk.md](37-volumes-on-disk.md) | Volumes in `system df`, `system prune`, `container prune` and `ps -s`; what postgres logs about mistakes |
 
 ## Oddities to know before copying
 
