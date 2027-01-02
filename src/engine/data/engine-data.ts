@@ -63,8 +63,13 @@ export interface EngineData extends Record<ImageDataName, ImageData> {
     answer: (container: Container, server: AppServer, request: HttpRequest) => Answer;
     end: (container: Container, signal: SignalToServer, atMs: number) => AskedEnd;
   };
-  /** Reads Dockerfiles and builds images. */
-  build: { plan: (parsed: ParsedCommand, context: CommandContext) => CommandPlan };
+  /** Reads Dockerfiles and builds images, and the other commands that make images. */
+  build: Readonly<
+    Record<
+      'plan' | 'commit' | 'save' | 'load',
+      (parsed: ParsedCommand, context: CommandContext) => CommandPlan
+    >
+  >;
   /** What "--help" prints for each command, by its path. */
   'help-texts': Readonly<Record<string, string>>;
 }

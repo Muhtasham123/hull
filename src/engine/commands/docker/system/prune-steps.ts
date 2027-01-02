@@ -180,10 +180,12 @@ function listRemovedNames(images: readonly Image[]) {
   return names.sort((first, second) => (first.name < second.name ? -1 : 1));
 }
 
-function manifestDigestsOf(image: Image): readonly string[] | null {
-  return image.built === null
-    ? (findCatalogueImageById(image.id)?.removedManifestDigests ?? null)
-    : [image.built.manifestDigest, image.built.attestationDigest];
+/** The image of "docker commit" has one manifest, which is the image itself. */
+function manifestDigestsOf({ id, built }: Image): readonly string[] | null {
+  if (built === null) {
+    return findCatalogueImageById(id)?.removedManifestDigests ?? null;
+  }
+  return built.commit === null ? [built.manifestDigest, built.attestationDigest] : [];
 }
 
 /** Networks a user made that no container is connected to. */

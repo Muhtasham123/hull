@@ -43,7 +43,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       return;
     case 'build-cache.removed':
       for (const key of event.keys) {
-        delete draft.buildCache[key];
+        removeEntry(draft.buildCache, key);
       }
       return;
 

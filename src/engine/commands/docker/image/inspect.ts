@@ -5,9 +5,9 @@ import { OMITTED_TEXT } from '../../../format/go-template';
 import type { TemplateValue } from '../../../format/go-template';
 import { lookUpImage } from '../../../state/selectors';
 import type { CommandDefinition } from '../../../types/command';
-import type { BuiltImage, Image, Machine } from '../../../types/machine';
-import { readImageReference, shortName } from '../image-reference';
-import { builtConfigData, imageConfigData } from './image-config-data';
+import type { BuiltImage, Image, ImageCommit, Machine } from '../../../types/machine';
+import { fullName, readImageReference, shortName } from '../image-reference';
+import { builtConfigData, committedConfigData, imageConfigData } from './image-config-data';
 import { BUILT_INDEX_BYTES } from '../../../behaviours/disk-usage';
 import { FORMAT_OPTION, planInspect } from '../inspect-output';
 import type { InspectLookup } from '../inspect-output';
@@ -19,6 +19,8 @@ import type { InspectLookup } from '../inspect-output';
  * simulator does not keep that time.
  */
 
+/** The manifest of an image that "docker commit" made. */
+const MANIFEST_BYTES = 744;
 const OFFICIAL_REGISTRY = 'docker.io/library';
 
 export const imageInspectCommand: CommandDefinition = {
@@ -69,8 +71,14 @@ export function findImageObject(
 
 /** Null for a pulled image without a name, whose details were never recorded. */
 export function imageInspectData(image: Image): TemplateValue | null {
+  // What Docker shows then was recorded only for an image that was saved by its name.
+  if (image.loadedAs === '') {
+    return null;
+  }
   if (image.built !== null) {
-    return builtInspectData(image, image.built);
+    return image.built.commit === null
+      ? builtInspectData(image, image.built)
+      : committedInspectData(image, image.built, image.built.commit);
   }
   const entry = findCatalogueImageById(image.id);
   if (entry === null || image.tags.length === 0) {
@@ -88,7 +96,7 @@ export function imageInspectData(image: Image): TemplateValue | null {
     Size: inspect.sizeBytes,
     RootFS: { Type: 'layers', Layers: [...inspect.rootFsLayers] },
     Descriptor: indexData(image, inspect.descriptorSizeBytes),
-    Identity: { Pull: [{ Repository: `${OFFICIAL_REGISTRY}/${entry.repository}` }] },
+    ...identityData(image, { Pull: [{ Repository: `${OFFICIAL_REGISTRY}/${entry.repository}` }] }),
   };
 }
 
@@ -106,8 +114,54 @@ function builtInspectData(image: Image, built: BuiltImage): TemplateValue {
     Size: image.diskUsageBytes,
     RootFS: { Type: 'layers', Layers: unpackedDigests(image, built) },
     Descriptor: indexData(image, BUILT_INDEX_BYTES),
-    Identity: { Build: [{ Ref: createBuildId(image.id, 0, 'build'), CreatedAt: createdText }] },
+    ...identityData(image, {
+      Build: [{ Ref: createBuildId(image.id, 0, 'build'), CreatedAt: createdText }],
+    }),
   };
+}
+
+/** Where an image came from. An archive does not tell. */
+function identityData({ loadedAs }: Image, identity: TemplateValue) {
+  return loadedAs === undefined ? { Identity: identity } : {};
+}
+
+/** Docker prints an image of "docker commit" from another source, which sorts its keys. */
+function committedInspectData(
+  image: Image,
+  built: BuiltImage,
+  { author, message, parentId }: ImageCommit,
+): TemplateValue {
+  return sortKeys({
+    Id: image.id,
+    ...namesData(image),
+    Parent: parentId,
+    Author: author === '' ? OMITTED_TEXT : author,
+    Comment: message === '' ? OMITTED_TEXT : message,
+    Created: goTimeNano(image.createdAtMs),
+    Config: committedConfigData(image.config, built),
+    Architecture: 'amd64',
+    Os: 'linux',
+    Size: image.diskUsageBytes,
+    RootFS: { Type: 'layers', Layers: unpackedDigests(image, built) },
+    Descriptor: {
+      ...descriptorData(image, MANIFEST_BYTES),
+      mediaType: 'application/vnd.oci.image.manifest.v1+json',
+    },
+  });
+}
+
+/** Values that know how Go prints them keep their own order. */
+function sortKeys(value: TemplateValue): TemplateValue {
+  const isPlain =
+    typeof value === 'object' &&
+    value !== null &&
+    Object.getPrototypeOf(value) === Object.prototype;
+  if (!isPlain) {
+    return value;
+  }
+  const entries = Object.entries(value as Record<string, TemplateValue>);
+  entries.sort(([first], [second]) => (first < second ? -1 : 1));
+  return Object.fromEntries(entries.map(([key, inner]) => [key, sortKeys(inner)]));
 }
 
 function namesData(image: Image) {
@@ -121,10 +175,28 @@ function namesData(image: Image) {
 }
 
 function indexData(image: Image, sizeBytes: number): TemplateValue {
+  const { loadedAs } = image;
+  const annotations = loadedAs === undefined ? {} : { annotations: archiveNotes(loadedAs) };
+  return { ...descriptorData(image, sizeBytes), ...annotations };
+}
+
+function descriptorData(image: Image, sizeBytes: number) {
   return {
     mediaType: 'application/vnd.oci.image.index.v1+json',
     digest: image.id,
     size: sizeBytes,
+  };
+}
+
+/** "docker save" writes the name of the image into the archive. */
+function archiveNotes(name: string): TemplateValue {
+  const reading = readImageReference(name);
+  if (reading.kind !== 'name') {
+    throw new Error(`The archive holds an image with the name ${name}.`);
+  }
+  return {
+    'io.containerd.image.name': fullName(reading.reference),
+    'org.opencontainers.image.ref.name': reading.reference.tag,
   };
 }
 

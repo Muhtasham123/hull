@@ -1,5 +1,5 @@
 import { z } from 'astro/zod';
-import type { Machine } from '@/engine';
+import type { Image, Machine } from '@/engine';
 
 /*
  * The shape of a machine that was saved in the browser. TypeScript compares it with the
@@ -25,6 +25,8 @@ const fileTree = z.record(
       content: z.string().nullable(),
       sizeBytes: z.number(),
       prints: z.array(z.string()).optional(),
+      // An image holds files again, so this part is read only when it is needed.
+      savedImages: z.lazy((): z.ZodType<Image[]> => z.array(image)).optional(),
     }),
     z.object({ kind: z.literal('symlink'), ...owned, target: z.string() }),
     z.object({ kind: z.literal('deleted') }),
@@ -92,8 +94,12 @@ const image = z.object({
       shell: z.array(z.string()),
       manifestDigest: z.string(),
       attestationDigest: z.string(),
+      commit: z
+        .object({ author: z.string(), message: z.string(), parentId: z.string() })
+        .nullable(),
     })
     .nullable(),
+  loadedAs: z.string().optional(),
 });
 
 const mount = z.discriminatedUnion('kind', [

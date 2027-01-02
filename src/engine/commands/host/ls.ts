@@ -1,4 +1,5 @@
 import {
+  compareInCLocale,
   findEntry,
   knowsAllOf,
   linkCountOf,
@@ -67,7 +68,8 @@ function planListing(
   const directories: Operand[] = [];
   let exitCode = 0;
 
-  for (const typed of typedOperands) {
+  // ls shows its arguments in alphabetical order, not in the order they were typed.
+  for (const typed of [...typedOperands].sort(compareInCLocale)) {
     const path = resolvePath(typed, context.currentDirectory, context.homeDirectory);
     const found = lookUp(view, path);
     if (found.kind === 'unknown') {

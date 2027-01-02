@@ -46,13 +46,16 @@ export function createImageOfStage(
     config,
     behaviourId: readBehaviour(config, baseImage),
     reusedLayerDigests: [],
-    built: { ...files, stopSignal, shell, manifestDigest, attestationDigest },
+    built: { ...files, stopSignal, shell, manifestDigest, attestationDigest, commit: null },
   };
   return { image, configDigest: `sha256:${createId('config', 0, contents)}` };
 }
 
 /** An image that starts the same program as its base behaves like it, such as a web server. */
-function readBehaviour(config: Image['config'], baseImage: Image | null): Image['behaviourId'] {
+export function readBehaviour(
+  config: Image['config'],
+  baseImage: Image | null,
+): Image['behaviourId'] {
   const isSameProgram =
     baseImage !== null &&
     isSameList(config.entrypoint, baseImage.config.entrypoint) &&
@@ -68,7 +71,7 @@ function digestOf(machine: Machine, purpose: string): string {
   return `sha256:${createId(machine.seed, machine.eventCount, purpose)}`;
 }
 
-function sum(numbers: readonly number[]): number {
+export function sum(numbers: readonly number[]): number {
   return numbers.reduce((total, number) => total + number, 0);
 }
 

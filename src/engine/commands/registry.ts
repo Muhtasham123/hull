@@ -22,6 +22,8 @@ import { statsCommand } from './docker/container/stats';
 
 import { pullCommand } from './docker/image/pull';
 import { buildCommand } from './docker/image/build';
+import { commitCommand } from './docker/image/commit';
+import { loadCommand, saveCommand } from './docker/image/save-load';
 import { builderPruneCommand } from './docker/system/builder-prune';
 import { imagesCommand } from './docker/image/images';
 import { tagCommand } from './docker/image/tag';
@@ -75,6 +77,9 @@ export const DOCKER_COMMANDS: readonly CommandDefinition[] = [
   containerPruneCommand,
   systemPruneCommand,
   builderPruneCommand,
+  commitCommand,
+  saveCommand,
+  loadCommand,
   systemDfCommand,
   versionCommand,
   infoCommand,

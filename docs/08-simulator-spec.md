@@ -49,6 +49,8 @@ export type FileEntry =
       sizeBytes: number;
       /** Set for a program that "go build" made: the lines it prints. */
       prints?: string[];
+      /** Set for an archive that "docker save" wrote: each image, with the names it was saved by. */
+      savedImages?: Image[];
       modifiedAtMs: number;
     }
   /** A symbolic link, such as "/bin" pointing to "usr/bin" in Ubuntu. */
@@ -79,6 +81,8 @@ export interface Image {
   reusedLayerDigests: string[];
   /** Null for a pulled image, whose files are in the catalogue. */
   built: BuiltImage | null;
+  /** Set when "docker load" brought it: the name in the archive, or '' without one. */
+  loadedAs?: string;
 }
 
 /** What a build or "docker commit" put on top of an image of the catalogue. */
@@ -99,6 +103,15 @@ export interface BuiltImage extends BuiltFiles {
   /** What "docker image prune" deletes after the image's own ID. */
   manifestDigest: string;
   attestationDigest: string;
+  /** Set when "docker commit" made the image, and not a build. */
+  commit: ImageCommit | null;
+}
+
+export interface ImageCommit {
+  author: string;
+  message: string;
+  /** The image that the container was made from. */
+  parentId: string;
 }
 
 export interface ImageLayer {
@@ -1181,6 +1194,8 @@ export interface OptionDefinition {
   kind: 'flag' | 'text' | 'number' | 'list' | 'key-value' | 'size' | 'decimal' | 'filter';
   /** Shown in help, such as "string" or "list". */
   valueLabel?: string;
+  /** Set when the value is a file on the student's computer, so that Tab offers those. */
+  completes?: 'files';
   description: string;
 }
 
@@ -1199,10 +1214,11 @@ export interface CommandDefinition {
   /** True for "docker run", "docker create" and "docker exec": options end at the first argument. */
   stopsAtFirstArgument?: boolean;
   /**
-   * What Tab offers for the arguments: container names, local images, or the images of
-   * the simulated registry. Only the first argument when the command takes a fixed number.
+   * What Tab offers for the arguments: container names, local images, the images of the
+   * simulated registry, or folders. Only the first argument when the command takes a fixed
+   * number.
    */
-  completes?: 'containers' | 'images' | 'catalogue';
+  completes?: 'containers' | 'images' | 'catalogue' | 'directories';
   plan: (input: ParsedCommand, context: CommandContext) => CommandPlan;
 }
 
@@ -1504,7 +1520,7 @@ Everything the curriculum uses. **Phase** says when it is built. Anything not li
 | The question every `prune` asks without `-f` | | 2 |
 | `version`, `info`, `--help` on every command | | 1 |
 | `build`, `buildx build` | `-t -f --build-arg --target --no-cache --progress --secret --platform --push --load` | 5 |
-| `builder prune`, `save`, `load`, `commit` | `-f`, `-o`, `-i`, `-m` | 5 |
+| `builder prune`, `save`, `load`, `commit` | `-f -a`, `-o`, `-i -q`, `-m -a` | 5 |
 | `volume create`, `ls`, `inspect`, `rm`, `prune` | `-q --filter`, `-a -f` | 6 |
 | `network create`, `ls`, `inspect`, `rm`, `prune`, `connect`, `disconnect` | `-d --subnet --internal`, `--alias` | 6 |
 | `login`, `logout`, `push`, `search` | `-u --password-stdin`, `--limit` | 7 |
@@ -1560,6 +1576,10 @@ The commands above are built, but these parts of them are not. Each one gives th
 | `images` | Filters other than `reference` and `dangling` |
 | `rmi` | `-f` with an ID, when a stopped container needs the image |
 | `build` | `--secret`, `--platform` and `--push`, which come in later phases, and every other option that is not in the table above. A build folder that is a web address, a Git repository or `-`. `-f -`, `--progress=rawjson`, a file named `Dockerfile.dockerignore`, a `RUN` that never ends, and `RUN` in a stage `FROM scratch` |
+| `commit` | `--change` and `--no-pause` |
+| `save` | Into a pipe or with `>`. `--platform` |
+| `load` | From a pipe or with `<`. `--platform`. A file longer than 512 bytes that `docker save` did not write |
+| `image inspect` | All of it at once, for an image that was loaded from a file saved by its ID |
 | `system df` | Paused containers |
 | In a Dockerfile | `MAINTAINER`, `ONBUILD`, "here" documents (`<<EOF`), `# escape=`, `FROM --platform`, every option of `RUN`, options of `COPY` and `ADD` other than `--from` and `--chown`, `ADD` of a web address or an archive, `HEALTHCHECK --start-interval`, and variable forms such as `${NAME#word}` |
 | Every command | An ID prefix that fits more than one container or image |
@@ -1680,6 +1700,8 @@ Copy real layer counts and sizes when adding an image, using `docker history` an
 **Building again with the same tag.** The old image stays on the computer without a name, `<untagged>`, until `docker image prune` removes it. This is what nearly every guide describes. Docker 29.10.2 with its new image store removed the old image at once in our recording ([26-built-images.md](real-output/26-built-images.md)). We keep the older behaviour on purpose, because other versions do it and the lessons explain it.
 
 **The build cache on the disk.** `src/engine/behaviours/build-cache.ts` says what `docker system df` and the prune commands count. An entry is `SHARED` when an image on the computer has its layer. `docker builder prune` and `docker system prune` remove only the others, and `-a` removes all. A step counts its files and, once it is in an image, its compressed copy. A `RUN` keeps one block of 4 KiB more than its layer. A base layer counts its compressed copy, and its files too when no image on the computer had unpacked them before the build. A pulled image that a build started from stays on the disk while the cache holds its layers, so pruning it prints only `untagged:` and frees nothing. Real Docker lists what it removes in no fixed order; the simulator prints the order of `docker system df -v`, where what was used last comes last.
+
+**`docker commit`, `docker save` and `docker load`** are in `src/engine/build/commit-image.ts` and `image-archive.ts`. A commit adds one layer: the writable layer of the container and the programs installed in it. Without changes the layer is 0B, as a setting is. The image gets the command, variables, folder, user, labels and published ports of the container. `docker history` names the image below it by its ID, and `docker image inspect` sorts all keys, as Docker does for these images. `docker save -o` writes one file that holds the images (`FileEntry.savedImages`) with the names that were typed. Its size is near the real one, not exact. `docker load -i` adds the images that are missing and moves the names. A loaded image does not know where it came from, so its `inspect` has no `Identity`, and the name in the archive instead. Recorded in `real-output/26-built-images.md`.
 
 **Images that were built** work in every command like pulled ones. `Image.built` holds what was put on top of an image of the catalogue: files, packages, shell and stop signal. `docker ps` shows the short ID of an image whose name is gone or belongs to another image now. Layers that two images share are counted once. `docker rmi -f` on an image that a container uses takes away only the name.
 

@@ -9,6 +9,7 @@ import type { Container, FileEntry, Machine } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
 import { FileChanges, type FileChangesContext } from '../../host/file-changes';
 import { planUnsupported } from '../errors';
+import { hostChangesContext } from '../host-files';
 import {
   collectTree,
   fitsTarHeaders,
@@ -164,23 +165,15 @@ function splitCopyArgument(text: string): CopyEnd {
 }
 
 function hostSide(context: CommandContext, typed: string): Side {
-  const session = context.machine.sessions[0];
-  const homeDirectory = session.env['HOME'] ?? '/';
-  const path = resolvePath(typed, session.currentDirectory, homeDirectory);
+  const changesContext = hostChangesContext(context);
+  const { currentDirectory, homeDirectory, user } = changesContext;
   return {
     view: hostFileView(context.machine),
-    path,
+    path: resolvePath(typed, currentDirectory, homeDirectory),
     typed,
     typedPath: typed,
-    owner: session.user,
-    changesContext: {
-      machine: context.machine,
-      files: { kind: 'host' },
-      currentDirectory: session.currentDirectory,
-      homeDirectory,
-      user: session.user,
-      nowMs: context.nowMs,
-    },
+    owner: user,
+    changesContext,
   };
 }
 

@@ -134,7 +134,14 @@ function createRunImage(id: string, files: StageFiles, step: RunStep): Image {
     },
     behaviourId: 'one-shot',
     reusedLayerDigests: [],
-    built: { ...files, stopSignal: '', shell: [], manifestDigest: '', attestationDigest: '' },
+    built: {
+      ...files,
+      stopSignal: '',
+      shell: [],
+      manifestDigest: '',
+      attestationDigest: '',
+      commit: null,
+    },
   };
 }
 
@@ -231,7 +238,7 @@ function describeRun(
 /** The layers of "apk add --no-cache" and "apt-get install" in the recordings, for each package. */
 const PACKAGE_BYTES = { curl: 5_390_000, 'iputils-ping': 2_000_000, lists: 3_000_000 };
 
-function packageBytes({ hasLists, installed }: PackageState): number {
+export function packageBytes({ hasLists, installed }: PackageState): number {
   const names = hasLists ? [...installed, 'lists' as const] : installed;
   return names.reduce((total, name) => total + PACKAGE_BYTES[name], 0);
 }

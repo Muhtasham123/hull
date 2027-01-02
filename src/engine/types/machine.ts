@@ -40,6 +40,8 @@ export type FileEntry =
       sizeBytes: number;
       /** Set for a program that "go build" made: the lines it prints. */
       prints?: string[];
+      /** Set for an archive that "docker save" wrote: each image, with the names it was saved by. */
+      savedImages?: Image[];
       modifiedAtMs: number;
     }
   /** A symbolic link, such as "/bin" pointing to "usr/bin" in Ubuntu. */
@@ -70,6 +72,8 @@ export interface Image {
   reusedLayerDigests: string[];
   /** Null for a pulled image, whose files are in the catalogue. */
   built: BuiltImage | null;
+  /** Set when "docker load" brought it: the name in the archive, or '' without one. */
+  loadedAs?: string;
 }
 
 /** What a build or "docker commit" put on top of an image of the catalogue. */
@@ -90,6 +94,15 @@ export interface BuiltImage extends BuiltFiles {
   /** What "docker image prune" deletes after the image's own ID. */
   manifestDigest: string;
   attestationDigest: string;
+  /** Set when "docker commit" made the image, and not a build. */
+  commit: ImageCommit | null;
+}
+
+export interface ImageCommit {
+  author: string;
+  message: string;
+  /** The image that the container was made from. */
+  parentId: string;
 }
 
 export interface ImageLayer {

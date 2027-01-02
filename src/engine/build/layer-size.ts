@@ -43,14 +43,20 @@ function addFoldersAbove(path: string, folders: Set<string>): void {
   }
 }
 
+/** An installation is mostly programs, which get about a third as large when compressed. */
+export const COMPRESSED_PACKAGE_PART = 0.33;
+
 /** The compressed copy of the layer, which an image also keeps. */
-export function compressedSizeBytes(changes: FileTree): number {
+export function compressedSizeBytes(changes: FileTree, packageBytes = 0): number {
   const entries = Object.entries(changes);
   const contents = entries.reduce(
     (total, [path, entry]) => total + compressedContentBytes(path, entry),
     0,
   );
-  return Math.round(ARCHIVE_BYTES.base + entries.length * ARCHIVE_BYTES.entry + contents);
+  const packages = packageBytes * COMPRESSED_PACKAGE_PART;
+  return Math.round(
+    ARCHIVE_BYTES.base + entries.length * ARCHIVE_BYTES.entry + contents + packages,
+  );
 }
 
 function compressedContentBytes(path: string, entry: FileEntry): number {

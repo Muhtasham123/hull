@@ -6,7 +6,7 @@ import { formatTable, shortenWithEllipsis } from '../../../format/table';
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
 import { lookUpImage } from '../../../state/selectors';
 import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
-import type { Image, ImageLayer } from '../../../types/machine';
+import type { Image, ImageCommit, ImageLayer, Machine } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
 import { planUnsupported } from '../errors';
 import { readImageReference, shortName } from '../image-reference';
@@ -15,8 +15,8 @@ import { readImageReference, shortName } from '../image-reference';
  * "docker history" and "docker image history": the steps that built an image, newest
  * first. Layout, options and errors from docs/real-output/07-images.md and
  * 01-images-containers-volumes-networks.md. Only the newest step shows the image's ID;
- * the others are "<missing>", because they were built elsewhere and their own images
- * were never downloaded.
+ * the others are "<missing>", because a build does not make an image of each step. Below the
+ * layer of a "docker commit" comes the ID of the image that the container was made from.
  */
 
 export const historyCommand: CommandDefinition = {
@@ -74,7 +74,7 @@ function planHistory(parsed: ParsedCommand, context: CommandContext): CommandPla
   if (found.kind === 'missing') {
     return planMissingImage(context, typed);
   }
-  const lines = historyLines(found.value, parsed, context.nowMs);
+  const lines = historyLines(found.value, parsed, context);
   if (lines === null) {
     return planUnsupported(context.machine, describeTyped(parsed, context));
   }
@@ -108,7 +108,11 @@ function describeTyped(parsed: ParsedCommand, context: CommandContext): string {
 }
 
 /** The lines to print, or null for a format that cannot be shown. */
-function historyLines(image: Image, parsed: ParsedCommand, nowMs: number): string[] | null {
+function historyLines(
+  image: Image,
+  parsed: ParsedCommand,
+  { machine, nowMs }: CommandContext,
+): string[] | null {
   const { options } = parsed;
   const rowOptions: RowOptions = {
     // "-H=false" turns the readable sizes and ages into bytes and timestamps.
@@ -116,7 +120,7 @@ function historyLines(image: Image, parsed: ParsedCommand, nowMs: number): strin
     isTruncated: options['no-trunc'] !== true,
     nowMs,
   };
-  const rows = listRows(image, rowOptions);
+  const rows = listRows(image, listKnownIds(image, machine), rowOptions);
   const format = options['format'];
   if (options['quiet'] === true) {
     // How "-q" and "--format" behave together was not recorded.
@@ -128,12 +132,25 @@ function historyLines(image: Image, parsed: ParsedCommand, nowMs: number): strin
   return formatRows(rows, readEscapes(format), rowOptions.isHuman);
 }
 
+/** The ID of the image, and of those below it that containers were made from, newest first. */
+function listKnownIds(image: Image, machine: Machine): string[] {
+  const ids: string[] = [];
+  let current: Image | undefined = image;
+  while (current !== undefined) {
+    ids.push(current.id);
+    const commit: ImageCommit | null = current.built?.commit ?? null;
+    current = commit === null ? undefined : machine.images[commit.parentId];
+  }
+  return ids;
+}
+
 /** One row per layer, newest first. */
-function listRows(image: Image, options: RowOptions): HistoryRow[] {
+function listRows(image: Image, knownIds: readonly string[], options: RowOptions): HistoryRow[] {
   const newestFirst = [...image.layers].reverse();
   return newestFirst.map((layer, index) => {
-    const id = index === 0 ? describeImageId(image.id, options.isTruncated) : MISSING_ID;
-    return describeLayer(layer, id, options);
+    const id = knownIds[index];
+    const shownId = id === undefined ? MISSING_ID : describeImageId(id, options.isTruncated);
+    return describeLayer(layer, shownId, options);
   });
 }
 

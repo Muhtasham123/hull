@@ -31,6 +31,15 @@ export function imageConfigData(config: ImageConfig, stopSignal: string) {
   };
 }
 
+/** "docker commit" keeps the health check and the shell of the image below. */
+export function committedConfigData(config: ImageConfig, built: BuiltImage): TemplateValue {
+  return {
+    ...imageConfigData(config, built.stopSignal),
+    Healthcheck: healthcheckData(config.healthcheck),
+    Shell: listOrOmitted(built.shell),
+  };
+}
+
 /** A build adds what only Dockerfiles know: the health check and the shell. */
 export function builtConfigData(config: ImageConfig, built: BuiltImage): TemplateValue {
   return {

@@ -6,7 +6,7 @@ import type { ConvertedStage, FileStep } from './stage-step';
 import type { CopySelection, CopyStep } from './copy-files';
 import { makeFolders, placeFiles } from './copy-files';
 import { BUILDKIT_COMMENT } from './image-of-stage';
-import { compressedSizeBytes, layerSizeBytes } from './layer-size';
+import { COMPRESSED_PACKAGE_PART, compressedSizeBytes, layerSizeBytes } from './layer-size';
 import { runStep } from './run-step';
 import type { RunStep } from './run-step';
 import { addLayer, NO_PACKAGES } from './stage-files';
@@ -48,8 +48,6 @@ type EntryContent = Pick<BuildCacheEntry, 'files' | 'packages' | 'sizeBytes'> & 
 };
 
 const STEP_MS = { file: 150, cached: 80 };
-/** An installation is mostly programs, which get about a third as large when compressed. */
-const COMPRESSED_PACKAGE_PART = 0.33;
 export const SIMULATED_NOTE = 'simulated: this RUN command was not really executed';
 
 export class StepRunner {
