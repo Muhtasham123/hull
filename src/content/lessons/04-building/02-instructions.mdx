@@ -1,0 +1,292 @@
+---
+title: Every instruction explained
+summary: What FROM, WORKDIR, COPY, RUN, ENV and EXPOSE do, which ones add files, and why a cd or an export is soon forgotten.
+module: building
+order: 2
+minutes: 14
+level: intermediate
+scene: build
+labId: building/instructions
+commands: ['docker build', 'docker history', 'docker run', 'docker ps', 'docker rm', 'curl']
+---
+
+You write `RUN cd /app` in a Dockerfile, and the next line works in another directory. You write
+`EXPOSE 3000`, and the browser still finds nothing on port 3000.
+
+Both lines look right, and the build prints no error. To see what went wrong, you need to know what
+each line really does.
+
+## The idea
+
+Each <Term id="instruction">instruction</Term> of a <Term id="dockerfile">Dockerfile</Term> changes
+one of two things: the **files** of the image, or its **settings**.
+
+| Instruction | What it does | What it changes |
+|---|---|---|
+| `FROM` | Starts from another image | Brings the layers of that image |
+| `WORKDIR` | Sets the directory for the lines below it, and makes it if it is missing | Files and a setting |
+| `COPY` | Copies files from your computer into the image | Files |
+| `RUN` | Runs a command while the image is built | Files |
+| `ENV` | Sets a variable | A setting |
+| `EXPOSE` | Notes which port the program uses | A setting |
+| `CMD` | Says what a container runs when it starts | A setting |
+
+An instruction that changes files makes a new <Term id="layer">layer</Term>. A setting needs no
+layer. It is stored beside the layers, in the image.
+
+`CMD` gets a lesson of its own later in this module.
+
+## See it
+
+The folder `hello` has a small web server, and a Dockerfile with all seven:
+
+<CommandBlock command="cat hello/Dockerfile" />
+
+<Output
+  lines={[
+    "FROM node:24-alpine",
+    "WORKDIR /app",
+    "COPY server.js .",
+    "RUN echo \"Made by a build\" > about.txt",
+    "ENV GREETING=\"Hello from ENV\"",
+    "EXPOSE 3000",
+    "CMD [\"node\", \"server.js\"]",
+  ]}
+/>
+
+Build it. The first `hello` is the name of the new image. The last one is the folder:
+
+<CommandBlock command="docker build -t hello hello" />
+
+Look at the picture of the build. `WORKDIR`, `COPY` and `RUN` say `new layer`. The last three lines
+say `no layer`. The image remembers this, so you can also ask for it later:
+
+<CommandBlock command="docker history hello" />
+
+<Output
+  isTable
+  lines={[
+    "IMAGE          CREATED          CREATED BY                                      SIZE      COMMENT",
+    "d71254549974   12 seconds ago   CMD [\"node\" \"server.js\"]                        0B        buildkit.dockerfile.v0",
+    "<missing>      12 seconds ago   EXPOSE 3000/tcp                                 0B        buildkit.dockerfile.v0",
+    "<missing>      12 seconds ago   ENV GREETING=Hello from ENV                     0B        buildkit.dockerfile.v0",
+    "<missing>      12 seconds ago   RUN /bin/sh -c echo \"Made by a build\" > abou…   12.3kB    buildkit.dockerfile.v0",
+    "<missing>      12 seconds ago   COPY server.js . # buildkit                     12.3kB    buildkit.dockerfile.v0",
+    "<missing>      12 seconds ago   WORKDIR /app                                    8.19kB    buildkit.dockerfile.v0",
+  ]}
+/>
+
+The newest line is at the top. The three settings have a size of `0B`. The lines below these belong
+to `node:24-alpine`, and came with `FROM`.
+
+## How it works
+
+### FROM, WORKDIR and COPY
+
+`FROM` names the <Term id="base-image">base image</Term>. This one brings a small Linux and Node.js.
+Write the <Term id="tag">tag</Term> too, so that you know which version you get.
+
+`WORKDIR /app` sets the <Term id="working-directory">working directory</Term>. It counts for the
+lines below it, and for every container from the image:
+
+<CommandBlock command="docker run --rm hello pwd" />
+
+<Output lines={["/app"]} />
+
+`COPY server.js .` has two places: from where, and to where. The first is a path in the
+<Term id="build-context">build context</Term>, the folder you gave to `docker build`. The second is a
+path in the image. The dot means the working directory, so the file is now `/app/server.js`.
+
+<CommandBlock command="docker run --rm hello ls" />
+
+<Output lines={["about.txt", "server.js"]} />
+
+`RUN` wrote `about.txt` to the same place, because it also starts in the working directory.
+
+### Every RUN starts fresh
+
+The folder `fresh` has a Dockerfile that tries to remember things:
+
+<CommandBlock command="cat fresh/Dockerfile" />
+
+<Output
+  lines={[
+    "FROM node:24-alpine",
+    "RUN cd /tmp",
+    "RUN pwd",
+    "RUN export COLOR=blue",
+    "RUN echo \"The color is ($COLOR)\"",
+    "RUN cd /tmp && pwd",
+  ]}
+/>
+
+What will `pwd` print? The option `--progress plain` shows what the commands of a build print:
+
+<CommandBlock command="docker build --progress plain -t fresh fresh" />
+
+Look for these lines in the middle:
+
+<Output
+  lines={[
+    "#5 [2/6] RUN cd /tmp",
+    "#5 DONE 0.3s",
+    "",
+    "#6 [3/6] RUN pwd",
+    "#6 0.200 /",
+    "#6 DONE 0.3s",
+    "",
+    "#7 [4/6] RUN export COLOR=blue",
+    "#7 DONE 0.3s",
+    "",
+    "#8 [5/6] RUN echo \"The color is ($COLOR)\"",
+    "#8 0.200 The color is ()",
+    "#8 DONE 0.3s",
+    "",
+    "#9 [6/6] RUN cd /tmp && pwd",
+    "#9 0.200 /tmp",
+    "#9 DONE 0.3s",
+  ]}
+/>
+
+`pwd` printed `/`, and not `/tmp`. The color is empty. Nothing failed, but both were forgotten.
+
+For each `RUN`, Docker starts a new <Term id="shell">shell</Term> in a new container. That container
+has the files of all the lines so far. When the command ends, Docker keeps the files that changed.
+The shell ends, and its directory and its variables are gone.
+
+<Callout kind="careful">
+  Between two `RUN` lines, only files last. A `cd` or an `export` counts until the end of its own
+  `RUN`.
+</Callout>
+
+So choose what you need:
+
+| You want | Write |
+|---|---|
+| A directory for all the lines below | `WORKDIR /tmp` |
+| A variable for the lines below and for the containers | `ENV COLOR=blue` |
+| A directory for one command only | `RUN cd /tmp && pwd` |
+
+The last line of `fresh` used `&&`, which joins two commands in one `RUN`. They share one shell, so
+`pwd` printed `/tmp`.
+
+### ENV
+
+`ENV` stores an <Term id="environment-variable">environment variable</Term> in the image. Every
+container gets it, as if you had used `-e`:
+
+<CommandBlock command="docker run --rm hello printenv GREETING" />
+
+<Output lines={["Hello from ENV"]} />
+
+A value with spaces needs quotes. If you do use `-e` with the same name, your value wins.
+
+## Break it
+
+The Dockerfile of `hello` has the line `EXPOSE 3000`. So the server should answer on port 3000:
+
+<CommandBlock command="docker run -d --name closed hello" />
+
+<CommandBlock command="curl localhost:3000" />
+
+<Output
+  lines={[
+    "curl: (7) Failed to connect to localhost port 3000 after 0 ms: Couldn't connect to server",
+  ]}
+/>
+
+Nothing on your computer listens on that port. But is the server running?
+
+<CommandBlock command="docker ps" />
+
+<Output
+  isTable
+  lines={[
+    "CONTAINER ID   IMAGE     COMMAND                  CREATED          STATUS          PORTS      NAMES",
+    "1e96c45ace33   hello     \"docker-entrypoint.s…\"   21 seconds ago   Up 20 seconds   3000/tcp   closed",
+  ]}
+/>
+
+It is `Up`. Look at `PORTS`: there is `3000/tcp`, but no arrow. An arrow would show a port of your
+computer that leads to it.
+
+<Callout kind="note">
+  `EXPOSE` does not open a port. It is a note in the image that says: "this program uses port 3000".
+</Callout>
+
+Only `-p` makes a <Term id="published-port">published port</Term>, and you give it when you start a
+container:
+
+<CommandBlock command="docker run -d --name open -p 3000:3000 hello" />
+
+<CommandBlock command="curl localhost:3000" />
+
+<Output lines={["Hello from ENV"]} />
+
+The same image answers now. `-p` works without `EXPOSE` too. The note is still useful, because it
+tells others which port to publish.
+
+Remove both containers:
+
+<CommandBlock command="docker rm -f closed open" />
+
+## Lab
+
+The folder `shop` has another web server, and a Dockerfile with **four mistakes**. They show up one
+after another: two when you build, one when you run, and one when you read the page.
+
+Open the file in the **Editor** tab, or type `nano shop/Dockerfile`. Correct one mistake, save, and
+build again. In an error of a build, `>>>` points at the line.
+
+A container keeps the image it was made from. After a new build, make a new container too.
+
+<TryLocally>
+
+Make a new folder with a file named `Dockerfile`, and put these lines in it:
+
+```dockerfile
+FROM nginx:alpine
+WORKDIR /app
+ENV COLOR=blue
+RUN cd /tmp
+RUN pwd > about.txt
+EXPOSE 80
+```
+
+Open a terminal in that folder. Build the image, and read what the second `RUN` wrote:
+
+<CommandBlock command="docker build -t notes ." isLocal />
+
+<CommandBlock command="docker run --rm notes cat about.txt" isLocal />
+
+It is `/app`, from `WORKDIR`. The `cd` was forgotten. The variable is there:
+
+<CommandBlock command="docker run --rm notes printenv COLOR" isLocal />
+
+Now start the server, first without `-p` and then with it:
+
+<CommandBlock command="docker run -d --name closed notes" isLocal />
+
+<CommandBlock command="docker run -d --name open -p 127.0.0.1:8080:80 notes" isLocal />
+
+<CommandBlock command="docker ps" isLocal />
+
+Only `open` has an arrow under `PORTS`, and `http://localhost:8080` shows its page. Two things can
+differ from this page:
+
+- **The first build** takes longer, because Docker downloads the base image.
+- **The times and IDs** are different in every build.
+
+Clean up at the end:
+
+<CommandBlock command="docker rm -f closed open" isLocal />
+
+<CommandBlock command="docker rmi notes" isLocal />
+
+</TryLocally>
+
+## Remember
+
+- `WORKDIR`, `COPY` and `RUN` make layers. `ENV`, `EXPOSE` and `CMD` only change settings.
+- Every `RUN` starts fresh and only files last, so use `WORKDIR` and `ENV`, or join commands with `&&`.
+- `EXPOSE` is a note. Only `-p` opens a port.
