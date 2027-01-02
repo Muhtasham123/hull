@@ -1513,7 +1513,7 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 
 ### Inside a container
 
-`ls cd pwd cat echo mkdir touch rm env printenv export whoami hostname uname id ps top ping curl wget nslookup ip apt-get apk sleep exit`, plus `nginx -t` (also with `-q`) and `nginx -v`, `psql` and `redis-cli` with a few fixed answers, and `node`, `npm`, `python`, `pip` and `go` for the small programs of section 9, in images that have them. A command missing from the image fails, because `curl: not found` in a slim image is a lesson in itself.
+`ls cd pwd cat echo mkdir touch rm env printenv export whoami hostname uname id ps top ping curl wget nslookup ip apt-get apk sleep exit`, plus `nginx -t` (also with `-q`) and `nginx -v`, `psql` and `redis-cli` with a few fixed answers, `chown` and `chmod` (with `-R`), `adduser`, `addgroup`, `useradd` and `groupadd` for the root user with the options that Dockerfiles use, and `node`, `npm`, `python`, `pip` and `go` for the small programs of section 9, in images that have them. A command missing from the image fails, because `curl: not found` in a slim image is a lesson in itself.
 
 **Variables.** A shell adds `PWD`, `SHLVL` and, after the first `cd`, `OLDPWD` to the variables Docker gave it, and prints them in the order of its own table. `NAME=value`, `export` and `cd` work in a typed shell and inside `sh -c`. They last as long as that shell. The texts are in `docs/real-output/18-container-shells.md`.
 

@@ -1,5 +1,6 @@
-import { findUserNameIn, listProcesses, readUid } from '../../behaviours/processes';
+import { findUserNameIn, listProcesses } from '../../behaviours/processes';
 import type { ContainerProcess } from '../../behaviours/processes';
+import { findUser } from '../../behaviours/users';
 import { containerFileView, findEntry } from '../../files/file-view';
 import type { Container } from '../../types/machine';
 import { toolsOf } from './container-process';
@@ -32,8 +33,8 @@ export function listVisibleProcesses(
     return null;
   }
   const known = listProcesses(machine, container, image, nowMs);
-  const uid = readUid(context.user, image);
-  if (known.kind === 'unknown-user' || uid === null) {
+  const uid = findUser(container, context.user)?.uid;
+  if (known.kind === 'unknown-user' || uid === undefined) {
     return null;
   }
   const own = { pid: process.pid, parentPid: process.parentPid, command: ownWords.join(' ') };

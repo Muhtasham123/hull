@@ -1,4 +1,5 @@
 import { findBaseImage } from '../../catalogue/catalogue';
+import { findUser } from '../../behaviours/users';
 import type { ToolSet } from '../../types/command';
 import type { Container } from '../../types/machine';
 
@@ -34,12 +35,8 @@ export function processEnvironment(
       environment[name] = value;
     }
   }
-  environment['HOME'] ??= homeOf(user);
+  environment['HOME'] ??= findUser(container, user)?.home ?? '/';
   return environment;
-}
-
-function homeOf(user: string): string {
-  return user === '' || user === 'root' || user === '0' ? '/root' : '/';
 }
 
 /** BusyBox answers in Alpine and BusyBox images, GNU in Debian and Ubuntu ones. */

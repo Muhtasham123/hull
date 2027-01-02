@@ -15,7 +15,9 @@ import type { FileDestination, Routing } from '../../shell/output-routing';
 import type { ListItem, SimpleCommand } from '../../shell/parser';
 import { writeRedirectedFile } from '../../shell/redirected-file';
 import type { Word } from '../../shell/tokenizer';
-import type { ShellCommand, ShellCommandContext } from '../../types/command';
+import { findUser, groupsOf } from '../../behaviours/users';
+import type { Group, User } from '../../behaviours/users';
+import type { ShellCommand, ShellCommandContext, ToolSet } from '../../types/command';
 import type { MachineEvent } from '../../types/events';
 import type { Container, Machine } from '../../types/machine';
 import type { CommandPlan, OutputLine } from '../../types/plan';
@@ -149,14 +151,6 @@ const SHARED_PROGRAMS: readonly ShellCommand[] = [
   wcCommand,
   whoamiCommand,
 ];
-
-/** The output of "id", copied for each user and kind of image that was recorded. */
-const ID_OUTPUTS: Readonly<Record<string, string>> = {
-  'busybox root':
-    'uid=0(root) gid=0(root) groups=0(root),0(root),1(bin),2(daemon),3(sys),4(adm),6(disk),10(wheel),11(floppy),20(dialout),26(tape),27(video)',
-  'busybox nobody': 'uid=65534(nobody) gid=65534(nobody) groups=65534(nobody)',
-  'gnu root': 'uid=0(root) gid=0(root) groups=0(root)',
-};
 
 /** The programs a shell in the container can run, for Tab completion. */
 export function listProgramNames(container: Container): string[] {
@@ -390,10 +384,21 @@ const IMAGE_PROGRAMS: Readonly<
 };
 
 /** They run files that the student wrote, in the images of Node.js, Python and Go. */
-const APP_PROGRAMS = new Set(['go', 'node', 'nodejs', 'npm', 'pip', 'pip3', 'python', 'python3']);
+const LANGUAGE_PROGRAMS = ['go', 'node', 'nodejs', 'npm', 'pip', 'pip3', 'python', 'python3'];
+/** Programs in src/engine/app-programs, which a page loads only when it needs them. */
+const APP_PROGRAMS = new Set([
+  ...LANGUAGE_PROGRAMS,
+  'addgroup',
+  'adduser',
+  'chmod',
+  'chown',
+  'groupadd',
+  'useradd',
+]);
 
-function isAppProgram(name: string): boolean {
-  return APP_PROGRAMS.has(name.split('/').pop() ?? '');
+/** The message of these names the line of the student's file, so a shell around them keeps it. */
+function runsStudentFiles(name: string): boolean {
+  return LANGUAGE_PROGRAMS.includes(name.split('/').pop() ?? '');
 }
 
 // bash is missing from BusyBox images, even when it is only asked to run one command.
@@ -416,7 +421,7 @@ function planOther(
   if (isMissingFromImage(name, context)) {
     return { kind: 'not-found', program: name };
   }
-  if (isAppProgram(name) && isInImage(context.container, name)) {
+  if (APP_PROGRAMS.has(name) && isInImage(context.container, name)) {
     return needEngineData('app-programs').plan(name, argumentsAfter, context);
   }
   const planImageProgram = IMAGE_PROGRAMS[name];
@@ -460,7 +465,7 @@ export function createShellContext(context: ProgramContext): ShellCommandContext
     runsShellLine: shell?.runsLine ?? false,
     currentDirectory: directory,
     homeDirectory: env['HOME'] ?? '/root',
-    user: context.user === '' ? 'root' : context.user,
+    user: nameOfUser(context),
     hostname: container.hostname,
     env,
     shellVariables: shell?.unexported ?? {},
@@ -474,6 +479,11 @@ export function createShellContext(context: ProgramContext): ShellCommandContext
       return result.kind === 'ran' ? result.plan : new PlanBuilder(nextMachine).fail('', 127);
     },
   };
+}
+
+/** "docker run -u 1000" runs as the user with that number, when there is one. */
+function nameOfUser({ container, user }: ProgramContext): string {
+  return findUser(container, user)?.name ?? user;
 }
 
 function ranWith(context: ShellCommandContext, output: ShellOutput, exitCode: number) {
@@ -527,14 +537,33 @@ function listVariables(
   return ranWith(context, output, 0);
 }
 
-function planId(words: readonly string[], shellContext: ShellCommandContext): ProgramPlan {
-  const text = ID_OUTPUTS[`${shellContext.tools} ${shellContext.user}`];
-  if (words.length > 0 || text === undefined) {
+/** "id" and "id NAME", from /etc/passwd and /etc/group. */
+function planId(
+  words: readonly string[],
+  shellContext: ShellCommandContext,
+  { container }: ProgramContext,
+): ProgramPlan {
+  const [typed = shellContext.user] = words;
+  const user = findUser(container, typed);
+  if (words.length > 1 || typed.startsWith('-') || user === null) {
     return { kind: 'unsupported', what: ['id', ...words].join(' ') };
   }
   const output = new ShellOutput();
-  output.out(`${text}\n`);
+  output.out(`${describeIds(user, groupsOf(container), shellContext.tools)}\n`);
   return ranWith(shellContext, output, 0);
+}
+
+function describeIds(user: User, groups: readonly Group[], tools: ToolSet): string {
+  const withName = (id: number, name: string | undefined) =>
+    name === undefined ? String(id) : `${String(id)}(${name})`;
+  const own = withName(user.gid, groups.find(({ gid }) => gid === user.gid)?.name);
+  const joined = groups
+    .filter(({ members }) => members.includes(user.name))
+    .map(({ gid, name }) => withName(gid, name));
+  // BusyBox names the own group again when the user is listed in it.
+  const all = tools === 'busybox' ? [own, ...joined] : [...new Set([own, ...joined])];
+  const name = /^\d+$/.test(user.name) ? undefined : user.name;
+  return `uid=${withName(user.uid, name)} gid=${own} groups=${all.join(',')}`;
 }
 
 function planSleep(words: readonly string[], context: ShellCommandContext): ProgramPlan {
@@ -1054,7 +1083,7 @@ function runOneCommand(
 ): string | null {
   const result = planShellCommand(name, words, context, run, isLast);
   if (result.kind === 'unsupported') {
-    run.unsupportedPart = isAppProgram(words[0] ?? '') ? result.what : null;
+    run.unsupportedPart = runsStudentFiles(words[0] ?? '') ? result.what : null;
     return result.what;
   }
   if (result.kind !== 'ran') {
