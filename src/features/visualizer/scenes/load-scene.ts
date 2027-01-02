@@ -1,5 +1,5 @@
 import type { SceneId } from '../visualizer-types';
-import type { Scene } from './build-scene';
+import type { Scene } from './draw-scene';
 
 /*
  * A scene is loaded when a page opens with it or when its tab is pressed, because a lesson
@@ -10,6 +10,7 @@ import type { Scene } from './build-scene';
 const SCENE_LOADERS: Readonly<Record<SceneId, () => Promise<Scene>>> = {
   overview: async () => (await import('./overview-scene')).OVERVIEW_SCENE,
   network: async () => (await import('./network-scene')).NETWORK_SCENE,
+  build: async () => (await import('./build-scene')).BUILD_SCENE,
   layers: async () => (await import('./layers-scene')).LAYERS_SCENE,
   kernel: async () => (await import('./kernel-scene')).KERNEL_SCENE,
 };

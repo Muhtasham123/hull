@@ -1,7 +1,7 @@
 import { listListeningPorts } from '@/engine';
 import type { Container, Machine, Network, PublishedPort } from '@/engine';
 import type { Box, MoreMarker, SceneEdge, SceneGraph, SceneNode } from '../visualizer-types';
-import type { FullFocus, Scene } from './build-scene';
+import type { FullFocus, Scene } from './draw-scene';
 import { describeStatus, listOpenPorts } from './describe-container';
 import {
   CLIENT_ID,

@@ -58,7 +58,11 @@ export const NodeView = memo(function NodeView({
       <DrawnPath
         path={outlinePath(node)}
         strokeWidth={isThinPlate(node) ? THIN_OUTLINE_WIDTH : OUTLINE_WIDTH}
-        className={OUTLINE_CLASS[node.kind]}
+        className={
+          node.kind === 'instruction' && node.tone === 'error'
+            ? 'stroke-error'
+            : OUTLINE_CLASS[node.kind]
+        }
         appear={appear}
       />
     </g>

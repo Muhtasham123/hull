@@ -22,6 +22,8 @@ export const OUTLINE_CLASS: Readonly<Record<NodeKind, string>> = {
   kernel: 'stroke-muted',
   'host-folder': 'stroke-line-strong',
   'cluster-node': 'stroke-line-strong',
+  instruction: 'stroke-line-strong',
+  stage: 'stroke-line',
 };
 
 /** The same colors for what is filled: plates, and the bar of a download. */
@@ -42,6 +44,8 @@ export const SOLID_CLASS: Readonly<Record<NodeKind, string>> = {
   kernel: 'fill-muted',
   'host-folder': 'fill-line-strong',
   'cluster-node': 'fill-line-strong',
+  instruction: 'fill-line-strong',
+  stage: 'fill-line',
 };
 
 export const STRIP_CLASS: Readonly<Record<StatusTone, string>> = {

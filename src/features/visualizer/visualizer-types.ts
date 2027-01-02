@@ -4,7 +4,7 @@
  */
 
 /** The scenes that are built. A later phase adds its scene here. */
-export const BUILT_SCENES = ['overview', 'network', 'layers', 'kernel'] as const;
+export const BUILT_SCENES = ['overview', 'network', 'build', 'layers', 'kernel'] as const;
 export type SceneId = (typeof BUILT_SCENES)[number];
 
 export type NodeKind =
@@ -23,6 +23,9 @@ export type NodeKind =
   | 'process'
   | 'memory'
   | 'kernel'
+  /** A line of a Dockerfile. */
+  | 'instruction'
+  | 'stage'
   | 'cluster-node';
 
 /** The color of the status strip. The word next to it says the same. */

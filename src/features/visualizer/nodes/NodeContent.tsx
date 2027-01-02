@@ -35,7 +35,7 @@ export function NodeContent({ node }: { node: SceneNode }) {
             key={text.role}
             text={text.text}
             box={text}
-            colorClass={text.role === 'label' ? labelColor(node) : 'fill-muted'}
+            colorClass={text.role === 'label' ? labelColor(node) : factColor(node)}
           />
         ))}
     </g>
@@ -88,6 +88,11 @@ function labelColor(node: SceneNode): string {
   return node.kind === 'internet' ? 'fill-muted' : 'fill-text';
 }
 
+/** A failed line says so in words too. */
+function factColor(node: SceneNode): string {
+  return node.kind === 'instruction' && node.tone === 'error' ? 'fill-error' : 'fill-muted';
+}
+
 type MarkKind = 'none' | 'plate' | 'row-icon' | 'top-icon' | 'image';
 
 const MARK_BY_KIND: Readonly<Record<NodeKind, MarkKind>> = {
@@ -108,6 +113,9 @@ const MARK_BY_KIND: Readonly<Record<NodeKind, MarkKind>> = {
   memory: 'none',
   kernel: 'row-icon',
   'cluster-node': 'top-icon',
+  // A line needs its room for the words.
+  instruction: 'none',
+  stage: 'row-icon',
 };
 
 /** The icon of an object, and for an image one plate for each of its layers. */
@@ -187,14 +195,15 @@ function ImagePlates({ node }: { node: SceneNode }) {
 
 /**
  * How strong the color of a layer is: weak while it was only downloaded, strong once it is
- * unpacked. A plate with words on it stays dark enough to read them.
+ * unpacked. A layer from the build cache is weak too: nothing was done for it. A plate with
+ * words on it stays dark enough to read them.
  */
 export function layerFillOpacity(node: SceneNode): number {
-  const isDownloadedOnly = node.status === 'downloaded';
+  const isWeak = node.status === 'downloaded' || node.status === 'cached';
   if (isThinPlate(node)) {
-    return isDownloadedOnly ? 0.45 : 1;
+    return isWeak ? 0.45 : 1;
   }
-  return isDownloadedOnly ? 0.1 : 0.26;
+  return isWeak ? 0.1 : 0.26;
 }
 
 export function isThinPlate(node: SceneNode): boolean {

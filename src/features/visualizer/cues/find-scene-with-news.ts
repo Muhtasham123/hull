@@ -14,6 +14,8 @@ export const DRAWN_KINDS: Readonly<Record<SceneId, readonly string[]>> = {
     ...['network', 'volume', 'plug', 'port'],
   ],
   network: ['client', 'container', 'network', 'plug', 'door', 'door-line', 'inside-port'],
+  // Its layers are also in other pictures, but only here they stand beside their lines.
+  build: ['instruction'],
   layers: ['container', 'image', 'layer'],
   kernel: ['kernel', 'container', 'process', 'memory'],
 };

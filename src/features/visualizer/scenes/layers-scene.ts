@@ -1,7 +1,7 @@
 import { formatDecimalSize } from '@/engine';
 import type { Container, Image, ImageLayer, Machine } from '@/engine';
 import type { Box, MoreMarker, SceneEdge, SceneGraph, SceneNode } from '../visualizer-types';
-import type { FullFocus, Scene } from './build-scene';
+import type { FullFocus, Scene } from './draw-scene';
 import { describeChanges, describeStatus } from './describe-container';
 import { imageTile, NO_NAME } from './image-tile';
 import type { IncomingImage, IncomingLayer } from './incoming-image';

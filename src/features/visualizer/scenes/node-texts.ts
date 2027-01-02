@@ -50,7 +50,7 @@ const TEXTS_BY_KIND: Readonly<Record<NodeKind, (node: SceneNode) => NodeText[]>>
     ]);
   },
   // A plate of the Overview is too thin for words. The Layers scene has them.
-  layer: (node) => (node.height < TEXT_SIZE ? [] : oneRow(node, node.detail ?? node.status)),
+  layer: (node) => (node.height < TEXT_SIZE ? [] : oneRow(node, factOfLayer(node))),
   network: (node) => oneRow(node, node.detail, ROW_ICON_SIZE + PADDING),
   door: (node) => oneRow(node, null, ROW_ICON_SIZE + PADDING),
   port: (node) => oneRow(node, node.detail),
@@ -64,7 +64,23 @@ const TEXTS_BY_KIND: Readonly<Record<NodeKind, (node: SceneNode) => NodeText[]>>
   memory: (node) => oneRow(node, node.detail),
   kernel: (node) => oneRow(node, node.detail, ROW_ICON_SIZE + PADDING),
   'cluster-node': nameAtBottom,
+  instruction: (node) => oneRow(node, factOfInstruction(node)),
+  stage: (node) => oneRow(node, node.detail, ROW_ICON_SIZE + PADDING),
 };
+
+/** A layer from the build cache has that as its name already. */
+function factOfLayer({ detail, status }: SceneNode): string | null {
+  return detail ?? (status === 'cached' ? null : status);
+}
+
+/** What has no layer beside it says why, when there is room. Everything else is seen. */
+const WORDS_ON_A_LINE = new Set(['no layer', 'not done', 'working']);
+const WIDE_LINE = 500;
+
+function factOfInstruction({ status, tone, width }: SceneNode): string | null {
+  const isShown = tone === 'error' || (width > WIDE_LINE && WORDS_ON_A_LINE.has(status ?? ''));
+  return isShown ? status : null;
+}
 
 export function listNodeTexts(node: SceneNode): NodeText[] {
   return TEXTS_BY_KIND[node.kind](node);

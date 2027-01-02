@@ -3,7 +3,7 @@ import { describeObject } from '../inspector/describe-object';
 import { findContainer, machineWithContainers } from '../testing/make-machines';
 import { LinePlayer, machineAfter } from '../testing/play-lines';
 import type { SceneGraph, SceneNode } from '../visualizer-types';
-import { buildScene } from './build-scene';
+import { buildScene } from './draw-scene';
 import { KERNEL_SCENE } from './kernel-scene';
 import { listNodeTexts } from './node-texts';
 

@@ -1,4 +1,5 @@
 import type { Image, ImageLayer, Machine, BuildCacheEntry } from '../types/machine';
+import type { MachineEvent } from '../types/events';
 import { createBuildId, createId } from '../format/id';
 import { BuildProblem } from './build-problem';
 import { createStepKey, describeFiles } from './cache-key';
@@ -129,7 +130,7 @@ export class StepRunner {
       title: `Use the cache: ${step.name}`,
       narration:
         'Nothing changed in this step or above it, so Docker takes the layer from its cache.',
-      events: [traceOf(step, entry.layer?.digest ?? null, true)],
+      events: [traceOf(step, entry.layer, true)],
       results: [{ type: 'build-cache.stored', entry: { ...entry, ...used } }],
     });
   }
@@ -212,7 +213,7 @@ export class StepRunner {
   ): Vertex {
     return createVertex({
       ...input,
-      events: [traceOf(step, entry.layer?.digest ?? null, false)],
+      events: [traceOf(step, entry.layer, false)],
       results: [{ type: 'build-cache.stored', entry }],
     });
   }
@@ -294,6 +295,13 @@ function contentOf(files: BuildCacheEntry['files'], layerBytes: number): EntryCo
   };
 }
 
-function traceOf(step: FileStep, layerDigest: string | null, isCached: boolean) {
-  return { type: 'trace.build-step' as const, instruction: step.name, layerDigest, isCached };
+function traceOf(step: FileStep, layer: ImageLayer | null, isCached: boolean): MachineEvent {
+  return {
+    type: 'trace.build-step',
+    instruction: step.name,
+    line: step.instruction.startLine,
+    layerDigest: layer?.digest ?? null,
+    sizeBytes: layer?.sizeBytes ?? 0,
+    isCached,
+  };
 }

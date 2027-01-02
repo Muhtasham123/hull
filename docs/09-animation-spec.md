@@ -157,7 +157,10 @@ Payload shapes: a request is a small arrow, a layer is a flat plate, a packet is
 | `trace.layer-extract` | `highlight` the layer |
 | `trace.layer-upload` | `travel` layer, image to registry. If it already exists: `highlight` the registry instead |
 | `trace.build-context-sent` | `travel` file, client to daemon, labelled with the size |
-| `trace.build-step` | `highlight` the instruction. Cached: tone `success` and no movement. This contrast is the lesson. |
+| `trace.build-planned` | None: the Build scene shows the lines of the Dockerfile |
+| `trace.build-step` | `highlight` the instruction. New: `fill` its layer until the step ends. Cached: `highlight` both with tone `success`, and no movement. This contrast is the lesson. |
+| `trace.build-failed` | `highlight` the line, tone `error` |
+| `trace.editor-opened` | None |
 | `trace.namespaces-created` | `highlight` container. The full Kernel scene (phase 9): one box per namespace appears |
 | `trace.cgroup-created` | None. The memory bar appears with the container. The full Kernel scene (phase 9): a gauge for the CPU appears |
 | `trace.filesystem-mounted` | `highlight` image, then container |
@@ -187,7 +190,7 @@ All scenes use a drawing area of 1200 by 720 units that scales to the panel.
 |---|---|---|
 | **Overview** | Client on the left. The Docker host in the middle: daemon, images, containers, networks and volumes. Registry on the right. | 1 to 3, playground |
 | **Layers** | One image as a stack with sizes, and with all of its names. Its containers show a thin writable layer on top. The other images are at the right. | 2, 3, 5 |
-| **Build** | Dockerfile lines on the left, resulting layers on the right, cache marks between them. One column per stage. | 4 |
+| **Build** | Dockerfile lines on the left, and beside each one the layer it makes, marked `CACHED` or new. One column per stage. | 4 |
 | **Storage** | Containers above; volumes, bind-mounted folders and tmpfs below | 5 |
 | **Network** | Networks as horizontal rails, containers plugged in with their IP addresses, host ports on the left edge | 3, 6 |
 | **Registry** | Local images, repositories and tags, with shared layers | 7 |
@@ -204,6 +207,15 @@ All scenes use a drawing area of 1200 by 720 units that scales to the panel.
 - The other images are at the right, each in the place it has in the Overview. The place of the image in the frame stays empty. More than four images collapse.
 - A layer that another image has too says "shared", and a line leads from the lowest layer to each image that has it. Images share layers from the bottom up, so one line is enough for each.
 - During a pull each layer lies at its final height from the start. A layer that is on the computer already says "already here" and keeps its line. The order comes from the `image.added` event at the end of the plan.
+
+### The Build scene
+
+- The lines stand under each other in the order of the file, without comments. Beside a line that makes a layer stands the layer: `CACHED`, or `new layer` with its size. `FROM` brings the layers of the base image. A line that only changes settings, such as `CMD`, says "no layer".
+- A cached layer is nearly empty and nothing moves. A new one fills from left to right while its step runs, and is strong in color after. The words say the same, so the difference is there without color and with reduced motion.
+- A line that stops the build says `FAILED`, and the lines after it "not done". A file that Docker cannot read shows its lines too, with the mark on the wrong one.
+- One column for each stage, up to three. The last stages that are used come first, and the rest collapse. A stage that the result does not use says "not used". In narrow columns the plates say less, and the inspector has the rest.
+- More than 15 lines collapse into "+4 lines". The line that is worked on, or that failed, is always in the picture.
+- The machine has no record of a build. The picture comes from the events of the steps (`scenes/build-progress.ts`) and stays until the next build, also while other commands run. After a reload it is empty until the next build.
 
 ### The Network scene, simple version
 

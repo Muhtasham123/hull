@@ -1,6 +1,6 @@
 // @vitest-environment node
 import type { ExecutionStep } from '@/engine';
-import { buildScene, NO_FOCUS } from '../scenes/build-scene';
+import { buildScene, NO_FOCUS } from '../scenes/draw-scene';
 import { OVERVIEW_SCENE } from '../scenes/overview-scene';
 import { findIncomingImage } from '../scenes/incoming-image';
 import { NO_SLOTS, updateSlots } from '../scenes/slots';

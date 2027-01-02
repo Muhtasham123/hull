@@ -1,7 +1,7 @@
 import { HOST_KERNEL, listLastingProcesses } from '@/engine';
 import type { Container, Machine } from '@/engine';
 import type { Box, MoreMarker, SceneGraph, SceneNode } from '../visualizer-types';
-import type { FullFocus, Scene } from './build-scene';
+import type { FullFocus, Scene } from './draw-scene';
 import { describeStatus } from './describe-container';
 import { buildMemoryBar, hasMemoryLimit } from './memory-bar';
 import {

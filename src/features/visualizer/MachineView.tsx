@@ -15,6 +15,7 @@ const SCENES: readonly { value: SceneId; label: string }[] = [
   { value: 'overview', label: 'Overview' },
   { value: 'network', label: 'Network' },
   { value: 'layers', label: 'Layers' },
+  { value: 'build', label: 'Build' },
   { value: 'kernel', label: 'Kernel' },
 ];
 
@@ -31,8 +32,8 @@ export function SceneTabs({ onOpen }: SceneTabsProps) {
     news: scene.value === sceneWithNews ? 'shows what just happened' : undefined,
   }));
   return (
-    // Four tabs fit a page of 320 pixels only when they stand closer together.
-    <div className="max-sm:-ml-2 max-sm:[&_button]:px-2">
+    // On a phone five tabs stand closer together, and on the smallest ones they scroll.
+    <div className="min-w-0 max-sm:-ml-2 max-sm:overflow-x-auto max-sm:[&_button]:px-2">
       <ChoiceGroup name="Scene" choices={choices} value={sceneId} onChoose={onOpen} />
     </div>
   );
@@ -95,7 +96,9 @@ function useScrollToNews(roomRef: RefObject<HTMLDivElement | null>, graph: Scene
 }
 
 function isEmpty({ nodes }: SceneGraph): boolean {
-  return nodes.every(({ kind }) => !['image', 'layer', 'container', 'volume'].includes(kind));
+  return nodes.every(
+    ({ kind }) => !['image', 'layer', 'container', 'volume', 'stage'].includes(kind),
+  );
 }
 
 function EmptyNote({ sceneId }: { sceneId: SceneId }) {
@@ -108,7 +111,9 @@ function EmptyNote({ sceneId }: { sceneId: SceneId }) {
         sceneId === 'network' ? 'left-[36%] sm:right-[19%]' : 'left-[17%] sm:right-[4%]',
       )}
     >
-      Nothing here yet. Run a command in the shell, and watch here what it does.
+      {sceneId === 'build'
+        ? 'No build yet. Run docker build in the shell, and watch here what each line of the Dockerfile makes.'
+        : 'Nothing here yet. Run a command in the shell, and watch here what it does.'}
     </p>
   );
 }

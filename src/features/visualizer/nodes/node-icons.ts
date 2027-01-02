@@ -5,6 +5,7 @@ import {
   Database,
   DoorOpen,
   EthernetPort,
+  FileText,
   Folder,
   Globe,
   Layers,
@@ -13,6 +14,7 @@ import {
   Network,
   Server,
   ServerCog,
+  TextCursorInput,
   Warehouse,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -36,4 +38,6 @@ export const NODE_ICONS: Readonly<Record<NodeKind, LucideIcon>> = {
   memory: MemoryStick,
   kernel: Cpu,
   'cluster-node': Server,
+  instruction: TextCursorInput,
+  stage: FileText,
 };

@@ -247,7 +247,9 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     case 'trace.layer-extract':
     case 'trace.layer-upload':
     case 'trace.build-context-sent':
+    case 'trace.build-planned':
     case 'trace.build-step':
+    case 'trace.build-failed':
     case 'trace.namespaces-created':
     case 'trace.cgroup-created':
     case 'trace.filesystem-mounted':

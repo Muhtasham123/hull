@@ -51,7 +51,14 @@ export type {
   Question,
 } from './types/plan';
 export type { PassedTime } from './plan/plan-while-attached';
-export type { MachineEvent, PacketEnd, StateEvent, TraceEvent } from './types/events';
+export type {
+  BuildOutlineLine,
+  BuildOutlineStage,
+  MachineEvent,
+  PacketEnd,
+  StateEvent,
+  TraceEvent,
+} from './types/events';
 export type {
   BehaviourId,
   BuildCacheEntry,

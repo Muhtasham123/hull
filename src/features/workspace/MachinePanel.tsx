@@ -23,7 +23,7 @@ export function MachinePanel({ inspector, openScene, selectObject }: MachinePane
   const viewRef = useRef<HTMLDivElement>(null);
   const machine = useWorkspaceStore(selectShownMachine);
   const selectedId = useMachineViewStore((state) => state.selectedId);
-  const markers = useMachineViewStore((state) => state.graph.markers);
+  const { nodes, markers } = useMachineViewStore((state) => state.graph);
   useViewKeys(viewRef);
   useKeptFocus(viewRef);
 
@@ -31,6 +31,7 @@ export function MachinePanel({ inspector, openScene, selectObject }: MachinePane
     <Inspector
       machine={machine}
       selectedId={selectedId}
+      nodes={nodes}
       markers={markers}
       onSelect={selectObject}
     />

@@ -21,6 +21,8 @@ export const KIND_NAMES: Readonly<Record<NodeKind, string>> = {
   memory: 'bar for',
   kernel: 'core of the system',
   'cluster-node': 'computer',
+  instruction: 'line',
+  stage: 'stage',
 };
 
 export interface ObjectListProps {

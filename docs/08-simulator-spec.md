@@ -577,7 +577,20 @@ export type TraceEvent =
   | { type: 'trace.layer-extract'; digest: string }
   | { type: 'trace.layer-upload'; host: string; digest: string; alreadyExists: boolean }
   | { type: 'trace.build-context-sent'; fileCount: number; sizeBytes: number }
-  | { type: 'trace.build-step'; instruction: string; layerDigest: string | null; isCached: boolean }
+  /** The Dockerfile was read: the Build scene shows its lines from now on. */
+  | { type: 'trace.build-planned'; stages: readonly BuildOutlineStage[] }
+  | {
+      type: 'trace.build-step';
+      instruction: string;
+      /** Where the instruction starts in the Dockerfile. The first line is 1. */
+      line: number;
+      layerDigest: string | null;
+      /** The size of that layer. 0 without one. */
+      sizeBytes: number;
+      isCached: boolean;
+    }
+  /** The build stops. The line is null when the mistake is not in one line. */
+  | { type: 'trace.build-failed'; line: number | null }
   | { type: 'trace.namespaces-created'; containerId: string; namespaces: string[] }
   | { type: 'trace.cgroup-created'; containerId: string }
   | { type: 'trace.filesystem-mounted'; containerId: string; layerCount: number }
@@ -595,6 +608,22 @@ export type TraceEvent =
       /** The published port of the student's computer that it goes through, if any. */
       throughPort: number | null;
     };
+
+/** One stage of a Dockerfile, for the machine view. */
+export interface BuildOutlineStage {
+  /** Null for a stage without "AS name". */
+  name: string | null;
+  /** False when the result does not use the stage, so the build leaves it out. */
+  isNeeded: boolean;
+  lines: readonly BuildOutlineLine[];
+}
+
+export interface BuildOutlineLine {
+  line: number;
+  text: string;
+  /** What the line adds: the layers of a base image, one layer, or only a setting. */
+  makes: 'base' | 'layer' | 'nothing';
+}
 
 export type PacketEnd =
   { kind: 'host' } | { kind: 'internet' } | { kind: 'container'; containerId: string };
@@ -968,7 +997,9 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     case 'trace.layer-extract':
     case 'trace.layer-upload':
     case 'trace.build-context-sent':
+    case 'trace.build-planned':
     case 'trace.build-step':
+    case 'trace.build-failed':
     case 'trace.namespaces-created':
     case 'trace.cgroup-created':
     case 'trace.filesystem-mounted':
@@ -1509,7 +1540,7 @@ Failure points: name in use before step 4 (exit 125); port in use after step 4, 
 
 ### `docker build -t app .`
 
-1. `trace.api-request`. 2. The Dockerfile, the base images and `.dockerignore` are read. 3. `trace.build-context-sent`, minus files matched by `.dockerignore`. 4. Per instruction: `trace.build-step`, then `build-cache.stored`. A base image that is not here is downloaded for the build alone, with the events of a pull. 5. `image.added` and `image.tagged`. If the tag was on another image, that one becomes dangling.
+1. `trace.api-request`, and `trace.build-planned` with the lines of each stage. 2. The Dockerfile, the base images and `.dockerignore` are read. 3. `trace.build-context-sent`, minus files matched by `.dockerignore`. 4. Per instruction: `trace.build-step`, then `build-cache.stored`. A base image that is not here is downloaded for the build alone, with the events of a pull. 5. `image.added` and `image.tagged`. An older image that has no other name is removed (section 10). When the build stops, `trace.build-failed` names the line.
 
 ### `docker stop web`
 

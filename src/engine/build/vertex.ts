@@ -58,6 +58,8 @@ export interface BuildScript {
   excerpt: string[];
   /** Null when the build worked. */
   error: string | null;
+  /** The line of the Dockerfile that stopped the build, if it was one. */
+  failedLine: number | null;
   /** The ID of the new image, and null when the build failed. */
   imageId: string | null;
 }

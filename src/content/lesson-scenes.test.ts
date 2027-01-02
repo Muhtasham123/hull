@@ -1,4 +1,4 @@
-import { buildScene, NO_FOCUS } from '@/features/visualizer/scenes/build-scene';
+import { buildScene, NO_FOCUS } from '@/features/visualizer/scenes/draw-scene';
 import { containerNodeId } from '@/features/visualizer/scenes/object-ids';
 import { loadScene } from '@/features/visualizer/scenes/load-scene';
 import type { SceneId, SceneGraph, SceneNode } from '@/features/visualizer/visualizer-types';

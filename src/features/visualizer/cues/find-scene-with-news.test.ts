@@ -1,6 +1,7 @@
 // @vitest-environment node
 import type { MachineEvent } from '@/engine';
-import { buildScene } from '../scenes/build-scene';
+import { findBuildProgress } from '../scenes/build-progress';
+import { buildScene, NO_FOCUS } from '../scenes/draw-scene';
 import { loadScene } from '../scenes/load-scene';
 import { addVolumes } from '../testing/make-machines';
 import { LinePlayer, machineAfter } from '../testing/play-lines';
@@ -14,7 +15,11 @@ function eventsOf(line: string): MachineEvent[] {
 describe('findSceneWithNews', () => {
   it.each(BUILT_SCENES)('knows what the %s scene draws', async (sceneId) => {
     const machine = addVolumes(machineAfter('docker run -d -p 8080:80 --memory 64m nginx'), 'data');
-    const { nodes, edges } = buildScene(machine, await loadScene(sceneId));
+    const player = new LinePlayer();
+    player.play("echo 'FROM alpine' > Dockerfile");
+    const { steps } = player.play('docker build .').plan;
+    const build = findBuildProgress(steps, steps.length);
+    const { nodes, edges } = buildScene(machine, await loadScene(sceneId), { ...NO_FOCUS, build });
     const drawn = new Set([...nodes, ...edges].map(({ id }) => kindOfId(id)));
 
     expect(DRAWN_KINDS[sceneId].filter((kind) => !drawn.has(kind) && kind !== 'layer')).toEqual([]);

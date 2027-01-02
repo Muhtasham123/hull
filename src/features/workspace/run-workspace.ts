@@ -4,7 +4,7 @@ import { playPlans, runClock } from '@/features/playback/play-plans';
 import { followPlayback } from '@/features/visualizer/follow-playback';
 import type { PlaybackFollower } from '@/features/visualizer/follow-playback';
 import { prefersReducedMotion } from '@/features/visualizer/reduced-motion';
-import type { Scene } from '@/features/visualizer/scenes/build-scene';
+import type { Scene } from '@/features/visualizer/scenes/draw-scene';
 import type { LabDefinition } from '@/labs/lab-types';
 import { keepSaved } from './open-workspace';
 import type { WorkspacePurpose } from './open-workspace';

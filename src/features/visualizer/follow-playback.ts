@@ -7,8 +7,9 @@ import { resolveMotions } from './cues/resolve-motions';
 import type { Motion } from './cues/resolve-motions';
 import { reduceMotion, scheduleStep } from './cues/schedule-cues';
 import { useMachineViewStore } from './machine-view-store';
-import { buildScene } from './scenes/build-scene';
-import type { Scene } from './scenes/build-scene';
+import { BuildHistory } from './scenes/build-history';
+import { buildScene } from './scenes/draw-scene';
+import type { Scene } from './scenes/draw-scene';
 import { findImageOfEvents, findImageOfObject } from './scenes/image-in-focus';
 import { findIncomingImage } from './scenes/incoming-image';
 import { loadScene } from './scenes/load-scene';
@@ -89,6 +90,7 @@ class PictureKeeper {
   private wantedSceneId: SceneId;
   private seen: Seen | null = null;
   private readonly slots = new SlotHistory();
+  private readonly builds = new BuildHistory();
   private imageInFocus: string | null = null;
   private motionCount = 0;
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
@@ -118,6 +120,7 @@ class PictureKeeper {
       this.startOver();
     }
     this.slots.follow(state);
+    this.builds.follow(state);
     const happening = findHappening(state, seen);
     // A jump to the end of a command has no motions, but the picture is about its image too.
     const newEvents = happening?.events ?? listNewSteps(state, seen).flatMap((step) => step.events);
@@ -158,6 +161,7 @@ class PictureKeeper {
 
   private startOver(): void {
     this.slots.clear();
+    this.builds.clear();
     this.imageInFocus = null;
     useMachineViewStore.setState({ selectedId: null, sceneWithNews: null });
   }
@@ -236,6 +240,7 @@ class PictureKeeper {
       slots: this.slots.shownBy(state),
       imageId: this.imageInFocus,
       incoming: findIncomingImage(state.currentPlan?.steps ?? [], countShownSteps(state)),
+      build: this.builds.shownAt(countShownSteps(state)),
     });
   }
 }

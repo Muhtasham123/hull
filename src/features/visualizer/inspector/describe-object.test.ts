@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { buildScene } from '../scenes/build-scene';
+import { buildScene } from '../scenes/draw-scene';
 import { loadScene } from '../scenes/load-scene';
 import { addVolumes, findContainer } from '../testing/make-machines';
 import { LinePlayer, machineAfter } from '../testing/play-lines';

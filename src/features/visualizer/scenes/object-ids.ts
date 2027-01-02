@@ -25,6 +25,20 @@ export function layerNodeId(digest: string): string {
   return `layer:${digest}`;
 }
 
+/** A line of a Dockerfile, by its number. */
+export function instructionNodeId(line: number): string {
+  return `instruction:${String(line)}`;
+}
+
+/** The layers that a FROM line brings. */
+export function baseNodeId(line: number): string {
+  return `base:${String(line)}`;
+}
+
+export function stageNodeId(index: number): string {
+  return `stage:${String(index)}`;
+}
+
 /** A process of a container, by its number inside the container. */
 export function processNodeId(containerId: string, pid: number): string {
   return `process:${containerId}:${String(pid)}`;

@@ -8,6 +8,7 @@ import {
   doorNodeId,
   imageNodeId,
   insidePortNodeId,
+  instructionNodeId,
   INTERNET_ID,
   layerNodeId,
   memoryNodeId,
@@ -58,11 +59,20 @@ const CUE_TABLE: CueTable = {
   'trace.build-context-sent': (event) => [
     travel(CLIENT_ID, DAEMON_ID, 'file', formatDecimalSize(event.sizeBytes)),
   ],
+  'trace.build-planned': noMotion,
   // A cached step does not move anything. That contrast is what the lesson shows.
-  'trace.build-step': (event) =>
-    event.layerDigest === null
-      ? []
-      : [highlight(layerNodeId(event.layerDigest), event.isCached ? 'success' : 'accent')],
+  'trace.build-step': (event) => {
+    const line = instructionNodeId(event.line);
+    if (event.layerDigest === null) {
+      return [highlight(line)];
+    }
+    const layer = layerNodeId(event.layerDigest);
+    return event.isCached
+      ? [highlight(line, 'success'), highlight(layer, 'success')]
+      : [highlight(line), { kind: 'fill', nodeId: layer }];
+  },
+  'trace.build-failed': ({ line }) =>
+    line === null ? [] : [highlight(instructionNodeId(line), 'error')],
   'trace.namespaces-created': (event) => [highlight(containerNodeId(event.containerId))],
   // The gauge for the CPU comes with the full Kernel scene of phase 9.
   'trace.cgroup-created': noMotion,

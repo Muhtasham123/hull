@@ -7,7 +7,7 @@ import type {
   SceneGraph,
   SceneNode,
 } from '../visualizer-types';
-import type { FullFocus, Scene } from './build-scene';
+import type { FullFocus, Scene } from './draw-scene';
 import { describeStatus, formatPort, listOpenPorts } from './describe-container';
 import { imageTile, NO_NAME } from './image-tile';
 import type { IncomingImage } from './incoming-image';

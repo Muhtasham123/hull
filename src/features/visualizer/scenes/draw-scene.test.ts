@@ -9,7 +9,8 @@ import {
 import { LinePlayer, machineAfter } from '../testing/play-lines';
 import { BUILT_SCENES } from '../visualizer-types';
 import type { Box, SceneGraph, SceneNode } from '../visualizer-types';
-import { buildScene, NO_FOCUS } from './build-scene';
+import { findBuildProgress } from './build-progress';
+import { buildScene, NO_FOCUS } from './draw-scene';
 import { measureText, TEXT_SIZE } from './fit-text';
 import { COMPUTER_LABEL, HOST_LABEL, OWN_PROCESSES_LABEL, PACKET_CAPTION_BOX } from './host-frame';
 import { findIncomingImage } from './incoming-image';
@@ -70,6 +71,7 @@ function listTexts(graph: SceneGraph): (Box & { text: string })[] {
   const ownTexts = {
     overview: [HOST_LABEL],
     network: [COMPUTER_LABEL, { ...PACKET_CAPTION_BOX, text: 'the words of a packet' }],
+    build: [],
     layers: [],
     kernel: [OWN_PROCESSES_LABEL],
   };
@@ -123,7 +125,8 @@ describe.each(BUILT_SCENES)('the %s scene', async (sceneId) => {
       expect(plan.exitCode).toBe(0);
       for (const [index, machine] of snapshots.entries()) {
         const incoming = findIncomingImage(plan.steps, index);
-        const graph = buildScene(machine, scene, { ...NO_FOCUS, incoming });
+        const build = findBuildProgress(plan.steps, index);
+        const graph = buildScene(machine, scene, { ...NO_FOCUS, incoming, build });
         expect(findOverlaps(listTexts(graph))).toEqual([]);
       }
     }

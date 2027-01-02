@@ -2,6 +2,7 @@ import { planUnsupported } from '../commands/docker/errors';
 import { planImageNotSimulated } from '../commands/docker/image/missing-image';
 import { createLine, PlanBuilder } from '../plan/plan-builder';
 import type { CommandContext, ParsedCommand } from '../types/command';
+import type { MachineEvent } from '../types/events';
 import type { CommandPlan } from '../types/plan';
 import { BuildProblem } from './build-problem';
 import { readBuildRequest } from './build-request';
@@ -28,7 +29,7 @@ export function planBuild(parsed: ParsedCommand, context: CommandContext): Comma
   if (reading.kind === 'wrong') {
     const screen = reading.isBeforeBuild ? 'quiet' : readScreen(parsed);
     const nothing = { vertices: [], graphStart: 0, skippedSteps: 0, warnings: [], excerpt: [] };
-    const script = { ...nothing, error: reading.message, imageId: null };
+    const script = { ...nothing, error: reading.message, failedLine: null, imageId: null };
     return tellBuild(script, screen, context);
   }
   try {
@@ -84,13 +85,14 @@ function tellBuild(
   });
   const opening = script.vertices.length === 0 ? screen.begin() : [];
   const ending = [...opening, ...screen.end(builder.elapsedMs)];
-  const hasEnding = ending.length > 0 || waiting.length > 0;
+  const failure = eventsOfFailure(script);
+  const hasEnding = ending.length > 0 || waiting.length > 0 || failure.length > 0;
   if (hasEnding) {
     builder.addStep({
       title: script.error === null ? 'The image is ready' : 'The build stops',
       narration:
         script.error === null ? 'The image is on this computer now. Run it with docker run.' : null,
-      events: waiting,
+      events: [...waiting, ...failure],
       output: ending,
       durationMs: script.error === null ? END_MS : 0,
     });
@@ -102,6 +104,13 @@ function tellBuild(
     builder.addStep({ title: 'Print the ID', output: [createLine(script.imageId ?? '')] });
   }
   return builder.succeed();
+}
+
+/** Nothing to show when not even the Dockerfile was sent. */
+function eventsOfFailure({ error, vertices, failedLine }: BuildScript): MachineEvent[] {
+  return error === null || vertices.length === 0
+    ? []
+    : [{ type: 'trace.build-failed', line: failedLine }];
 }
 
 const CANCELED_ERROR = 'ERROR: failed to build: failed to solve: Canceled: context canceled';

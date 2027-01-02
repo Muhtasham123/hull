@@ -6,7 +6,7 @@ import { describeObject } from '../inspector/describe-object';
 import { machineWithContainers } from '../testing/make-machines';
 import { LinePlayer, machineAfter } from '../testing/play-lines';
 import type { SceneGraph, SceneNode } from '../visualizer-types';
-import { buildScene } from './build-scene';
+import { buildScene } from './draw-scene';
 import { COMPUTER_FRAME } from './host-frame';
 import { listNodeTexts } from './node-texts';
 import { NETWORK_SCENE } from './network-scene';

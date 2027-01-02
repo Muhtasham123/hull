@@ -1,18 +1,21 @@
 import { X } from 'lucide-react';
 import { IconButton } from '@/components/ui/IconButton';
 import type { Machine } from '@/engine';
-import type { MoreMarker } from '../visualizer-types';
+import type { MoreMarker, SceneNode } from '../visualizer-types';
+import { describeBuildPart } from './describe-build-part';
 import { describeObject } from './describe-object';
+import type { ObjectDetails } from './describe-object';
 
 export interface InspectorProps {
   machine: Machine;
   selectedId: string | null;
+  nodes: readonly SceneNode[];
   markers: readonly MoreMarker[];
   onSelect: (id: string | null) => void;
 }
 
 /** What the picture has no room for: all facts about the selected object. */
-export function Inspector({ machine, selectedId, markers, onSelect }: InspectorProps) {
+export function Inspector({ machine, selectedId, nodes, markers, onSelect }: InspectorProps) {
   const marker = markers.find(({ id }) => id === selectedId);
   if (marker !== undefined) {
     return <HiddenObjects marker={marker} onSelect={onSelect} />;
@@ -22,7 +25,7 @@ export function Inspector({ machine, selectedId, markers, onSelect }: InspectorP
       <p className="p-4 text-small text-muted">Select an object in the picture to inspect it.</p>
     );
   }
-  const details = describeObject(selectedId, machine);
+  const details = describeObject(selectedId, machine) ?? describeDrawn(selectedId, nodes, markers);
   if (details === null) {
     return (
       <p className="p-4 text-small text-muted">The selected object is not here at this step.</p>
@@ -54,6 +57,17 @@ export function Inspector({ machine, selectedId, markers, onSelect }: InspectorP
       </dl>
     </div>
   );
+}
+
+/** Something that only the picture knows, such as a line of a Dockerfile. */
+function describeDrawn(
+  id: string,
+  nodes: readonly SceneNode[],
+  markers: readonly MoreMarker[],
+): ObjectDetails | null {
+  const hidden = markers.flatMap(({ hiddenNodes }) => hiddenNodes);
+  const part = [...nodes, ...hidden].find((candidate) => candidate.id === id);
+  return part === undefined ? null : describeBuildPart(part);
 }
 
 /** The list that "+4 more" opens. */

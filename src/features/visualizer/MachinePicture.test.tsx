@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MachinePicture } from './MachinePicture';
 import { ObjectList } from './ObjectList';
-import { buildScene } from './scenes/build-scene';
+import { buildScene } from './scenes/draw-scene';
 import { KERNEL_SCENE } from './scenes/kernel-scene';
 import { LAYERS_SCENE } from './scenes/layers-scene';
 import { OVERVIEW_SCENE } from './scenes/overview-scene';

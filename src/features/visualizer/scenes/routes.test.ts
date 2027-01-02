@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { addVolumes, findContainer, machineWithContainers } from '../testing/make-machines';
 import type { SceneGraph, SceneNode } from '../visualizer-types';
-import { buildScene } from './build-scene';
+import { buildScene } from './draw-scene';
 import { TEXT_SIZE } from './fit-text';
 import { HOST_FRAME, HOST_LABEL } from './host-frame';
 import { listNodeTexts } from './node-texts';

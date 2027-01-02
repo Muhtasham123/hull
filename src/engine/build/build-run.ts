@@ -3,6 +3,7 @@ import type { Instruction, SourceRange } from '../dockerfile/instruction';
 import { parseDockerfile } from '../dockerfile/parse-dockerfile';
 import { printExcerpt } from '../dockerfile/source-excerpt';
 import { hostFileView } from '../files/file-view';
+import type { BuildOutlineStage } from '../types/events';
 import type { Machine } from '../types/machine';
 import { BaseLoader } from './base-loader';
 import { readContext, readText, viewOfContext } from './build-context';
@@ -13,6 +14,7 @@ import type { BuildRequest } from './build-request';
 import type { ConvertedStage, FileStep } from './stage-step';
 import { selectSources } from './copy-files';
 import type { CopySelection } from './copy-files';
+import { outlineOfStages, outlineOfText } from './build-outline';
 import { createExportVertex } from './export-vertex';
 import { createHistory, createImageOfStage } from './image-of-stage';
 import { SourceVertices } from './source-vertices';
@@ -54,6 +56,7 @@ class BuildRun {
   private stageList: StageList = { stages: [], globalArgs: {} };
   private graphStart = Number.POSITIVE_INFINITY;
   private dockerfile = '';
+  private outline: readonly BuildOutlineStage[] = [];
 
   constructor(
     private readonly request: BuildRequest,
@@ -84,6 +87,8 @@ class BuildRun {
     const { error, imageId, range, skippedSteps } = ending;
     const excerpt =
       range === null ? [] : printExcerpt(this.request.dockerfileName, this.dockerfile, range);
+    // The first line of the build sends the Dockerfile. From then on the scene can show it.
+    this.vertices[0]?.events.push({ type: 'trace.build-planned', stages: this.outline });
     return {
       vertices: this.vertices,
       graphStart: this.graphStart,
@@ -91,6 +96,7 @@ class BuildRun {
       warnings: this.warnings.toLines(),
       excerpt,
       error,
+      failedLine: range?.startLine ?? null,
       imageId,
     };
   }
@@ -101,6 +107,7 @@ class BuildRun {
     this.stageList = readStages(instructions, this.request.buildArgs, this.warnings);
     const target = findTarget(this.stageList.stages, this.request.target);
     const needed = listNeededStages(this.stageList.stages, target);
+    this.outline = outlineOfStages(instructions, this.stageList.stages, needed);
     const bases = new BaseLoader(this.stageList, this.machine, this.nowMs);
     bases.addMetadata(needed, this.sources, this.vertices);
     this.vertices.push(this.sources.ignoreFile(this.context.ignoreText));
@@ -125,6 +132,7 @@ class BuildRun {
       throw new BuildFailure(message, null);
     }
     this.dockerfile = text;
+    this.outline = outlineOfText(text);
     const reading = parseDockerfile(text);
     switch (reading.kind) {
       case 'read':

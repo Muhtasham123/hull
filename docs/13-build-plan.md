@@ -118,7 +118,7 @@ Every phase starts on a new branch from an up-to-date `main` and ends with a mer
 - [x] Cache keys, stages, `.dockerignore`, `RUN` recipes
 - [x] `build` and the other phase 5 commands
 - [x] Build cache in `system df` and `system prune`
-- [ ] Build scene
+- [x] Build scene
 - [x] Catalogue: `node`, `python`, `golang`
 - [ ] 8 lessons of module 4, journey 8
 
