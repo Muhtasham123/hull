@@ -27,6 +27,7 @@ These files are the ground truth for the simulated shell. They were recorded by 
 | [21-starts-loops-and-ports.md](21-starts-loops-and-ports.md) | Containers that cannot start, refused names, an endless loop with its logs, published ports the wrong way round, `curl` to a port where nothing listens |
 | [22-memory-settings-and-paths.md](22-memory-settings-and-paths.md) | Containers that run out of memory, nginx with a broken configuration, paths that are no program, `printenv`, redirection in `sh -c`, env files, a busy loop in `docker stats`, `docker cp` into a folder that does not exist |
 | [24-dockerfile-errors.md](24-dockerfile-errors.md) | Mistakes in a Dockerfile: unknown instructions, missing arguments, wrong options, missing images and files, and the warnings Docker prints under a build that works |
+| [27-language-images.md](27-language-images.md) | The images for Node.js, Python and Go: pulls, `inspect`, `history`, manifests, files, every command, shells, and `apk add curl` in them |
 
 ## Oddities to know before copying
 

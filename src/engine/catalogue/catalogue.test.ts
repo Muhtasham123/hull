@@ -4,11 +4,15 @@ import { findCatalogueImage, findCatalogueImageById } from './catalogue';
 import { CATALOGUE_INDEX, hasCatalogueRepository } from './catalogue-index';
 
 const IMAGES_CAPTURE = '07-images.md';
+const LANGUAGES_CAPTURE = '27-language-images.md';
 
+/** The name, ID and sizes of each image, from "docker images" and "docker images --tree". */
 function readImagesTable(): Map<string, string[]> {
-  const block = findRecordedBlock(IMAGES_CAPTURE, 'docker images');
-  const rows = block.lines.slice(2).map((line) => line.split(/\s+/));
-  return new Map(rows.map((row) => [row[0] ?? '', row.slice(1)]));
+  const treeRows = readRecordedBlocks(LANGUAGES_CAPTURE)
+    .filter(({ command }) => command.startsWith('docker images --tree '))
+    .map(({ lines }) => lines[2] ?? '');
+  const rows = [...findRecordedBlock(IMAGES_CAPTURE, 'docker images').lines.slice(2), ...treeRows];
+  return new Map(rows.map((row) => row.split(/\s+/)).map(([name = '', ...rest]) => [name, rest]));
 }
 
 function describe12(imageId: string): string {
@@ -52,6 +56,7 @@ describe('the catalogue', () => {
       const pulls = [
         ...readRecordedBlocks('01-images-containers-volumes-networks.md'),
         ...readRecordedBlocks(IMAGES_CAPTURE),
+        ...readRecordedBlocks(LANGUAGES_CAPTURE),
       ].filter((block) =>
         [`docker pull ${reference}`, `docker pull ${entry.repository}`].includes(block.command),
       );

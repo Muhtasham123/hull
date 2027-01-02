@@ -32,10 +32,14 @@ export interface ImageCommands {
 }
 
 export type ImageDataName =
+  | 'golang-1-27-alpine'
   | 'nginx-alpine'
   | 'nginx-latest'
+  | 'node-24-alpine'
+  | 'node-24-slim'
   | 'postgres-17-alpine'
   | 'postgres-latest'
+  | 'python-3-14-slim'
   | 'redis-alpine'
   | 'redis-latest'
   | 'ubuntu-latest';

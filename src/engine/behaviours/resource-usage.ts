@@ -42,6 +42,11 @@ const RECORDED_USAGE: Readonly<Record<string, ResourceUsage>> = {
   'busybox:latest': usage(0, 4.309 * MIB, 4.1 * MB, 0),
   'ubuntu:latest': usage(0, 11.48 * MIB, 10.6 * MB, 0),
   'ubuntu:24.04': usage(0, 396 * KIB, 0, 0),
+  // From 27-language-images.md, with "sleep" as the main process.
+  'node:24-alpine': usage(0, 344 * KIB, 0, 0),
+  'node:24-slim': usage(0, 444 * KIB, 45.1 * KB, 0),
+  'python:3.14-slim': usage(0, 476 * KIB, 45.1 * KB, 0),
+  'golang:1.27-alpine': usage(0, 344 * KIB, 0, 0),
 };
 
 function usage(

@@ -1,4 +1,8 @@
 import { provideEngineData } from './engine-data';
+import { IMAGE_DATA as NODE_24_ALPINE } from './node-24-alpine.data';
+import { IMAGE_DATA as NODE_24_SLIM } from './node-24-slim.data';
+import { IMAGE_DATA as PYTHON_3_14_SLIM } from './python-3-14-slim.data';
+import { IMAGE_DATA as GOLANG_1_27_ALPINE } from './golang-1-27-alpine.data';
 import { HELP_TEXTS } from './help-texts.data';
 import { IMAGE_DATA as NGINX_ALPINE } from './nginx-alpine.data';
 import { IMAGE_DATA as NGINX_LATEST } from './nginx-latest.data';
@@ -18,6 +22,10 @@ export function provideAllEngineData(): void {
   provideEngineData('help-texts', HELP_TEXTS);
   provideEngineData('nginx-config', NGINX_CONFIG_DATA);
   provideEngineData('packages', PACKAGE_DATA);
+  provideEngineData('node-24-alpine', NODE_24_ALPINE);
+  provideEngineData('node-24-slim', NODE_24_SLIM);
+  provideEngineData('python-3-14-slim', PYTHON_3_14_SLIM);
+  provideEngineData('golang-1-27-alpine', GOLANG_1_27_ALPINE);
   provideEngineData('nginx-alpine', NGINX_ALPINE);
   provideEngineData('nginx-latest', NGINX_LATEST);
   provideEngineData('postgres-17-alpine', POSTGRES_17_ALPINE);

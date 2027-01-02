@@ -32,8 +32,7 @@ export function findCatalogueImageById(imageId: string): CatalogueImage | null {
 }
 
 /** Anything that got its files from an image: an image itself, or a container. */
-export type FromImage =
-  Pick<Image, 'id' | 'built'> | Pick<Container, 'imageId' | 'built'>;
+export type FromImage = Pick<Image, 'id' | 'built'> | Pick<Container, 'imageId' | 'built'>;
 
 /** The ID of the catalogue image below everything that a build added. */
 export function baseImageIdOf(owner: FromImage): string {

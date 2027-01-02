@@ -21,6 +21,28 @@ const LOADERS: Readonly<Record<EngineDataName, () => Promise<void>>> = {
     const { PACKAGE_DATA } = await import('@/engine/data/packages.data');
     provideEngineData('packages', PACKAGE_DATA);
   },
+  // Images
+  'node-24-alpine': async () => {
+    provideEngineData(
+      'node-24-alpine',
+      (await import('@/engine/data/node-24-alpine.data')).IMAGE_DATA,
+    );
+  },
+  'node-24-slim': async () => {
+    provideEngineData('node-24-slim', (await import('@/engine/data/node-24-slim.data')).IMAGE_DATA);
+  },
+  'python-3-14-slim': async () => {
+    provideEngineData(
+      'python-3-14-slim',
+      (await import('@/engine/data/python-3-14-slim.data')).IMAGE_DATA,
+    );
+  },
+  'golang-1-27-alpine': async () => {
+    provideEngineData(
+      'golang-1-27-alpine',
+      (await import('@/engine/data/golang-1-27-alpine.data')).IMAGE_DATA,
+    );
+  },
   'nginx-alpine': async () => {
     provideEngineData('nginx-alpine', (await import('@/engine/data/nginx-alpine.data')).IMAGE_DATA);
   },

@@ -89,6 +89,30 @@ export const CATALOGUE_INDEX: readonly CatalogueEntry[] = [
     imageId: 'sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325',
     dataName: 'postgres-17-alpine',
   },
+  {
+    repository: 'node',
+    tag: '24-alpine',
+    imageId: 'sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f',
+    dataName: 'node-24-alpine',
+  },
+  {
+    repository: 'node',
+    tag: '24-slim',
+    imageId: 'sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202',
+    dataName: 'node-24-slim',
+  },
+  {
+    repository: 'python',
+    tag: '3.14-slim',
+    imageId: 'sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0',
+    dataName: 'python-3-14-slim',
+  },
+  {
+    repository: 'golang',
+    tag: '1.27-alpine',
+    imageId: 'sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa',
+    dataName: 'golang-1-27-alpine',
+  },
 ];
 
 export function findDataName(repository: string, tag: string): ImageDataName | null {

@@ -16,11 +16,9 @@ export function findDataOfMachine(machine: Machine): EngineDataName[] {
   const imageData = CATALOGUE_INDEX.filter(({ imageId }) => usedIds.has(imageId)).flatMap(
     ({ dataName }) => (dataName === null ? [] : [dataName]),
   );
-  const hasPackages = Object.values(machine.containers).some(
-    (container) => {
-      const { hasLists, installed } = packagesIn(container);
-      return hasLists || installed.length > 0;
-    },
-  );
+  const hasPackages = Object.values(machine.containers).some((container) => {
+    const { hasLists, installed } = packagesIn(container);
+    return hasLists || installed.length > 0;
+  });
   return [...imageData, ...(hasPackages ? (['packages'] as const) : [])];
 }

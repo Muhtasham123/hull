@@ -5,7 +5,7 @@ import type { Container, SimulatedPackage } from '../types/machine';
 
 /*
  * Which programs each catalogue image has. Copied from the "command -v" loop in
- * docs/real-output/13-inside-containers.md, which asked every image for these programs.
+ * docs/real-output/13-inside-containers.md and 27-language-images.md, which asked every image for these programs.
  * A program missing there fails as "not found", which is a lesson in itself.
  */
 
@@ -31,6 +31,7 @@ const CHECKED_PROGRAMS = new Set([
 const MISSING_PROGRAMS: Readonly<Record<string, readonly string[]>> = {
   alpine: ['curl', 'apt-get', 'psql', 'redis-cli', 'node', 'python', 'python3', 'bash'],
   busybox: ['curl', 'apk', 'apt-get', 'psql', 'redis-cli', 'node', 'python', 'python3', 'bash'],
+  'golang-alpine': ['curl', 'apt-get', 'psql', 'redis-cli', 'node', 'python', 'python3', 'bash'],
   'nginx-alpine': ['apt-get', 'psql', 'redis-cli', 'node', 'python', 'python3', 'bash'],
   nginx: [
     'ps',
@@ -45,6 +46,34 @@ const MISSING_PROGRAMS: Readonly<Record<string, readonly string[]>> = {
     'node',
     'python',
     'python3',
+  ],
+  'node-alpine': ['curl', 'apt-get', 'psql', 'redis-cli', 'python', 'python3', 'bash'],
+  node: [
+    'ps',
+    'top',
+    'ping',
+    'wget',
+    'curl',
+    'nslookup',
+    'ip',
+    'apk',
+    'psql',
+    'redis-cli',
+    'python',
+    'python3',
+  ],
+  python: [
+    'ps',
+    'top',
+    'ping',
+    'wget',
+    'curl',
+    'nslookup',
+    'ip',
+    'apk',
+    'psql',
+    'redis-cli',
+    'node',
   ],
   postgres: [
     'ping',
