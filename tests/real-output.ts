@@ -142,3 +142,15 @@ export function asTerminalShowsIt(text: string): string {
     })
     .join('\n');
 }
+
+/** A file that a recording used, from the list at the start of its document. */
+export function readRecordedFile(fileName: string, path: string): string {
+  const url = new URL(`../docs/real-output/${fileName}`, import.meta.url);
+  const text = readFileSync(url, 'utf8');
+  const start = text.indexOf(`\`${path}\`:\n\n\`\`\`text\n`);
+  if (start === -1) {
+    throw new Error(`No file ${path} in docs/real-output/${fileName}.`);
+  }
+  const content = text.slice(text.indexOf('text\n', start) + 'text\n'.length);
+  return `${content.slice(0, content.indexOf('\n```\n'))}\n`;
+}

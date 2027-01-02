@@ -1990,3 +1990,338 @@ Mixed:3
 [exit 0]
 ```
 
+## `cat HealthCmdEmpty; docker build -f HealthCmdEmpty .`
+
+```text
+FROM alpine
+HEALTHCHECK CMD
+[+] Building 2.5s (1/1) FINISHED                                                                                                                 docker:default
+ => [internal] load build definition from HealthCmdEmpty                                                                                                   0.6s
+ => => transferring dockerfile: 69B                                                                                                                        0.0s
+HealthCmdEmpty:2
+--------------------
+   1 |     FROM alpine
+   2 | >>> HEALTHCHECK CMD
+   3 |
+--------------------
+ERROR: failed to build: failed to solve: dockerfile parse error on line 2: Missing command after HEALTHCHECK CMD
+[exit 1]
+```
+
+## `cat HealthNoneX; docker build -f HealthNoneX .`
+
+```text
+FROM alpine
+HEALTHCHECK NONE x
+[+] Building 0.9s (1/1) FINISHED                                                                                                                 docker:default
+ => [internal] load build definition from HealthNoneX                                                                                                      0.1s
+ => => transferring dockerfile: 69B                                                                                                                        0.0s
+HealthNoneX:2
+--------------------
+   1 |     FROM alpine
+   2 | >>> HEALTHCHECK NONE x
+   3 |
+--------------------
+ERROR: failed to build: failed to solve: dockerfile parse error on line 2: HEALTHCHECK NONE takes no arguments
+[exit 1]
+```
+
+## `cat HealthRetries; docker build -f HealthRetries .`
+
+```text
+FROM alpine
+HEALTHCHECK --retries=0 CMD true
+[+] Building 3.6s (5/5) FINISHED                                                                                                                 docker:default
+ => [internal] load build definition from HealthRetries                                                                                                    0.1s
+ => => transferring dockerfile: 85B                                                                                                                        0.0s
+ => [internal] load metadata for docker.io/library/alpine:latest                                                                                           0.1s
+ => [internal] load .dockerignore                                                                                                                          0.2s
+ => => transferring context: 2B                                                                                                                            0.0s
+ => [1/1] FROM docker.io/library/alpine:latest@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e                                     0.2s
+ => => resolve docker.io/library/alpine:latest@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e                                     0.1s
+ => exporting to image                                                                                                                                     2.5s
+ => => exporting layers                                                                                                                                    0.0s
+ => => exporting manifest sha256:f8633c0b3a9dc9a6b010cc977cd9907b3b5c8ba73c92b6a5c85cd62d7db2c232                                                          0.2s
+ => => exporting config sha256:da42e3c7399de9eecaf563b79873f31c582f45a9425e675c582117950a003b53                                                            1.3s
+ => => exporting attestation manifest sha256:0fa865450b8710faf1f71ba32b86d22e66b5c23aeff556b104207b7abe037819                                              0.2s
+ => => exporting manifest list sha256:0a407251ec986cd4c7f9970a709150ca740930e60947f5d1da712b8896e33983                                                     0.5s
+ => => naming to moby-dangling@sha256:0a407251ec986cd4c7f9970a709150ca740930e60947f5d1da712b8896e33983                                                     0.1s
+ => => unpacking to moby-dangling@sha256:0a407251ec986cd4c7f9970a709150ca740930e60947f5d1da712b8896e33983                                                  0.0s
+[exit 0]
+```
+
+## `cat HealthRetriesBad; docker build -f HealthRetriesBad .`
+
+```text
+FROM alpine
+HEALTHCHECK --retries=x CMD true
+[+] Building 0.2s (1/1) FINISHED                                                                                                                 docker:default
+ => [internal] load build definition from HealthRetriesBad                                                                                                 0.0s
+ => => transferring dockerfile: 88B                                                                                                                        0.0s
+HealthRetriesBad:2
+--------------------
+   1 |     FROM alpine
+   2 | >>> HEALTHCHECK --retries=x CMD true
+   3 |
+--------------------
+ERROR: failed to build: failed to solve: dockerfile parse error on line 2: strconv.ParseInt: parsing "x": invalid syntax
+[exit 1]
+```
+
+## `cat EnvEmpty; docker build -f EnvEmpty .`
+
+```text
+FROM alpine
+ENV
+[+] Building 3.7s (1/1) FINISHED                                                                                                                 docker:default
+ => [internal] load build definition from EnvEmpty                                                                                                         0.2s
+ => => transferring dockerfile: 51B                                                                                                                        0.0s
+EnvEmpty:2
+--------------------
+   1 |     FROM alpine
+   2 | >>> ENV
+   3 |
+--------------------
+ERROR: failed to build: failed to solve: dockerfile parse error on line 2: ENV requires at least one argument
+[exit 1]
+```
+
+## `cat LabelEmpty; docker build -f LabelEmpty .`
+
+```text
+FROM alpine
+LABEL
+[+] Building 1.8s (1/1) FINISHED                                                                                                                 docker:default
+ => [internal] load build definition from LabelEmpty                                                                                                       0.2s
+ => => transferring dockerfile: 55B                                                                                                                        0.0s
+LabelEmpty:2
+--------------------
+   1 |     FROM alpine
+   2 | >>> LABEL
+   3 |
+--------------------
+ERROR: failed to build: failed to solve: dockerfile parse error on line 2: LABEL requires at least one argument
+[exit 1]
+```
+
+## `cat CopyEmpty; docker build -f CopyEmpty .`
+
+```text
+FROM alpine
+COPY
+[+] Building 1.3s (1/1) FINISHED                                                                                                                 docker:default
+ => [internal] load build definition from CopyEmpty                                                                                                        0.2s
+ => => transferring dockerfile: 53B                                                                                                                        0.0s
+CopyEmpty:2
+--------------------
+   1 |     FROM alpine
+   2 | >>> COPY
+   3 |
+--------------------
+ERROR: failed to build: failed to solve: dockerfile parse error on line 2: COPY requires at least two arguments, but only one was provided. Destination could not be determined
+[exit 1]
+```
+
+## `cat Order; docker build -f Order .`
+
+```text
+FROM alpine
+EXPOSE
+RUNN ls
+[+] Building 0.5s (1/1) FINISHED                                                                                                                 docker:default
+ => [internal] load build definition from Order                                                                                                            0.1s
+ => => transferring dockerfile: 59B                                                                                                                        0.0s
+Order:2
+--------------------
+   1 |     FROM alpine
+   2 | >>> EXPOSE
+   3 |     RUNN ls
+   4 |
+--------------------
+ERROR: failed to build: failed to solve: dockerfile parse error on line 2: EXPOSE requires at least one argument
+[exit 1]
+```
+
+## `cat Order2; docker build -f Order2 .`
+
+```text
+FROM alpine
+COPY a
+RUNN ls
+[+] Building 0.3s (1/1) FINISHED                                                                                                                 docker:default
+ => [internal] load build definition from Order2                                                                                                           0.1s
+ => => transferring dockerfile: 60B                                                                                                                        0.0s
+Order2:2
+--------------------
+   1 |     FROM alpine
+   2 | >>> COPY a
+   3 |     RUNN ls
+   4 |
+--------------------
+ERROR: failed to build: failed to solve: dockerfile parse error on line 2: COPY requires at least two arguments, but only one was provided. Destination could not be determined
+[exit 1]
+```
+
+## `cat Quote; docker build -f Quote .`
+
+```text
+FROM alpine
+ENV A="x
+[+] Building 0.4s (3/3) FINISHED                                                                                                                 docker:default
+ => [internal] load build definition from Quote                                                                                                            0.1s
+ => => transferring dockerfile: 53B                                                                                                                        0.0s
+ => [internal] load metadata for docker.io/library/alpine:latest                                                                                           0.1s
+ => [internal] load .dockerignore                                                                                                                          0.0s
+ => => transferring context: 2B                                                                                                                            0.0s
+Quote:2
+--------------------
+   1 |     FROM alpine
+   2 | >>> ENV A="x
+   3 |
+--------------------
+ERROR: failed to build: failed to solve: failed to process "\"x": unexpected end of statement while looking for matching double-quote
+[exit 1]
+```
+
+## `cat QuoteLabel; docker build -f QuoteLabel .`
+
+```text
+FROM alpine
+LABEL a='x
+RUN ls
+[+] Building 0.4s (3/3) FINISHED                                                                                                                 docker:default
+ => [internal] load build definition from QuoteLabel                                                                                                       0.0s
+ => => transferring dockerfile: 67B                                                                                                                        0.0s
+ => [internal] load metadata for docker.io/library/alpine:latest                                                                                           0.1s
+ => [internal] load .dockerignore                                                                                                                          0.0s
+ => => transferring context: 2B                                                                                                                            0.0s
+QuoteLabel:2
+--------------------
+   1 |     FROM alpine
+   2 | >>> LABEL a='x
+   3 |     RUN ls
+   4 |
+--------------------
+ERROR: failed to build: failed to solve: failed to process "'x": unexpected end of statement while looking for matching single-quote
+[exit 1]
+```
+
+## `cat Subst; docker build -f Subst .`
+
+```text
+FROM alpine
+ENV A=${
+RUN ls
+[+] Building 0.3s (3/3) FINISHED                                                                                                                 docker:default
+ => [internal] load build definition from Subst                                                                                                            0.1s
+ => => transferring dockerfile: 60B                                                                                                                        0.0s
+ => [internal] load metadata for docker.io/library/alpine:latest                                                                                           0.1s
+ => [internal] load .dockerignore                                                                                                                          0.0s
+ => => transferring context: 2B                                                                                                                            0.0s
+Subst:2
+--------------------
+   1 |     FROM alpine
+   2 | >>> ENV A=${
+   3 |     RUN ls
+   4 |
+--------------------
+ERROR: failed to build: failed to solve: failed to process "${": syntax error: missing '}'
+[exit 1]
+```
+
+## `cat Subst2; docker build -f Subst2 .`
+
+```text
+FROM alpine
+WORKDIR ${A
+[+] Building 0.4s (3/3) FINISHED                                                                                                                 docker:default
+ => [internal] load build definition from Subst2                                                                                                           0.1s
+ => => transferring dockerfile: 57B                                                                                                                        0.0s
+ => [internal] load metadata for docker.io/library/alpine:latest                                                                                           0.1s
+ => [internal] load .dockerignore                                                                                                                          0.0s
+ => => transferring context: 2B                                                                                                                            0.0s
+Subst2:2
+--------------------
+   1 |     FROM alpine
+   2 | >>> WORKDIR ${A
+   3 |
+--------------------
+ERROR: failed to build: failed to solve: failed to process "${A": unsupported modifier (�) in substitution
+[exit 1]
+```
+
+## `cat FromPlat; docker build -f FromPlat .`
+
+```text
+FROM --plat=linux/amd64 alpine
+[+] Building 0.3s (1/1) FINISHED                                                                                                                 docker:default
+ => [internal] load build definition from FromPlat                                                                                                         0.0s
+ => => transferring dockerfile: 66B                                                                                                                        0.0s
+FromPlat:1
+--------------------
+   1 | >>> FROM --plat=linux/amd64 alpine
+   2 |
+--------------------
+ERROR: failed to build: failed to solve: dockerfile parse error on line 1: unknown flag: --plat
+[exit 1]
+```
+
+## `cat UserMissing; docker build -f UserMissing .`
+
+```text
+FROM alpine
+USER nobodyhere
+RUN id
+[+] Building 1.1s (5/5) FINISHED                                                                                                                 docker:default
+ => [internal] load build definition from UserMissing                                                                                                      0.0s
+ => => transferring dockerfile: 73B                                                                                                                        0.0s
+ => [internal] load metadata for docker.io/library/alpine:latest                                                                                           0.1s
+ => [internal] load .dockerignore                                                                                                                          0.0s
+ => => transferring context: 2B                                                                                                                            0.0s
+ => CACHED [1/2] FROM docker.io/library/alpine:latest@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e                              0.1s
+ => => resolve docker.io/library/alpine:latest@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e                                     0.1s
+ => ERROR [2/2] RUN id                                                                                                                                     0.2s
+------
+ > [2/2] RUN id:
+------
+UserMissing:3
+--------------------
+   1 |     FROM alpine
+   2 |     USER nobodyhere
+   3 | >>> RUN id
+   4 |
+--------------------
+ERROR: failed to build: failed to solve: process "/bin/sh -c id" did not complete successfully: unable to find user nobodyhere: no matching entries in passwd file
+[exit 1]
+```
+
+## `cat UserNode; docker build -f UserNode .`
+
+```text
+FROM node:24-alpine
+USER node
+RUN id && touch /x
+[+] Building 5.5s (5/5) FINISHED                                                                                                                 docker:default
+ => [internal] load build definition from UserNode                                                                                                         0.1s
+ => => transferring dockerfile: 84B                                                                                                                        0.0s
+ => [internal] load metadata for docker.io/library/node:24-alpine                                                                                          0.1s
+ => [internal] load .dockerignore                                                                                                                          0.0s
+ => => transferring context: 2B                                                                                                                            0.0s
+ => CACHED [1/2] FROM docker.io/library/node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f                             0.1s
+ => => resolve docker.io/library/node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f                                    0.1s
+ => ERROR [2/2] RUN id && touch /x                                                                                                                         3.6s
+------
+ > [2/2] RUN id && touch /x:
+3.085 uid=1000(node) gid=1000(node) groups=1000(node)
+3.098 touch: /x: Permission denied
+------
+UserNode:3
+--------------------
+   1 |     FROM node:24-alpine
+   2 |     USER node
+   3 | >>> RUN id && touch /x
+   4 |
+--------------------
+ERROR: failed to build: failed to solve: process "/bin/sh -c id && touch /x" did not complete successfully: exit code: 1
+[exit 1]
+```
