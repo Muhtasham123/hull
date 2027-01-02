@@ -1,0 +1,210 @@
+---
+title: CMD and ENTRYPOINT
+summary: Choose what a container runs by default, and decide what the words after the image name do.
+module: building
+order: 4
+minutes: 13
+level: intermediate
+scene: build
+labId: building/cmd-and-entrypoint
+commands: ['docker run', 'docker build', 'cat']
+---
+
+You have built an image with a small tool. You want to type `docker run`, the image name and one
+word, and the tool should use that word. But Docker tries to start a program with the name of your
+word, and the container fails.
+
+The Dockerfile decides what happens to that word. Two instructions look similar here, and the
+difference between them is the answer.
+
+## The idea
+
+Both <Term id="instruction">instructions</Term> say what a container runs when it starts:
+
+- `CMD` is the **default**. Words after the image name **replace** it.
+- `ENTRYPOINT` is the **fixed part**. Words after the image name are **added** to it.
+
+An image can have both. Docker then puts them together: first `ENTRYPOINT`, then `CMD`. So `CMD`
+gives the default <Term id="argument">arguments</Term> for the program in `ENTRYPOINT`.
+
+## See it
+
+Start with an image that has only a `CMD`. Its folder is ready:
+
+<CommandBlock command="cat hello/Dockerfile" />
+
+<Output lines={["FROM alpine", "CMD [\"echo\", \"Hello\"]"]} />
+
+<CommandBlock command="docker build -t hello hello" />
+
+Look at the line with `CMD` in the picture. It says `no layer`. `CMD` runs nothing during the build
+and adds no files. Docker only writes it into the settings of the image.
+
+It is used when a container starts:
+
+<CommandBlock command="docker run --rm hello" />
+
+<Output lines={["Hello"]} />
+
+Now put a command of your own after the image name:
+
+<CommandBlock command="docker run --rm hello echo Goodbye" />
+
+<Output lines={["Goodbye"]} />
+
+`Hello` is gone. Your two words replaced the whole `CMD`, and not only its last word.
+
+## How it works
+
+### A fixed program with ENTRYPOINT
+
+The next Dockerfile has both instructions:
+
+<CommandBlock command="cat greet/Dockerfile" />
+
+<Output lines={["FROM alpine", "ENTRYPOINT [\"echo\", \"Hello\"]", "CMD [\"world\"]"]} />
+
+<CommandBlock command="docker build -t greet greet" />
+
+Run it without any words, and then with one:
+
+<CommandBlock command="docker run --rm greet" />
+
+<Output lines={["Hello world"]} />
+
+<CommandBlock command="docker run --rm greet Sam" />
+
+<Output lines={["Hello Sam"]} />
+
+`Sam` replaced `world`, because `world` is the `CMD`. The <Term id="entrypoint">entrypoint</Term>
+`echo Hello` stayed. The image now behaves like a command of its own, with a default.
+
+### Another program for once
+
+Sometimes you need a different program from the same image, for example to look around. The option
+`--entrypoint` replaces the `ENTRYPOINT` for one container:
+
+<CommandBlock command="docker run --rm --entrypoint echo greet" />
+
+`echo` prints only an empty line. So `world` was not used either. With `--entrypoint`, Docker leaves out
+the `CMD` of the image too. Give the new program its own arguments, after the image name:
+
+<CommandBlock command="docker run --rm --entrypoint echo greet Goodbye" />
+
+<Output lines={["Goodbye"]} />
+
+<Callout kind="careful">
+  `--entrypoint` takes only the program, and it comes before the image name. The arguments come after
+  the image name. That order looks odd, but it is the same for every image.
+</Callout>
+
+### All cases in one table
+
+| You type | `hello` runs | `greet` runs |
+|---|---|---|
+| No words after the image name | `echo Hello` | `echo Hello world` |
+| `Sam` after the image name | `Sam`, which is no program | `echo Hello Sam` |
+| `--entrypoint echo`, no words | `echo` | `echo` |
+| `--entrypoint echo`, then `Sam` | `echo Sam` | `echo Sam` |
+
+### Brackets or no brackets
+
+You can write both instructions in two ways. So far you saw the <Term id="exec-form">exec form</Term>:
+a list of words in square brackets, each in double quotes. Docker starts that program directly.
+
+Without brackets it is the <Term id="shell-form">shell form</Term>. This Dockerfile uses it:
+
+<CommandBlock command="cat plain/Dockerfile" />
+
+<Output lines={["FROM alpine", "ENTRYPOINT echo Hello", "CMD [\"world\"]"]} />
+
+<CommandBlock command="docker build -t plain plain" />
+
+The build works, but it ends with a warning. It recommends `JSON arguments`, and that means the
+brackets. See why:
+
+<CommandBlock command="docker run --rm plain Sam" />
+
+<Output lines={["Hello"]} />
+
+`Sam` is lost. Docker started a <Term id="shell">shell</Term> with `/bin/sh -c "echo Hello"`, and the
+shell ignored the word after that. The default `world` would be lost in the same way.
+
+So use the brackets for `ENTRYPOINT`, and usually for `CMD` too. The shell form has one use: a shell
+fills in variables such as `$HOME`, and the exec form does not.
+
+### When to use which
+
+- **Only `CMD`**: people may want to run different programs from the image, as with `alpine`.
+- **`ENTRYPOINT` and `CMD`**: the image is one tool, and the words after its name are for that tool.
+
+If you are not sure, start with `CMD`. It is the one that is simpler to replace.
+
+## Break it
+
+Forget for a moment that `hello` has no `ENTRYPOINT`, and give it a name:
+
+<CommandBlock command="docker run --rm hello Sam" />
+
+<Output
+  lines={[
+    "docker: Error response from daemon: failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: \"Sam\": executable file not found in $PATH",
+    "",
+    "Run 'docker run --help' for more information",
+  ]}
+/>
+
+Read the end of the long line: `"Sam": executable file not found`. Your word replaced the `CMD`, so
+Docker looked for a program called `Sam`. To fix it, move `echo Hello` to `ENTRYPOINT`.
+
+The opposite mistake gives no error at all. Try to list the files in `greet`:
+
+<CommandBlock command="docker run --rm greet ls" />
+
+<Output lines={["Hello ls"]} />
+
+`ls` never ran. It was added to `echo Hello` as one more word. When an image seems to ignore your
+command, think of its `ENTRYPOINT`. Here you need `--entrypoint ls`.
+
+## Lab
+
+The folder `count` has a Dockerfile for a tool that counts lines. The program is `wc`, and its option
+`-l` means "lines". At the moment it can count only one file, because everything is in `CMD`.
+
+Turn it into an image that behaves like a command. Open `count/Dockerfile` in the **Editor** tab, or
+type `nano count/Dockerfile`. Use a program directly in `ENTRYPOINT`, because this simulator cannot
+run a script with arguments.
+
+<TryLocally>
+
+Make a folder `greet`, and in it a file with the name `Dockerfile` and these lines:
+
+```dockerfile
+FROM alpine
+ENTRYPOINT ["echo", "Hello"]
+CMD ["world"]
+```
+
+Build it from the folder above, and run it in three ways:
+
+<CommandBlock command="docker build -t greet greet" isLocal />
+
+<CommandBlock command="docker run --rm greet" isLocal />
+
+<CommandBlock command="docker run --rm greet Sam" isLocal />
+
+<CommandBlock command="docker run --rm --entrypoint date greet" isLocal />
+
+The first two print what you saw here. The last one prints the time, usually in the time zone UTC.
+
+Remove the image at the end:
+
+<CommandBlock command="docker rmi greet" isLocal />
+
+</TryLocally>
+
+## Remember
+
+- Words after the image name replace `CMD`, and are added to `ENTRYPOINT`.
+- With both, `ENTRYPOINT` is the program and `CMD` its default arguments. Write them with brackets.
+- `--entrypoint` starts another program for one container, and the `CMD` of the image is not used.
