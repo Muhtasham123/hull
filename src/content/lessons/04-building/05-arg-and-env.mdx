@@ -1,0 +1,254 @@
+---
+title: ARG and ENV
+summary: Give a build a value from outside, keep a setting in the image, and keep secrets out of both.
+module: building
+order: 5
+minutes: 12
+level: intermediate
+scene: build
+labId: building/arg-and-env
+commands: ['docker build', 'docker run', 'docker history']
+---
+
+Your app gets a new version every week. Each time, you open the Dockerfile, change one number and
+build. One day you forget the number, and version 7 says that it is version 6.
+
+The number should come from outside, when you build. The Dockerfile itself should stay the same.
+
+## The idea
+
+Two <Term id="instruction">instructions</Term> give a name to a value:
+
+- `ARG` is for the **build**. The command `docker build` can change it. It is gone when the image is
+  ready. Such a value is a <Term id="build-argument">build argument</Term>.
+- `ENV` is for the **image**. It makes an
+  <Term id="environment-variable">environment variable</Term>, which every container from the image
+  gets.
+
+| | `ARG` | `ENV` |
+|---|---|---|
+| Works in `RUN`, and in the lines below it | Yes | Yes |
+| Is there when a container runs | No | Yes |
+| Change it with | `docker build --build-arg` | `docker run -e` |
+
+Neither of them can keep a secret. You will see why.
+
+## See it
+
+This Dockerfile uses one of each:
+
+<CommandBlock command="cat hello/Dockerfile" />
+
+<Output
+  lines={[
+    "FROM alpine",
+    "ARG COLOR=blue",
+    "ENV SIZE=large",
+    "RUN echo \"color: $COLOR, size: $SIZE\" > /build.txt",
+    "CMD [\"cat\", \"/build.txt\"]",
+  ]}
+/>
+
+`RUN` writes both values into a file. Build the image, and look at the file:
+
+<CommandBlock command="docker build -t hello hello" />
+
+<CommandBlock command="docker run --rm hello" />
+
+<Output
+  lines={[
+    "color: blue, size: large",
+  ]}
+/>
+
+In the Build scene, the lines with `ARG` and `ENV` say `no layer`. They add no files.
+
+Now give `COLOR` another value, without a change in the Dockerfile:
+
+<CommandBlock command="docker build --build-arg COLOR=red -t hello hello" />
+
+This is the line with `RUN` in the output:
+
+<Output
+  isTable
+  lines={[
+    " => [2/2] RUN echo \"color: red, size: large\" > /build.txt                  0.3s",
+  ]}
+/>
+
+Docker filled in `red`. The text of the step is different now, so it does not say `CACHED`.
+
+## How it works
+
+### What is left in the container
+
+`env` lists the variables that a program in the container gets:
+
+<CommandBlock command="docker run --rm hello env" />
+
+<Output
+  lines={[
+    "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "HOSTNAME=ef54e2bba0cf",
+    "SIZE=large",
+    "HOME=/root",
+  ]}
+/>
+
+`SIZE` is there, because it came from `ENV`. `COLOR` is not. It existed only during the build. What
+the build wrote into `/build.txt` stays, of course, because that is a file in the image.
+
+### Both together
+
+Often you want both: choose a value when you build, and keep it in the image. Then `ENV` takes its
+value from `ARG`:
+
+<CommandBlock command="cat app/Dockerfile" />
+
+<Output
+  lines={[
+    "FROM alpine",
+    "ARG VERSION=1.0",
+    "ENV APP_VERSION=$VERSION",
+    "CMD [\"sh\", \"-c\", \"echo This is version $APP_VERSION\"]",
+  ]}
+/>
+
+<CommandBlock command="docker build --build-arg VERSION=2.0 -t app:2.0 app" />
+
+<CommandBlock command="docker run --rm app:2.0" />
+
+<Output
+  lines={[
+    "This is version 2.0",
+  ]}
+/>
+
+Without `--build-arg`, the version is `1.0`. That is the **default**, the value after the equals sign
+in the line with `ARG`.
+
+### Where ARG stands matters
+
+- An `ARG` works only in the lines **below** it.
+- An `ARG` above `FROM` is for the `FROM` lines only, for example to choose the tag of the
+  <Term id="base-image">base image</Term>. To use it further down, write `ARG` and its name once more
+  below `FROM`.
+- When its value changes, every `RUN` below it runs again. So put `ARG` as low as you can.
+
+### Not for secrets
+
+Some builds need a password or a token. A token is a long secret text that a program uses instead of
+a password. `ARG` looks right for it, because it is gone after the build. Try it:
+
+<CommandBlock command="cat login/Dockerfile" />
+
+<Output
+  lines={[
+    "FROM alpine",
+    "ARG API_TOKEN",
+    "RUN echo \"Downloaded with the token\" > /log.txt",
+    "CMD [\"cat\", \"/log.txt\"]",
+  ]}
+/>
+
+<CommandBlock command="docker build --build-arg API_TOKEN=abc123 -t login login" />
+
+The build works, and ends with a warning:
+
+<Output
+  isTable
+  lines={[
+    " 1 warning found (use docker --debug to expand):",
+    " - SecretsUsedInArgOrEnv: Do not use ARG or ENV instructions for sensitive data (ARG \"API_TOKEN\") (line 2)",
+  ]}
+/>
+
+Docker noticed the word `TOKEN` in the name. Now look at the history of the image:
+
+<CommandBlock command="docker history login" />
+
+<Output
+  isTable
+  lines={[
+    "IMAGE          CREATED          CREATED BY                                      SIZE      COMMENT",
+    "b32c96c7a2b4   11 seconds ago   CMD [\"cat\" \"/log.txt\"]                          0B        buildkit.dockerfile.v0",
+    "<missing>      11 seconds ago   RUN |1 API_TOKEN=abc123 /bin/sh -c echo \"Dow…   8.19kB    buildkit.dockerfile.v0",
+    "<missing>      11 seconds ago   ARG API_TOKEN=abc123                            0B        buildkit.dockerfile.v0",
+    "<missing>      2 weeks ago      CMD [\"/bin/sh\"]                                 0B        buildkit.dockerfile.v0",
+    "<missing>      2 weeks ago      ADD alpine-minirootfs-3.25.1-x86_64.tar.gz /…   9.12MB    buildkit.dockerfile.v0",
+  ]}
+/>
+
+There is the token, twice. Everybody who gets your image can read it with this one command. With `ENV`
+it is even easier, because every container has the variable.
+
+<Callout kind="careful">
+  Never put a password or a token into `ARG` or `ENV`. Give it to the container when it starts, as in
+  the lesson about environment variables. For a secret that the build itself needs, Docker has a
+  special option, `--secret`. A later lesson is about it.
+</Callout>
+
+## Break it
+
+You want a green image, and your finger slips. The name is `COLOR`, and you type `COLUR`:
+
+<CommandBlock command="docker build --build-arg COLUR=green -t hello hello" />
+
+The build works, without any error or warning. But look at the result:
+
+<CommandBlock command="docker run --rm hello" />
+
+<Output
+  lines={[
+    "color: blue, size: large",
+  ]}
+/>
+
+It is the default, `blue`. Docker does not tell you that no `ARG` has the name `COLUR`. So when a value
+from `--build-arg` has no effect, compare the two names letter by letter. Upper and lower case count too.
+
+<Callout kind="mistake">
+  The same thing happens when the line with `ARG` is missing, or stands below the line that uses it.
+</Callout>
+
+## Lab
+
+The folder `shop` has a web server that shows its version. The version is fixed in the Dockerfile.
+
+Open `shop/Dockerfile` in the **Editor** tab, or type `nano shop/Dockerfile`. Change it so that the
+build can choose the version. Then make two images from the same file.
+
+<TryLocally>
+
+Make a folder `args`, and in it a file with the name `Dockerfile` and these lines:
+
+```dockerfile
+FROM alpine
+ARG VERSION=1.0
+ENV APP_VERSION=$VERSION
+CMD ["sh", "-c", "echo This is version $APP_VERSION"]
+```
+
+Build it from the folder above, once with the default and once with your own value:
+
+<CommandBlock command="docker build -t args:1.0 args" isLocal />
+
+<CommandBlock command="docker build --build-arg VERSION=2.0 -t args:2.0 args" isLocal />
+
+<CommandBlock command="docker run --rm args:1.0" isLocal />
+
+<CommandBlock command="docker run --rm args:2.0" isLocal />
+
+You see the same as here. Look at `docker history args:2.0` too, and find your value in it.
+
+Remove the images at the end:
+
+<CommandBlock command="docker rmi args:1.0 args:2.0" isLocal />
+
+</TryLocally>
+
+## Remember
+
+- `ARG` is a value for the build, and `--build-arg` changes it. `ENV` stays in the image.
+- To choose a value at build time and keep it, write `ENV NAME=$ARGUMENT` below the `ARG`.
+- Neither is safe for a secret: `docker history` shows both.
