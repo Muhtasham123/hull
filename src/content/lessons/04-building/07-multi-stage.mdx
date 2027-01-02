@@ -1,0 +1,285 @@
+---
+title: Multi-stage builds
+summary: Build a program with large tools, and put only the program into the final image.
+module: building
+order: 7
+minutes: 13
+level: intermediate
+scene: build
+labId: building/multi-stage
+commands: ['docker build', 'docker run', 'docker images']
+---
+
+To bake a cake, you need an oven, bowls and a mixer. When you sell the cake, you do not put the oven
+into the box.
+
+Many images do exactly that. They hold a small program, and also all the tools that made it. Those
+tools take space and time, and every extra program in an image is one more thing that can have a
+security problem.
+
+## The idea
+
+A Dockerfile may have more than one `FROM`. Each `FROM` starts a new <Term id="stage">stage</Term>, with
+an empty table and its own <Term id="base-image">base image</Term>.
+
+1. The **first stage** has the tools. It makes the program.
+2. The **last stage** starts from a small image. It takes only the finished program from the first one,
+   with `COPY --from`.
+
+Only the last stage becomes your image. The rest stays in the build cache of your computer.
+
+## See it
+
+The folder `big` has a small program in the language Go. Go turns the code into one file that runs on
+its own. This is called <Term id="compile">compiling</Term>, and `go build` does it. Here it happens in
+one stage:
+
+<CommandBlock command="cat big/Dockerfile" />
+
+<Output
+  lines={[
+    "FROM golang:1.27-alpine",
+    "WORKDIR /src",
+    "COPY . .",
+    "RUN go build -o /usr/local/bin/app .",
+    "CMD [\"app\"]",
+  ]}
+/>
+
+<CommandBlock command="docker build -t big big" />
+
+<CommandBlock command="docker run --rm big" />
+
+<Output
+  lines={[
+    "Hello from Go",
+  ]}
+/>
+
+It works. The folder `small` has the same program, with two stages:
+
+<CommandBlock command="cat small/Dockerfile" />
+
+<Output
+  lines={[
+    "FROM golang:1.27-alpine AS build",
+    "WORKDIR /src",
+    "COPY . .",
+    "RUN go build -o /app .",
+    "",
+    "FROM alpine:3.24",
+    "COPY --from=build /app /usr/local/bin/app",
+    "CMD [\"app\"]",
+  ]}
+/>
+
+<CommandBlock command="docker build -t small small" />
+
+The Build scene now has **two columns**, one for each stage. At the left, `build` makes the program. At
+the right, `stage 1` starts from Alpine and takes one file. Only the right column has the name of the
+image at its top.
+
+Compare the sizes:
+
+<CommandBlock command="docker images" />
+
+<Output
+  isTable
+  lines={[
+    "IMAGE                ID             DISK USAGE   CONTENT SIZE   EXTRA",
+    "alpine:3.24          f59abe656b69         13MB         3.94MB",
+    "big:latest           ce7d719c2086        428MB         84.7MB",
+    "golang:1.27-alpine   8a75a689dd0c        382MB         75.7MB",
+    "small:latest         7ed5ec878fe0       16.7MB         5.29MB",
+  ]}
+/>
+
+More than 400 MB became less than 20 MB, and the program is the same:
+
+<CommandBlock command="docker run --rm small" />
+
+<Output
+  lines={[
+    "Hello from Go",
+  ]}
+/>
+
+## How it works
+
+### Reading the two-stage file
+
+- `FROM golang:1.27-alpine AS build` starts a stage and gives it the name `build`. You choose the name.
+- `RUN go build -o /app .` compiles the code. The option `-o` says where the finished file goes.
+- `FROM alpine:3.24` starts again from a small image. Nothing of the first stage is in it.
+- `COPY --from=build /app /usr/local/bin/app` takes a file from the stage `build`, and not from your
+  folder.
+
+In the output of the build, each line says its stage: `[build 4/4]` or `[stage-1 2/2]`. A stage without
+a name gets a number, and Docker counts from 0. So `stage-1` is the second one.
+
+### The tools are really gone
+
+`go version` prints the version of the tools. Ask the small image for it:
+
+<CommandBlock command="docker run --rm small go version" />
+
+<Output
+  lines={[
+    "docker: Error response from daemon: failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: \"go\": executable file not found in $PATH",
+  ]}
+/>
+
+There is no `go` in this image. The program does not need it, because it is compiled.
+
+### Stop at a stage
+
+Sometimes you want the tools, for example to look for a mistake. The option `--target` ends the build at
+the stage you name:
+
+<CommandBlock command="docker build --target build -t small:build small" />
+
+In the scene, the right column now says `not used`. And this image has Go in it:
+
+<CommandBlock command="docker run --rm small:build go version" />
+
+<Output
+  lines={[
+    "go version go1.27.5 linux/amd64",
+  ]}
+/>
+
+So one Dockerfile can give you two images: one for work, and one to hand out.
+
+### When it helps
+
+| Your program | What the last stage needs |
+|---|---|
+| Go, Rust, C | Only the compiled file |
+| A website made with Node.js | The finished pages, and a web server such as nginx |
+| Java | The compiled file and a program to run it, without the compiler |
+
+An app that runs directly with Node.js or Python needs its language and its packages in the end too. It
+gains less, but the idea is the same: leave behind what was needed only for the build.
+
+<Callout kind="note">
+  For a compiled Go program, the last stage can even start with `FROM scratch`. That is an empty image,
+  without a shell. It is the smallest choice, but you cannot look around in such a container.
+</Callout>
+
+## Break it
+
+In the folder `lost`, somebody forgot `--from=build`:
+
+<CommandBlock command="docker build -t lost lost" />
+
+<Output
+  isTable
+  lines={[
+    "",
+    "[+] Building 0.6s (6/6) FINISHED                                 docker:default",
+    " => [internal] load build definition from Dockerfile                       0.1s",
+    " => => transferring dockerfile: 176B                                       0.0s",
+    " => [internal] load metadata for docker.io/library/alpine:3.24             0.1s",
+    " => [internal] load .dockerignore                                          0.1s",
+    " => => transferring context: 2B                                            0.0s",
+    " => [internal] load build context                                          0.1s",
+    " => => transferring context: 2B                                            0.0s",
+    " => CANCELED [stage-1 1/2] FROM docker.io/library/alpine:3.24@sha256:f59ab 0.1s",
+    " => => resolve docker.io/library/alpine:3.24@sha256:f59abe656b692d901e184b 0.1s",
+    " => ERROR [stage-1 2/2] COPY /app /usr/local/bin/app                       0.0s",
+    "------",
+    " > [stage-1 2/2] COPY /app /usr/local/bin/app:",
+    "------",
+    "Dockerfile:7",
+    "--------------------",
+    "   5 |     ",
+    "   6 |     FROM alpine:3.24",
+    "   7 | >>> COPY /app /usr/local/bin/app",
+    "   8 |     CMD [\"app\"]",
+    "   9 |     ",
+    "--------------------",
+    "ERROR: failed to build: failed to solve: failed to compute cache key: failed to calculate checksum of ref r8ff65tzqrfgcbij8g3c19j82::gynikv3dbgfsynqwpadrgw144: \"/app\": not found",
+  ]}
+/>
+
+Look at the arrows `>>>`. The line `COPY /app` has no `--from`, so Docker looked for the file in your
+folder. There it does not exist: the first stage made it. The fix is `COPY --from=build /app`.
+
+There is another sign of this mistake. No line of the stage `build` is in the list. No other stage asked
+for it, so Docker did not build it at all.
+
+A wrong name after `--target` gives a clearer message:
+
+<CommandBlock command="docker build --target biuld small" />
+
+<Output
+  isTable
+  lines={[
+    "",
+    "[+] Building 0.1s (1/1) FINISHED                                 docker:default",
+    " => [internal] load build definition from Dockerfile                       0.1s",
+    " => => transferring dockerfile: 189B                                       0.0s",
+    "ERROR: failed to build: failed to solve: target stage \"biuld\" could not be found",
+  ]}
+/>
+
+<Callout kind="careful">
+  A wrong name after `--from=` is harder to read. Docker then thinks that you mean an image with that
+  name, and tries to get it from Docker Hub.
+</Callout>
+
+## Lab
+
+The folder `shop` has a Go program and a Dockerfile with one stage. Its image would be larger than
+400 MB. Open `shop/Dockerfile` in the **Editor** tab, or type `nano shop/Dockerfile`.
+
+Make the image smaller than 50 MB. Then build the first stage alone, as an image for work.
+
+<TryLocally>
+
+Make a folder with a Go program. You do not need Go on your computer, only Docker:
+
+<CommandBlock command="mkdir stages && cd stages" isLocal />
+
+Put three files into it with your editor. `go.mod` names the project:
+
+```text
+module example.com/stages
+
+go 1.27
+```
+
+`main.go` is the program:
+
+```go
+package main
+
+import "fmt"
+
+func main() {
+	fmt.Println("Hello from Go")
+}
+```
+
+And the `Dockerfile` has the same lines as `small/Dockerfile` above. Build it, and look at the size:
+
+<CommandBlock command="docker build -t stages ." isLocal />
+
+<CommandBlock command="docker images stages" isLocal />
+
+<CommandBlock command="docker run --rm stages" isLocal />
+
+The first build downloads the image for Go, and compiles for the first time. That can take some
+minutes. Here it takes seconds.
+
+Remove the image at the end:
+
+<CommandBlock command="docker rmi stages" isLocal />
+
+</TryLocally>
+
+## Remember
+
+- Each `FROM` starts a stage, and only the last one becomes the image.
+- `COPY --from=NAME` takes files from another stage. Tools and code stay behind.
+- `--target NAME` builds only up to one stage.
