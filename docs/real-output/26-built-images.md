@@ -3786,3 +3786,304 @@ alpine:latest   deacde40308b       13.1MB         3.97MB
 one:latest      18fb1a2a2023         13MB         3.88MB
 [exit 0]
 ```
+
+# More health checks
+
+A check that Docker starts by itself, and what it writes down. The container `hr` has a start period, in which a failed check does not count.
+
+`hc/Default`:
+
+```text
+FROM alpine
+HEALTHCHECK CMD true
+CMD ["sleep","300"]
+```
+
+`hc/Slow`:
+
+```text
+FROM alpine
+HEALTHCHECK --interval=2s --timeout=1s --retries=1 CMD sleep 5
+CMD ["sleep","300"]
+```
+
+`hc/Nope`:
+
+```text
+FROM alpine
+HEALTHCHECK --interval=2s --retries=1 CMD ["nope"]
+CMD ["sleep","300"]
+```
+
+`hc/Ready`:
+
+```text
+FROM alpine
+HEALTHCHECK --interval=2s --start-period=30s --retries=1 CMD test -f /ready
+CMD ["sleep","300"]
+```
+
+`hc/Web`:
+
+```text
+FROM node:24-alpine
+WORKDIR /app
+COPY server.js .
+EXPOSE 3000
+HEALTHCHECK --interval=2s CMD wget -qO- http://localhost:3000/ || exit 1
+CMD ["node","server.js"]
+```
+
+`hc/Noweb`:
+
+```text
+FROM alpine
+HEALTHCHECK --interval=2s --retries=1 CMD wget -qO- http://localhost:3000/ || exit 1
+CMD ["sleep","300"]
+```
+
+`hc/server.js`:
+
+```text
+const http = require('http');
+http.createServer((req, res) => { res.end('Hello from Node.js\n'); }).listen(3000, () => console.log('Listening on port 3000'));
+```
+
+## `docker build -q -t hdef -f Default .`
+
+```text
+sha256:1a55e3784d8153ab3d2d48efbb5e91ee7a600a4f9efb042f2e5fca6bc3a69111
+[exit 0]
+```
+
+## `docker history hdef --no-trunc --format '{{.CreatedBy}}' | head -2`
+
+```text
+CMD ["sleep" "300"]
+HEALTHCHECK {Test:[CMD-SHELL true] Interval:0s Timeout:0s StartPeriod:0s StartInterval:0s Retries:0}
+[exit 0]
+```
+
+## `docker image inspect hdef --format '{{json .Config.Healthcheck}}'`
+
+```text
+{"Test":["CMD-SHELL","true"]}
+[exit 0]
+```
+
+## `docker run -d --name hd hdef; docker inspect hd --format '{{json .State.Health}} {{.State.Health.Status}}'`
+
+```text
+44aa3daafad66495bb7d7c8f7cd2e0bff80a726c039ac7df851eb985069c4ae2
+{"Status":"starting","FailingStreak":0,"Log":[]} starting
+[exit 0]
+```
+
+## `docker inspect hd --format '{{json .State}}'`
+
+```text
+{"Status":"running","Running":true,"Paused":false,"Restarting":false,"OOMKilled":false,"Dead":false,"Pid":44701,"ExitCode":0,"Error":"","StartedAt":"2027-01-02T04:04:53.565196108Z","FinishedAt":"0001-01-01T00:00:00Z","Health":{"Status":"starting","FailingStreak":0,"Log":[]}}
+[exit 0]
+```
+
+## `docker inspect hd --format '{{json .Config}}'`
+
+```text
+{"Hostname":"44aa3daafad6","Domainname":"","User":"","AttachStdin":false,"AttachStdout":false,"AttachStderr":false,"Tty":false,"OpenStdin":false,"StdinOnce":false,"Env":["PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"],"Cmd":["sleep","300"],"Healthcheck":{"Test":["CMD-SHELL","true"]},"Image":"hdef","Volumes":null,"WorkingDir":"/","Entrypoint":null,"Labels":{}}
+[exit 0]
+```
+
+## `docker build -q -t hslow -f Slow .`
+
+```text
+sha256:a658ece51c126f4b22ee93654bd36dcfb05bb35d18902016341255ddba8cefcf
+[exit 0]
+```
+
+## `docker run -d --name hs hslow; sleep 5; docker ps --filter name=hs; docker inspect hs --format '{{json .State.Health}}'`
+
+```text
+f04c9b36c7a48c06b55585af38316c7fba0c7942d6560fcac2b41817a32cc2b1
+CONTAINER ID   IMAGE     COMMAND       CREATED         STATUS                     PORTS     NAMES
+f04c9b36c7a4   hslow     "sleep 300"   6 seconds ago   Up 5 seconds (unhealthy)             hs
+{"Status":"unhealthy","FailingStreak":1,"Log":[{"Start":"2027-01-02T04:05:03.377193919Z","End":"2027-01-02T04:05:04.701789179Z","ExitCode":-1,"Output":"Health check exceeded timeout (1s)"}]}
+[exit 0]
+```
+
+## `docker build -q -t hnope -f Nope .`
+
+```text
+sha256:654de0b1878ea3e169a8d54e16bcf40d86c7c43ff9971e95151a7decf95a21ac
+[exit 0]
+```
+
+## `docker run -d --name hx hnope; sleep 4; docker ps --filter name=hx; docker inspect hx --format '{{json .State.Health}}'`
+
+```text
+d84bdc5e9adafb562444e6c24ca087af1c2a9f4ed4bbd409a3e1da497a2dc410
+CONTAINER ID   IMAGE     COMMAND       CREATED         STATUS                     PORTS     NAMES
+d84bdc5e9ada   hnope     "sleep 300"   7 seconds ago   Up 6 seconds (unhealthy)             hx
+{"Status":"unhealthy","FailingStreak":1,"Log":[{"Start":"2027-01-02T04:05:13.82058545Z","End":"2027-01-02T04:05:14.193347198Z","ExitCode":-1,"Output":"OCI runtime exec failed: exec failed: unable to start container process: exec: \"nope\": executable file not found in $PATH"}]}
+[exit 0]
+```
+
+## `docker build -q -t hready -f Ready .`
+
+```text
+sha256:5ea02988af8ecb22bbc0f3a5830ad6f6735a6bff54e93aab2de47b779e52ed00
+[exit 0]
+```
+
+## `docker run -d --name hr hready; sleep 5; docker ps --filter name=hr; docker inspect hr --format '{{json .State.Health}}'`
+
+```text
+4eb86270e406ef1aac7e4746ec48318575540febfe77a3f5418cfdd90a38e0b6
+CONTAINER ID   IMAGE     COMMAND       CREATED         STATUS                            PORTS     NAMES
+4eb86270e406   hready    "sleep 300"   7 seconds ago   Up 5 seconds (health: starting)             hr
+{"Status":"starting","FailingStreak":0,"Log":[]}
+[exit 0]
+```
+
+## `docker exec hr touch /ready; sleep 3; docker ps --filter name=hr; docker inspect hr --format '{{.State.Health.Status}} {{.State.Health.FailingStreak}}'`
+
+```text
+CONTAINER ID   IMAGE     COMMAND       CREATED          STATUS                             PORTS     NAMES
+4eb86270e406   hready    "sleep 300"   12 seconds ago   Up 10 seconds (health: starting)             hr
+starting 0
+[exit 0]
+```
+
+## `docker exec hr rm /ready; sleep 3; docker ps --filter name=hr; docker inspect hr --format '{{json .State.Health}}'`
+
+```text
+CONTAINER ID   IMAGE     COMMAND       CREATED          STATUS                      PORTS     NAMES
+4eb86270e406   hready    "sleep 300"   16 seconds ago   Up 15 seconds (unhealthy)             hr
+{"Status":"unhealthy","FailingStreak":1,"Log":[{"Start":"2027-01-02T04:05:28.263556912Z","End":"2027-01-02T04:05:28.560681216Z","ExitCode":1,"Output":""},{"Start":"2027-01-02T04:05:33.569665431Z","End":"2027-01-02T04:05:34.240879351Z","ExitCode":0,"Output":""},{"Start":"2027-01-02T04:05:36.243411781Z","End":"2027-01-02T04:05:36.441454211Z","ExitCode":1,"Output":""}]}
+[exit 0]
+```
+
+## `docker restart -t 1 hr; docker ps --filter name=hr; docker inspect hr --format '{{json .State.Health}}'`
+
+```text
+hr
+CONTAINER ID   IMAGE     COMMAND       CREATED          STATUS                                     PORTS     NAMES
+4eb86270e406   hready    "sleep 300"   20 seconds ago   Up Less than a second (health: starting)             hr
+{"Status":"starting","FailingStreak":0,"Log":[{"Start":"2027-01-02T04:05:28.263556912Z","End":"2027-01-02T04:05:28.560681216Z","ExitCode":1,"Output":""},{"Start":"2027-01-02T04:05:33.569665431Z","End":"2027-01-02T04:05:34.240879351Z","ExitCode":0,"Output":""},{"Start":"2027-01-02T04:05:36.243411781Z","End":"2027-01-02T04:05:36.441454211Z","ExitCode":1,"Output":""},{"Start":"2027-01-02T04:05:38.444177949Z","End":"2027-01-02T04:05:39.494172218Z","ExitCode":1,"Output":""}]}
+[exit 0]
+```
+
+## `docker pause hr; docker ps --filter name=hr; docker unpause hr`
+
+```text
+hr
+CONTAINER ID   IMAGE     COMMAND       CREATED          STATUS                  PORTS     NAMES
+4eb86270e406   hready    "sleep 300"   21 seconds ago   Up 2 seconds (Paused)             hr
+hr
+[exit 0]
+```
+
+## `docker stop -t 1 hr; docker inspect hr --format '{{json .State.Health}}'`
+
+```text
+hr
+{"Status":"unhealthy","FailingStreak":0,"Log":[{"Start":"2027-01-02T04:05:28.263556912Z","End":"2027-01-02T04:05:28.560681216Z","ExitCode":1,"Output":""},{"Start":"2027-01-02T04:05:33.569665431Z","End":"2027-01-02T04:05:34.240879351Z","ExitCode":0,"Output":""},{"Start":"2027-01-02T04:05:36.243411781Z","End":"2027-01-02T04:05:36.441454211Z","ExitCode":1,"Output":""},{"Start":"2027-01-02T04:05:38.444177949Z","End":"2027-01-02T04:05:39.494172218Z","ExitCode":1,"Output":""}]}
+[exit 0]
+```
+
+## `docker build -q -t hweb -f Web .`
+
+```text
+sha256:96797fd450a9e0efa1a13518e267600a6b02cd491d50556045bd20346a24294d
+[exit 0]
+```
+
+## `docker run -d --name hw hweb; sleep 4; docker ps --filter name=hw; docker inspect hw --format '{{json .State.Health}}'; docker logs hw`
+
+```text
+6f656c3bee2fbd1ec242eafdb9eb30cf1222168dfc0bd27ad1f9350a2b15e950
+CONTAINER ID   IMAGE     COMMAND                  CREATED         STATUS                   PORTS      NAMES
+6f656c3bee2f   hweb      "docker-entrypoint.s…"   7 seconds ago   Up 5 seconds (healthy)   3000/tcp   hw
+{"Status":"healthy","FailingStreak":0,"Log":[{"Start":"2027-01-02T04:07:48.746136763Z","End":"2027-01-02T04:07:49.003460857Z","ExitCode":0,"Output":"Hello from Node.js\n"}]}
+Listening on port 3000
+[exit 0]
+```
+
+## `docker build -q -t hnoweb -f Noweb .`
+
+```text
+sha256:6cde1946a74032b03f28a082acfc497ab0e1cf194229a9f93b1fe569e63f70c3
+[exit 0]
+```
+
+## `docker run -d --name hnw hnoweb; sleep 4; docker ps --filter name=hnw; docker inspect hnw --format '{{json .State.Health}}'`
+
+```text
+ef45f02ffff9b0418b88fac17d91268162417185fa5308da060c599b70876e27
+CONTAINER ID   IMAGE     COMMAND       CREATED         STATUS                     PORTS     NAMES
+ef45f02ffff9   hnoweb    "sleep 300"   6 seconds ago   Up 5 seconds (unhealthy)             hnw
+{"Status":"unhealthy","FailingStreak":1,"Log":[{"Start":"2027-01-02T04:08:01.300897915Z","End":"2027-01-02T04:08:01.650672169Z","ExitCode":1,"Output":"wget: can't connect to remote host: Connection refused\n"}]}
+[exit 0]
+```
+
+## `docker ps --filter health=healthy --format '{{.Names}} {{.Status}}'`
+
+```text
+hw Up 18 seconds (healthy)
+hd Up 3 minutes (healthy)
+[exit 0]
+```
+
+## `docker ps --filter health=starting --format '{{.Names}} {{.Status}}'`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker ps -a --filter health=none --format '{{.Names}} {{.Status}}'`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker ps --filter health=bad`
+
+```text
+Error response from daemon: invalid filter 'health=bad': invalid value for health (bad): must be one of none, starting, healthy, unhealthy
+[exit 1]
+```
+
+## `docker run -d --name hnc --no-healthcheck hdef; docker inspect hnc --format '{{json .Config.Healthcheck}} {{json .State.Health}}'; docker inspect hnc --format '{{.State.Health.Status}}'`
+
+```text
+2f075f7be5ba228630890ce0f5ab9f7b7351489baefb90bb1a4cfb114ccc8a16
+{"Test":["NONE"]} null
+
+template parsing error: template: :1:8: executing "" at <.State.Health.Status>: map has no entry for key "Health"
+[exit 1]
+```
+
+## `docker create --name hcr hdef; docker ps -a --filter name=hcr; docker inspect hcr --format '{{json .State.Health}}'`
+
+```text
+cbf85ee866004b4144b0581ff94c3937c638702ee099b795a30e231ce3f7c4e3
+CONTAINER ID   IMAGE     COMMAND       CREATED        STATUS    PORTS     NAMES
+cbf85ee86600   hdef      "sleep 300"   1 second ago   Created             hcr
+null
+[exit 0]
+```
+
+## `docker rm -f hd hs hx hr hw hnw hnc hcr`
+
+```text
+hd
+hs
+hx
+hr
+hw
+hnw
+hnc
+hcr
+[exit 0]
+```

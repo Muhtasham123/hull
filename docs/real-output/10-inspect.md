@@ -2666,3 +2666,50 @@ map[maintainer:NGINX Docker Maintainers <docker-maint@nginx.com>] map[] [] <nil>
 [exit 0]
 ```
 
+# Templates that ask for something missing
+
+Go names the place of the second field, however long the path is. A name that is missing in a map, such as a label, is no error.
+
+## `docker create --name tpl alpine sleep 1`
+
+```text
+49d33625f34a15ce7d9f3f712b6d90842dad6a4f919f02e67c8c5c0b0d4b851d
+[exit 0]
+```
+
+## `docker inspect --format '{{.Nope.Deeper}}' tpl`
+
+```text
+
+template parsing error: template: :1:7: executing "" at <.Nope.Deeper>: map has no entry for key "Nope"
+[exit 1]
+```
+
+## `docker inspect --format '{{.HostConfig.LogConfig.Nope}}' tpl`
+
+```text
+
+template parsing error: template: :1:13: executing "" at <.HostConfig.LogConfig.Nope>: map has no entry for key "Nope"
+[exit 1]
+```
+
+## `docker inspect --format '{{.Config.Labels.Nope}}' tpl`
+
+```text
+<no value>
+[exit 0]
+```
+
+## `docker inspect --format '{{.NetworkSettings.Networks.foo.IPAddress}}' tpl`
+
+```text
+<no value>
+[exit 0]
+```
+
+## `docker inspect --format '{{json .Config.Labels.Nope}}' tpl`
+
+```text
+null
+[exit 0]
+```
