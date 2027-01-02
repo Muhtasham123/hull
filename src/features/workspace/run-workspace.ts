@@ -1,3 +1,4 @@
+import { followMachine } from '@/features/editor/follow-machine';
 import { followLab } from '@/features/lab/follow-lab';
 import { playPlans, runClock } from '@/features/playback/play-plans';
 import { followPlayback } from '@/features/visualizer/follow-playback';
@@ -24,6 +25,7 @@ export function runWorkspace(
     playPlans({ measureStepMs: follower.measureStepMs }),
     runClock(),
     keepSaved(purpose),
+    followMachine(),
     follower.stop,
   ];
   if (purpose.kind === 'lesson' && lab !== null) {

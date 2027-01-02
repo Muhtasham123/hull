@@ -113,7 +113,7 @@ Every phase starts on a new branch from an up-to-date `main` and ends with a mer
 
 ## Phase 5. Building images (release 0.2)
 
-- [ ] File editor panel with tabs; `nano`, `vi` and `code` open it
+- [x] File editor panel with tabs; `nano`, `vi` and `code` open it
 - [x] Dockerfile parser with real error messages
 - [x] Cache keys, stages, `.dockerignore`, `RUN` recipes
 - [x] `build` and the other phase 5 commands

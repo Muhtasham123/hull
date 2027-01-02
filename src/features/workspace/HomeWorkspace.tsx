@@ -1,6 +1,6 @@
-import { TerminalPanel } from '@/features/terminal/TerminalPanel';
 import { MachinePanel } from './MachinePanel';
 import type { MachinePanelProps } from './MachinePanel';
+import { ShellTile } from './ShellTile';
 
 export interface HomeWorkspaceProps extends Omit<MachinePanelProps, 'inspector'> {
   firstLine: string;
@@ -14,9 +14,7 @@ export function HomeWorkspace({ firstLine, openScene, selectObject }: HomeWorksp
         <MachinePanel inspector="over" openScene={openScene} selectObject={selectObject} />
       </div>
       <div className="relative -mt-px h-90">
-        <div className="absolute inset-0">
-          <TerminalPanel firstLine={firstLine} />
-        </div>
+        <ShellTile firstLine={firstLine} />
       </div>
     </div>
   );

@@ -11,10 +11,14 @@ export interface TerminalPanelProps {
   firstLine?: string | undefined;
   /** Called before a command from the lesson text arrives, so that the shell can be shown. */
   onInsert?: () => void;
+  /** Opens the file editor. */
+  onEdit: () => void;
+  /** True while the editor is in front of the shell. */
+  isCovered: boolean;
 }
 
 /** The shell: a real terminal screen, with the simulator behind it. */
-export function TerminalPanel({ firstLine, onInsert }: TerminalPanelProps) {
+export function TerminalPanel({ firstLine, onInsert, onEdit, isCovered }: TerminalPanelProps) {
   const elementRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<OpenedTerminal>(null);
   const onInsertRef = useRef(onInsert);
@@ -43,8 +47,25 @@ export function TerminalPanel({ firstLine, onInsert }: TerminalPanelProps) {
     };
   }, [firstLine]);
 
+  // The button that led back to the shell is gone, so the keyboard would be nowhere.
+  const wasCoveredRef = useRef(isCovered);
+  useEffect(() => {
+    if (wasCoveredRef.current && !isCovered && document.activeElement === document.body) {
+      terminalRef.current?.focus();
+    }
+    wasCoveredRef.current = isCovered;
+  }, [isCovered]);
+
   return (
-    <Panel title="Shell" aside={<SimulatedLink />}>
+    <Panel
+      title="Shell"
+      aside={
+        <div className="flex items-center gap-2">
+          <Button label="Edit files" onPress={onEdit} />
+          <SimulatedLink />
+        </div>
+      }
+    >
       {/* The hidden text for screen readers takes its font from here. A terminal shows "->" as typed. */}
       <div className="min-h-0 flex-1 bg-void py-2 pl-4 font-mono [font-variant-ligatures:none]">
         <div ref={elementRef} className="h-full" />

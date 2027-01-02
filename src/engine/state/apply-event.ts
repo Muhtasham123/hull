@@ -27,7 +27,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     case 'image.added':
       draft.images[event.image.id] = event.image;
       // A build that gives the same image again brings it back into sight.
-      delete draft.detachedImages[event.image.id];
+      removeEntry(draft.detachedImages, event.image.id);
       return;
     case 'image.tagged':
       moveTag(draft, event.imageId, event.tag);
@@ -254,6 +254,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     case 'trace.process-signal':
     case 'trace.port-conflict':
     case 'trace.dns-lookup':
+    case 'trace.editor-opened':
     case 'trace.packet':
       return;
   }

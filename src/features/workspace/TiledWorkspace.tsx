@@ -3,14 +3,14 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import { Splitter } from '@/components/ui/Splitter';
+import { useEditorStore } from '@/features/editor/editor-store';
 import { TaskBar } from '@/features/lab/TaskBar';
-import { TerminalPanel } from '@/features/terminal/TerminalPanel';
 import type { LabDefinition } from '@/labs/lab-types';
-import { useWorkspaceStore } from '@/stores/workspace-store';
 import { MachinePanel } from './MachinePanel';
 import type { MachinePanelProps } from './MachinePanel';
 import type { WorkspacePurpose } from './open-workspace';
 import { PlaygroundBar } from './PlaygroundBar';
+import { ShellTile } from './ShellTile';
 import { useIsWide } from './use-is-wide';
 import { ViewSwitcher } from './ViewSwitcher';
 import type { ViewId } from './ViewSwitcher';
@@ -50,11 +50,11 @@ export function TiledWorkspace({
   const isLesson = purpose.kind === 'lesson';
   const rootRef = useRef<HTMLDivElement>(null);
   const tilesRef = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<ViewId>(isLesson ? 'lesson' : 'shell');
+  const [view, setView] = useState<Exclude<ViewId, 'editor'>>(isLesson ? 'lesson' : 'shell');
   const [theoryShare, setTheoryShare] = useState(THEORY_SHARE.usual);
   const [machineShare, setMachineShare] = useState(() => chooseMachineShare(isLesson));
   const isWide = useIsWide();
-  const machineNumber = useWorkspaceStore((state) => state.machineNumber);
+  const { isShown: isEditing, show: showEditor, hide: hideEditor } = useEditorStore();
 
   function findLesson(): HTMLElement | null {
     return rootRef.current?.closest<HTMLElement>(LESSON_SELECTOR) ?? null;
@@ -77,7 +77,17 @@ export function TiledWorkspace({
     });
   }
 
-  const hiddenUnless = (shown: ViewId) => (view === shown ? undefined : 'max-lg:invisible');
+  // The editor is in the place of the shell. On a narrow screen it has its own name in the bar.
+  function handleChoose(chosen: ViewId): void {
+    if (chosen === 'editor') {
+      showEditor();
+    } else if (chosen === 'shell') {
+      hideEditor();
+    }
+    setView(chosen === 'editor' ? 'shell' : chosen);
+  }
+
+  const hiddenUnless = (shown: typeof view) => (view === shown ? undefined : 'max-lg:invisible');
   return (
     <div ref={rootRef} className="flex h-full min-h-0">
       {isLesson && (
@@ -124,9 +134,7 @@ export function TiledWorkspace({
           </div>
           <div className={clsx('relative min-h-0', hiddenUnless('shell'))}>
             {/* The shell measures the room it has, so it must not decide about it. */}
-            <div className="absolute inset-0">
-              <TerminalPanel key={machineNumber} onInsert={handleInsert} />
-            </div>
+            <ShellTile onInsert={handleInsert} />
           </div>
         </div>
         {lab !== null && isLesson && (
@@ -134,7 +142,11 @@ export function TiledWorkspace({
         )}
         {!isLesson && <PlaygroundBar onReset={onReset} />}
       </div>
-      <ViewSwitcher view={view} hasLesson={isLesson} onChoose={setView} />
+      <ViewSwitcher
+        view={view === 'shell' && isEditing ? 'editor' : view}
+        hasLesson={isLesson}
+        onChoose={handleChoose}
+      />
     </div>
   );
 }

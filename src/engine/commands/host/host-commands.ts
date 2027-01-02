@@ -23,6 +23,7 @@ import { hostnameCommand } from './hostname';
 import { lsCommand } from './ls';
 import { mkdirCommand } from './mkdir';
 import { mvCommand } from './mv';
+import { EDITOR_COMMANDS } from './open-editor';
 import { printfCommand } from './printf';
 import { pwdCommand } from './pwd';
 import { rmCommand } from './rm';
@@ -71,6 +72,7 @@ export const HOST_COMMANDS: readonly ShellCommand[] = [
   uniqCommand,
   wcCommand,
   xargsCommand,
+  ...EDITOR_COMMANDS,
   exitWith('true', 0),
   exitWith('false', 1),
 ];
@@ -88,7 +90,6 @@ export const HOST_UNSIMULATED = new Set([
   'bash',
   'chmod',
   'chown',
-  'code',
   'cut',
   'df',
   'diff',
@@ -104,7 +105,6 @@ export const HOST_UNSIMULATED = new Set([
   'ln',
   'man',
   'more',
-  'nano',
   'ps',
   'read',
   'readlink',
@@ -123,8 +123,6 @@ export const HOST_UNSIMULATED = new Set([
   'tr',
   'type',
   'unset',
-  'vi',
-  'vim',
   'which',
   'yes',
 ]);

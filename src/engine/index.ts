@@ -18,6 +18,12 @@ export { rememberLines } from './commands/host/history';
 export { listListeningPorts } from './behaviours/listening-ports';
 export { HOST_KERNEL } from './behaviours/host-kernel';
 export { hostPidOf, listLastingProcesses } from './behaviours/processes';
+export {
+  findEditorTarget,
+  listEditableFiles,
+  planFileSave,
+  readEditedFile,
+} from './files/edit-files';
 export { findImageOf } from './state/selectors';
 export { listChanges } from './commands/docker/container/diff';
 export { measureUsage } from './behaviours/resource-usage';

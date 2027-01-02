@@ -92,6 +92,7 @@ const CUE_TABLE: CueTable = {
       travel(network, container, 'request', event.answer ?? 'no such name'),
     ];
   },
+  'trace.editor-opened': noMotion,
   'trace.packet': (event, machine) => [
     {
       kind: 'travel',

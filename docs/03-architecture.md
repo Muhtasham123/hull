@@ -151,7 +151,7 @@ React draws the scene as SVG and Motion plays the cues. Details are in [09-anima
 ## 10. Loading and performance
 
 - Theory HTML arrives first. The workspace uses `client:only="react"`, with a same-sized placeholder so nothing jumps.
-- The file editor is loaded the first time a file is opened.
+- The file editor is loaded the first time a file is opened. Only `features/editor/CodeEditor.tsx` imports CodeMirror, and the size check knows that name. The list of open files and the buttons around them are always there, because `nano` in the shell has to reach them.
 - Each lab is its own chunk, and so is each scene of the machine view. A page loads the scene its lesson opens with, and another one when its tab is pressed. The dot on a tab therefore comes from a list of what each scene draws (`cues/find-scene-with-news.ts`), not from the scene itself.
 - Data that several simulated images share is written once. Compression only finds repeats that are close together, so the second copy of a long list costs as much as the first.
 - The two fonts are preloaded and limited to the Latin character set.

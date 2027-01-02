@@ -55,6 +55,7 @@ async function loadRareLetters(fontFamily: string): Promise<void> {
 export interface OpenedTerminal {
   /** Does what Ctrl+C does, for someone whose keyboard has no Ctrl. */
   pressInterrupt: () => void;
+  focus: () => void;
   /** Takes the terminal away again. */
   close: () => void;
 }
@@ -129,6 +130,9 @@ export function openTerminal(element: HTMLElement, options: TerminalOptions): Op
     pressInterrupt: () => {
       terminal.focus();
       session.handleData(INTERRUPT_KEY);
+    },
+    focus: () => {
+      terminal.focus();
     },
     close: () => {
       observer.disconnect();

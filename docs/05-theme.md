@@ -462,6 +462,8 @@ The terminal's 16 ANSI colors map to the tokens: red to `error`, green to `succe
 
 **The file editor** uses the same colors. CodeMirror is light by default, so give it our own theme with `EditorView.theme({ ... }, { dark: true })` for the surfaces and a `HighlightStyle` for the code colors, both using the CSS variables directly.
 
+The editor stands in front of the shell, in the same panel, and "Back to the shell" leads back. An open file with unsaved text has the same dot as a scene with news, and the line under the text says it in words. Ctrl+S saves. Tab leaves the text, as everywhere else. On a phone the editor has its own name in the bar at the bottom.
+
 ## 8. Writing style in the interface
 
 - Talk to the student as "you". Short sentences, common words.

@@ -10,7 +10,7 @@ const SCRIPTS: Readonly<Record<string, string>> = {
   '/_astro/page.A.js': 'import{a}from"./shared.D.js";',
   '/_astro/Workspace.B.js':
     'import"./shared.D.js";import(`./ports.lab.E.js`);import("./logs.lab.F.js");' +
-    "import('./kernel-scene.G.js');import('./layers-scene.H.js');import('./editor.I.js');" +
+    "import('./kernel-scene.G.js');import('./layers-scene.H.js');import('./editor.I.js');import('./CodeEditor.Z.js');" +
     "import('./nginx.data.K.js');import('./redis.data.L.js');import('./packages.data.M.js')",
   '/_astro/client.C.js': 'export{x}from"./shared.D.js"',
   '/_astro/shared.D.js': 'export const a=1',

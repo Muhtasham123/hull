@@ -4,6 +4,7 @@ import {
   MissingEngineData,
   planAnswer,
   planElapsedTime,
+  planFileSave,
   planInterrupt,
   planKeyPress,
   planLine,
@@ -61,7 +62,20 @@ export interface OpeningState {
   clockAheadMs: number;
 }
 
+/** A file the editor could not save, with the reason in our own words. */
+export interface FailedSave {
+  path: string;
+  message: string;
+}
+
 interface WorkspaceState extends PlaybackState {
+  /**
+   * Texts saved in the editor while a command plays, by path. The steps of the command were
+   * planned for the files as they were, so these are written as soon as it has ended.
+   */
+  waitingSaves: Readonly<Record<string, string>>;
+  /** The last save that did not work. Null after one that did. */
+  failedSave: FailedSave | null;
   /** Goes up with every opened machine, so that the shell notices a new one. */
   machineNumber: number;
   /** True when the machine was saved by an earlier visit. The shell then says so. */
@@ -83,6 +97,8 @@ interface WorkspaceState extends PlaybackState {
   openMachine: (machine: Machine, opening?: OpeningState) => void;
   setTerminalColumns: (columns: number) => void;
   submitLine: (line: string) => void;
+  /** Writes a file of the student's computer, now or when the playing command has ended. */
+  saveFile: (path: string, text: string) => void;
   /** The answer to a question such as the one of "docker system prune". */
   submitAnswer: (answer: string) => void;
   /** A key for a program that fills the screen, such as "q" in "top". */
@@ -131,7 +147,8 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
     try {
       const before = get();
       const changed = makeNext(before);
-      set({ ...changed, ...recordFinishedLine({ ...before, ...changed }) });
+      const after = { ...before, ...changed };
+      set({ ...changed, ...recordFinishedLine(after), ...writeWaitingSaves(after) });
     } catch (error) {
       if (error instanceof MissingEngineData) {
         loadThenChange(error.dataName, makeNext);
@@ -177,6 +194,8 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
 
   return {
     ...createPlaybackState(createMachine(FIRST_SEED, Date.now())),
+    waitingSaves: {},
+    failedSave: null,
     machineNumber: 0,
     isRestored: false,
     commandRecords: [],
@@ -192,6 +211,8 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
       set((state) => ({
         ...createPlaybackState(machine),
         clockAheadMs: opening?.clockAheadMs ?? 0,
+        waitingSaves: {},
+        failedSave: null,
         machineNumber: state.machineNumber + 1,
         isRestored: opening !== undefined,
         commandRecords: [],
@@ -209,6 +230,9 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
       if (get().playbackStatus === 'idle' && !get().isLoading) {
         change((state) => runLine(state, line));
       }
+    },
+    saveFile: (path, text) => {
+      change((state) => ({ waitingSaves: { ...state.waitingSaves, [path]: text } }));
     },
     submitAnswer: (answer) => {
       change((state) =>
@@ -295,6 +319,11 @@ export function selectShownMachine(state: PlaybackState): Machine {
   return viewedStepIndex === null ? machine : (snapshots[viewedStepIndex] ?? machine);
 }
 
+/** The machine to keep for the next visit: also what was saved while a command still plays. */
+export function selectMachineToKeep(state: WorkspaceState): Machine {
+  return writeSaves(state).machine;
+}
+
 /** The lines Up walks through in the active shell, as the shell remembers them. */
 export function selectRecallHistory(state: WorkspaceState): string[] {
   const isOnHost = state.machine.sessions.length === 1;
@@ -318,6 +347,30 @@ function recordFinishedLine(state: WorkspaceState): Partial<WorkspaceState> {
   }
   const record = { ...state.runningLine, exitCode: state.currentPlan?.exitCode ?? 0 };
   return { commandRecords: [...state.commandRecords, record], runningLine: null };
+}
+
+/** Saving is an event on the machine like any other, so "cat" and "docker build" see it. */
+function writeWaitingSaves(state: WorkspaceState): Partial<WorkspaceState> {
+  if (isPlanRunning(state) || Object.keys(state.waitingSaves).length === 0) {
+    return {};
+  }
+  return { ...writeSaves(state), waitingSaves: {} };
+}
+
+function writeSaves(
+  state: WorkspaceState,
+): Pick<WorkspaceState, 'machine' | 'passedTime' | 'failedSave'> {
+  let written: PlaybackState = state;
+  let failedSave: FailedSave | null = null;
+  for (const [path, text] of Object.entries(state.waitingSaves)) {
+    const save = planFileSave(written.machine, path, text, readNowMs(state));
+    if (save.kind === 'failed') {
+      failedSave = { path, message: save.message };
+      continue;
+    }
+    written = applyPassedTime(written, save.events);
+  }
+  return { machine: written.machine, passedTime: written.passedTime, failedSave };
 }
 
 function runLine(state: WorkspaceState, line: string): Partial<WorkspaceState> {

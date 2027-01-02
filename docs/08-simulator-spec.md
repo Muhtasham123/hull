@@ -584,6 +584,8 @@ export type TraceEvent =
   | { type: 'trace.process-signal'; containerId: string; signal: SignalName }
   | { type: 'trace.port-conflict'; hostPort: number; holderContainerId: string }
   | { type: 'trace.dns-lookup'; containerId: string; name: string; answer: string | null }
+  /** "nano" and the like: the page opens this file of the student's computer. */
+  | { type: 'trace.editor-opened'; path: string }
   | {
       type: 'trace.packet';
       from: PacketEnd;
@@ -758,7 +760,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     case 'image.added':
       draft.images[event.image.id] = event.image;
       // A build that gives the same image again brings it back into sight.
-      delete draft.detachedImages[event.image.id];
+      removeEntry(draft.detachedImages, event.image.id);
       return;
     case 'image.tagged':
       moveTag(draft, event.imageId, event.tag);
@@ -973,6 +975,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     case 'trace.process-signal':
     case 'trace.port-conflict':
     case 'trace.dns-lookup':
+    case 'trace.editor-opened':
     case 'trace.packet':
       return;
   }
@@ -1587,6 +1590,7 @@ The commands above are built, but these parts of them are not. Each one gives th
 | `date` | Everything but plain `date`, and a `TZ` variable other than UTC |
 | `ping` inside a container | A run without `-c`, a count other than 1 or 2, and addresses that no container has |
 | `which` inside a container | All of it |
+| `nano`, `vi`, `vim`, `code` | Options, no file name, a folder, files outside the home folder, and all of it inside a container |
 | `uname` | `-p`, `-i`, long options such as `--all`, and wrong options |
 | `test` and `[` | More than one question, and questions other than `-e -f -d -s -n -z = !=`, with `!` before them |
 | `sh -c` and `bash -c` | Options other than `-ec`. `$0`, `$1` and the like, which the words after the line fill in. Pipes, `<` and `$(...)` inside the quotes, `>` after a command that prints and never ends, and a path through a file, as in `> /etc/passwd/x` |
@@ -1626,6 +1630,8 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 ### Host shell
 
 `ls cd pwd cat echo mkdir touch rm cp mv clear history whoami hostname uname date env printenv export curl help exit`, plus `nano`, `vi`, `vim` and `code`, which open the file editor.
+
+**`nano`, `vi`, `vim` and `code`** open one or more files in the editor of the site. They are none of these programs: they take no options, and the shell goes on at once. The step carries `trace.editor-opened`, and the page opens the file. Only text files in the home folder can be opened. A save is planned by `planFileSave`, which gives `host.file-written` events, so `cat` and `docker build` see the new text. While a command plays, the workspace store keeps a saved text in `waitingSaves` and writes it when the command has ended, because the steps were planned for the files as they were. The code is in `src/engine/files/edit-files.ts`. Inside a container these names get the usual answer of its image.
 
 **`uname`** takes `-a -s -n -r -v -m -o`, alone or together, on the computer and in every image. Both report the release that `docker info` shows, `HOST_KERNEL` in `src/engine/behaviours/host-kernel.ts`, because a container uses the kernel of its computer. The texts are in `docs/real-output/20-uname.md`.
 
@@ -1798,6 +1804,9 @@ If the version is older, run a migration. Settings and labs that do not match th
 | `MissingEngineData` | Thrown by any function here when it needs a part that was not handed over yet. `dataName` says which. The caller loads it and asks again |
 | `collectAskedData(action)` | The parts an action asks for, so that a lesson page can load them ahead |
 | `findDataOfMachine(machine)` | The parts a saved machine needs |
+| `findEditorTarget(machine, typedPath)` | What opening this path in the file editor leads to |
+| `listEditableFiles(machine)`, `readEditedFile(machine, path)` | The text files of the student, and the text in one |
+| `planFileSave(machine, path, text, nowMs)` | The events of a save in the editor, or why it does not work |
 | `findImageOf(machine, container)` | The image of a container, also when it was removed while the container uses it |
 | `suggestCompletions(textBeforeCursor, machine)` | Tab completion |
 | `getPrompt(machine)` | Prompt text for the active session |

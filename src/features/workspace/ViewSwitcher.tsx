@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChoiceGroup } from '@/components/ui/ChoiceGroup';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
-export type ViewId = 'lesson' | 'machine' | 'shell';
+export type ViewId = 'lesson' | 'machine' | 'shell' | 'editor';
 
 export interface ViewSwitcherProps {
   view: ViewId;
@@ -32,6 +32,7 @@ export function ViewSwitcher({ view, hasLesson, onChoose }: ViewSwitcherProps) {
       news: isMachineSeen ? undefined : 'shows what your command did',
     },
     { value: 'shell' as const, label: 'Shell' },
+    { value: 'editor' as const, label: 'Editor' },
   ];
   return (
     <div className="visible fixed inset-x-0 bottom-0 z-10 flex h-11 items-end justify-center border-t border-line bg-raised lg:hidden">

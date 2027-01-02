@@ -140,6 +140,8 @@ export type TraceEvent =
   | { type: 'trace.process-signal'; containerId: string; signal: SignalName }
   | { type: 'trace.port-conflict'; hostPort: number; holderContainerId: string }
   | { type: 'trace.dns-lookup'; containerId: string; name: string; answer: string | null }
+  /** "nano" and the like: the page opens this file of the student's computer. */
+  | { type: 'trace.editor-opened'; path: string }
   | {
       type: 'trace.packet';
       from: PacketEnd;

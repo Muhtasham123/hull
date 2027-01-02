@@ -5,7 +5,7 @@ import type { LabDefinition } from '@/labs/lab-types';
 import type { SceneId } from '@/features/visualizer/visualizer-types';
 import { askWithData, loadEngineData } from '@/stores/load-engine-data';
 import { loadSavedLab, saveLab } from '@/stores/saved-labs';
-import { readNowMs, useWorkspaceStore } from '@/stores/workspace-store';
+import { readNowMs, selectMachineToKeep, useWorkspaceStore } from '@/stores/workspace-store';
 
 /*
  * Which machine a page opens, and where it is kept between visits.
@@ -94,10 +94,9 @@ export function keepSaved(purpose: WorkspacePurpose): () => void {
     const state = useWorkspaceStore.getState();
     // The machine may be the reason our code failed, so it must not come back.
     if (!state.hasCrashed) {
-      const { machine, commandHistory } = state;
       saveLab(labName, {
-        machine,
-        commandHistory: [...commandHistory],
+        machine: selectMachineToKeep(state),
+        commandHistory: [...state.commandHistory],
         savedAtMs: readNowMs(state),
       });
     }
@@ -108,7 +107,9 @@ export function keepSaved(purpose: WorkspacePurpose): () => void {
   };
   const stopListening = useWorkspaceStore.subscribe((state, previous) => {
     const isChanged =
-      state.machine !== previous.machine || state.commandHistory !== previous.commandHistory;
+      state.machine !== previous.machine ||
+      state.waitingSaves !== previous.waitingSaves ||
+      state.commandHistory !== previous.commandHistory;
     if (isChanged) {
       timer ??= setTimeout(handleLeaving, SAVE_DELAY_MS);
     }

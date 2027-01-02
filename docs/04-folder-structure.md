@@ -146,7 +146,7 @@ hull/
 │   │   │   ├── nodes/               NodeView.tsx draws every kind; node-style.ts has the shapes and colors
 │   │   │   ├── inspector/           Details of the selected object
 │   │   │   └── testing/             Machines for the tests
-│   │   ├── editor/                  File tabs and CodeMirror
+│   │   ├── editor/                  Open files, the question before closing, and CodeEditor.tsx, the only file with CodeMirror
 │   │   ├── lab/                     Task list, hints, reset
 │   │   ├── progress/                Continue button, lesson marks, finishing by reading, notice when nothing is saved, export and import
 │   │   └── settings/                Connects the settings dialog to the store

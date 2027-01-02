@@ -4,7 +4,7 @@ import { gzipSync } from 'node:zlib';
  * How much JavaScript a built lesson page loads by itself: what the page and its workspace
  * import, the lab of the lesson, the scene it opens with and the engine data its commands
  * need. The labs, scenes and data of other lessons are files of their own, which the browser
- * does not load here.
+ * does not load here. The code of the file editor comes only when a file is opened.
  */
 
 /** The budget of 03-architecture.md, section 10. One KB is 1000 bytes. */
@@ -31,6 +31,9 @@ const LAB_FILE = /\/([^/]+)\.lab\.[^/]+\.js$/;
 const SCENE_FILE = /\/([^/]+)-scene\.[^/]+\.js$/;
 /** "nginx.data.Bq3xZ1aa.js": a part of the engine's data. */
 const DATA_FILE = /\/([^/]+)\.data\.[^/]+\.js$/;
+
+/** The part of the file editor with CodeMirror, which comes when a file is opened. */
+const CODE_EDITOR_FILE = /\/CodeEditor\.[^/]+\.js$/;
 
 /** What the page says about its lesson. */
 interface LessonNeeds {
@@ -77,7 +80,8 @@ function isForThisLesson(path: string, { labName, sceneId, dataNames }: LessonNe
   return (
     (lab === undefined || lab === labName) &&
     (scene === undefined || scene === sceneId) &&
-    (data === undefined || dataNames.includes(data))
+    (data === undefined || dataNames.includes(data)) &&
+    !CODE_EDITOR_FILE.test(path)
   );
 }
 
