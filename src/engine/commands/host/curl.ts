@@ -1,7 +1,8 @@
+import { needEngineData } from '../../data/engine-data';
 import { findListener } from '../../behaviours/listening-ports';
 import { answerRequest } from '../../behaviours/web-server';
 import type { HttpAnswer, HttpRequest } from '../../behaviours/web-server';
-import { findPortHolder } from '../../state/selectors';
+import { findImageOf, findPortHolder } from '../../state/selectors';
 import type { ShellCommand, ShellCommandContext } from '../../types/command';
 import type { MachineEvent } from '../../types/events';
 import type { Container, Machine, PublishedPort } from '../../types/machine';
@@ -20,7 +21,8 @@ const USAGE_ERROR = "curl: try 'curl --help' or 'curl --manual' for more informa
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1']);
 const HTTP_PORT = 80;
 /** The curl of the simulated Ubuntu, from "curl --version" in 05-shells.md. */
-const CURL_AGENT = 'curl/8.5.0';
+const CURL_VERSION = '8.5.0';
+const CURL_AGENT = `curl/${CURL_VERSION}`;
 
 export interface CurlOptions {
   isSilent: boolean;
@@ -36,7 +38,7 @@ export interface Target {
 
 export const curlCommand: ShellCommand = {
   name: 'curl',
-  plan: (words, context) => planCurl(words, context),
+  plan: (words, context) => (isCurlHelp(words) ? planHelp(context) : planCurl(words, context)),
 };
 
 function planCurl(words: readonly string[], context: ShellCommandContext): CommandPlan {
@@ -84,6 +86,18 @@ function planCurl(words: readonly string[], context: ShellCommandContext): Comma
     });
   }
   return planRequest(context, options, target, holder, typed);
+}
+
+function planHelp({ machine, terminalColumns }: ShellCommandContext): CommandPlan {
+  const { formatCurlHelp } = needEngineData('network-tools');
+  const output = new ShellOutput();
+  output.out(`${(formatCurlHelp(CURL_VERSION, terminalColumns) ?? []).join('\n')}\n`);
+  return planShellResult(machine, { output, exitCode: 0, title: 'Print the help' });
+}
+
+/** True for "curl --help" and "curl -h" without a category. */
+export function isCurlHelp(words: readonly string[]): boolean {
+  return words.length === 1 && (words[0] === '--help' || words[0] === '-h');
 }
 
 /** The options and the URLs, or null for an option that is not simulated. */
@@ -172,7 +186,7 @@ function planRequest(
   typed: string,
 ): CommandPlan {
   const { machine } = context;
-  const image = machine.images[holder.imageId];
+  const image = findImageOf(machine, holder);
   const port = holder.ports.find((each) => each.hostPort === target.port);
   const gateway = gatewayOf(machine, holder);
   if (

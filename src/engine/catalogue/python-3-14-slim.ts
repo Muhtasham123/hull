@@ -960,6 +960,16 @@ export const PYTHON_3_14_SLIM: CatalogueImage = {
       group: 'root',
       modifiedAtMs: 1_797_649_330_000,
     },
+    '/usr/lib/os-release': {
+      kind: 'file',
+      mode: '-rw-r--r--',
+      owner: 'root',
+      group: 'root',
+      content:
+        'PRETTY_NAME="Debian GNU/Linux 13 (trixie)"\nNAME="Debian GNU/Linux"\nVERSION_ID="13"\nVERSION="13 (trixie)"\nVERSION_CODENAME=trixie\nDEBIAN_VERSION_FULL=13.8\nID=debian\nHOME_URL="https://www.debian.org/"\nSUPPORT_URL="https://www.debian.org/support"\nBUG_REPORT_URL="https://bugs.debian.org/"\n',
+      sizeBytes: 286,
+      modifiedAtMs: 1_794_169_200_000,
+    },
     '/usr/lib64': {
       kind: 'directory',
       mode: 'drwxr-xr-x',

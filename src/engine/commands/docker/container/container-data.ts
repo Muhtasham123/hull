@@ -17,7 +17,7 @@ import {
 import type { TemplateValue } from '../../../format/go-template';
 import { createId, shortenId } from '../../../format/id';
 import { mainProcessPid } from '../../../state/process-ids';
-import { isContainerUp, lookUpContainer } from '../../../state/selectors';
+import { findImageOf, isContainerUp, lookUpContainer } from '../../../state/selectors';
 import type {
   Container,
   Machine,
@@ -90,7 +90,7 @@ function hasVolumes(container: Container, machine: Machine): boolean {
 }
 
 function volumePathsOf(container: Container, machine: Machine): readonly string[] {
-  return machine.images[container.imageId]?.config.volumePaths ?? [];
+  return findImageOf(machine, container)?.config.volumePaths ?? [];
 }
 
 /** What this container has that was never recorded in "docker inspect", or null. */
@@ -301,7 +301,7 @@ function configData(container: Container, machine: Machine): TemplateValue {
 
 /** The image's own exposed ports, and every port "-p" published. */
 function exposedPortsOf(container: Container, machine: Machine): string[] {
-  const fromImage = machine.images[container.imageId]?.config.exposedPorts ?? [];
+  const fromImage = findImageOf(machine, container)?.config.exposedPorts ?? [];
   const published = container.ports.map((port) => portKey(port.containerPort, port.protocol));
   return [...new Set([...fromImage, ...published])];
 }

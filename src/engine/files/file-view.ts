@@ -308,7 +308,7 @@ function lookUpExactly(view: FileView, path: string): LookUpResult {
 
 /** True when the simulator would know a file at this path if there were one. */
 function isKnownPlace(view: FileView, path: string): boolean {
-  if (path === ROOT_DIRECTORY) {
+  if (path === ROOT_DIRECTORY || view.layers.some((layer) => layer[path]?.kind === 'deleted')) {
     return true;
   }
   const parent = parentDirectory(path);

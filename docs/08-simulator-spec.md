@@ -14,6 +14,11 @@ export interface Machine {
   /** Goes up by one for every applied event. Used to generate unique IDs. */
   eventCount: number;
   images: Record<string, Image>;
+  /**
+   * Images that were removed while a container still used them, as a build with the same tag
+   * does. No command finds them any more, and they go with their last container.
+   */
+  detachedImages: Record<string, Image>;
   containers: Record<string, Container>;
   networks: Record<string, Network>;
   volumes: Record<string, Volume>;
@@ -427,7 +432,7 @@ export type ShellSession = HostSession | ContainerSession;
 
 These are checked by `assertMachineIsValid(machine)` in tests, after every step of every plan.
 
-1. Every container's `imageId` exists in `images`.
+1. Every container's `imageId` exists in `images` or `detachedImages`, never in both. Every image in `detachedImages` has a container and no tags.
 2. Container names are unique, and so are network and volume names.
 3. No two running containers publish the same host IP, port and protocol.
 4. An IP address is used once per network and lies inside its subnet.
@@ -752,6 +757,8 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     // Images
     case 'image.added':
       draft.images[event.image.id] = event.image;
+      // A build that gives the same image again brings it back into sight.
+      delete draft.detachedImages[event.image.id];
       return;
     case 'image.tagged':
       moveTag(draft, event.imageId, event.tag);
@@ -762,7 +769,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       return;
     }
     case 'image.removed':
-      removeEntry(draft.images, event.imageId);
+      removeImage(draft, event.imageId);
       return;
     case 'build-cache.stored':
       draft.buildCache[event.entry.key] = event.entry;
@@ -855,7 +862,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       return;
     }
     case 'container.removed':
-      removeEntry(draft.containers, event.containerId);
+      removeContainer(draft, event.containerId);
       return;
     case 'container.health-changed':
       requireContainer(draft, event.containerId).health = event.health;
@@ -971,6 +978,28 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
   }
 }
 
+/** A container keeps what it needs of its image, so the image only goes out of sight. */
+function removeImage(draft: Machine, imageId: string): void {
+  const image = draft.images[imageId];
+  if (image !== undefined && isUsed(draft, imageId)) {
+    image.tags = [];
+    draft.detachedImages[imageId] = image;
+  }
+  removeEntry(draft.images, imageId);
+}
+
+function removeContainer(draft: Machine, containerId: string): void {
+  const imageId = draft.containers[containerId]?.imageId ?? '';
+  removeEntry(draft.containers, containerId);
+  if (!isUsed(draft, imageId)) {
+    removeEntry(draft.detachedImages, imageId);
+  }
+}
+
+function isUsed(draft: Machine, imageId: string): boolean {
+  return Object.values(draft.containers).some((container) => container.imageId === imageId);
+}
+
 /** A tag points to one image, so giving it to a new image takes it from the old one. */
 function moveTag(draft: Machine, imageId: string, tag: string): void {
   for (const image of Object.values(draft.images)) {
@@ -1021,6 +1050,7 @@ export function createMachine(seed: string, nowMs: number): Machine {
     seed,
     eventCount: 0,
     images: {},
+    detachedImages: {},
     containers: {},
     networks: Object.fromEntries(builtInNetworks.map((network) => [network.id, network])),
     volumes: {},
@@ -1552,7 +1582,9 @@ The commands above are built, but these parts of them are not. Each one gives th
 | `apk`, `apt-get` | A user other than root, and a container without a way out: `--network none` or an internal network |
 | `cat` of a directory | In Alpine and BusyBox images. What it prints there was not recorded |
 | Installed files | Listing or reading the files a package wrote. `docker diff` names them, and the installed programs work. The size of such a container in `ps -s`, `system df` and prune |
-| `curl` inside a container | Addresses outside the machine, servers other than nginx on port 80, and options other than `-s`, `-I`, `-o`, `-w` and `--version` in their recorded forms |
+| `curl` inside a container | Addresses outside the machine, servers other than nginx on port 80, and options other than `-s`, `-I`, `-o`, `-w`, `--version`, `--help` and `-h` in their recorded forms |
+| `curl --help` | A category behind it, such as `curl --help all` |
+| `date` | Everything but plain `date`, and a `TZ` variable other than UTC |
 | `ping` inside a container | A run without `-c`, a count other than 1 or 2, and addresses that no container has |
 | `which` inside a container | All of it |
 | `uname` | `-p`, `-i`, long options such as `--all`, and wrong options |
@@ -1576,7 +1608,8 @@ The commands above are built, but these parts of them are not. Each one gives th
 | `images` | Filters other than `reference` and `dangling` |
 | `rmi` | `-f` with an ID, when a stopped container needs the image |
 | `build` | `--secret`, `--platform` and `--push`, which come in later phases, and every other option that is not in the table above. A build folder that is a web address, a Git repository or `-`. `-f -`, `--progress=rawjson`, a file named `Dockerfile.dockerignore`, a `RUN` that never ends, and `RUN` in a stage `FROM scratch` |
-| `commit` | `--change` and `--no-pause` |
+| `commit` | `--change` and `--no-pause`, and a container whose image was removed by a later build |
+| `COPY` and `ADD` | Several files to a path that is a file. A file and a folder of the same name deep inside a copied folder |
 | `save` | Into a pipe or with `>`. `--platform` |
 | `load` | From a pipe or with `<`. `--platform`. A file longer than 512 bytes that `docker save` did not write |
 | `image inspect` | All of it at once, for an image that was loaded from a file saved by its ID |
@@ -1600,7 +1633,7 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 
 ### Inside a container
 
-`ls cd pwd cat echo mkdir touch rm env printenv export whoami hostname uname id ps top ping curl wget nslookup ip apt-get apk sleep test [ exit`, plus `nginx -t` (also with `-q`) and `nginx -v`, `psql` and `redis-cli` with a few fixed answers, `chown` and `chmod` (with `-R`), `adduser`, `addgroup`, `useradd` and `groupadd` for the root user with the options that Dockerfiles use, and `node`, `npm`, `python`, `pip` and `go` for the small programs of section 9, in images that have them. A command missing from the image fails, because `curl: not found` in a slim image is a lesson in itself.
+`ls cd pwd cat echo mkdir touch rm env printenv export whoami hostname uname date id ps top ping curl wget nslookup ip apt-get apk sleep test [ exit`, plus `nginx -t` (also with `-q`) and `nginx -v`, `psql` and `redis-cli` with a few fixed answers, `chown` and `chmod` (with `-R`), `adduser`, `addgroup`, `useradd` and `groupadd` for the root user with the options that Dockerfiles use, and `node`, `npm`, `python`, `pip` and `go` for the small programs of section 9, in images that have them. A command missing from the image fails, because `curl: not found` in a slim image is a lesson in itself.
 
 **Variables.** A shell adds `PWD`, `SHLVL` and, after the first `cd`, `OLDPWD` to the variables Docker gave it, and prints them in the order of its own table. `NAME=value`, `export` and `cd` work in a typed shell and inside `sh -c`. They last as long as that shell. The texts are in `docs/real-output/18-container-shells.md`.
 
@@ -1697,7 +1730,9 @@ Copy real layer counts and sizes when adding an image, using `docker history` an
 
 **Sizes.** A layer takes whole blocks of 4 KiB for each file and folder. The size of its compressed copy is worked out from the recordings by kind of file, in `layer-size.ts`, so it is near the real one and not exact.
 
-**Building again with the same tag.** The old image stays on the computer without a name, `<untagged>`, until `docker image prune` removes it. This is what nearly every guide describes. Docker 29.10.2 with its new image store removed the old image at once in our recording ([26-built-images.md](real-output/26-built-images.md)). We keep the older behaviour on purpose, because other versions do it and the lessons explain it.
+**Building again with the same tag.** The new image takes the name and the old one is removed at once, as Docker 29.10.2 does. An old image that has another tag stays. When a container still uses the old image, the image is gone from `docker images`, `docker image inspect`, `docker rmi` and `docker system df` all the same. The container goes on, can stop and start again, and `docker ps` shows the short ID of the image where its name was. The machine keeps such an image in `detachedImages` until its last container is removed. Only a build does this: `docker tag` leaves the old image without a name, `<untagged>`. Older versions of Docker left it after a build too. Recorded in [30-again-files-and-help.md](real-output/30-again-files-and-help.md).
+
+**A file where a folder is needed.** `COPY server.js /app` without a slash at the end makes `/app` a file. A later `WORKDIR /app`, or a `COPY` to something below `/app`, then fails with the recorded message. `src/engine/build/file-in-the-way.ts` holds these messages.
 
 **The build cache on the disk.** `src/engine/behaviours/build-cache.ts` says what `docker system df` and the prune commands count. An entry is `SHARED` when an image on the computer has its layer. `docker builder prune` and `docker system prune` remove only the others, and `-a` removes all. A step counts its files and, once it is in an image, its compressed copy. A `RUN` keeps one block of 4 KiB more than its layer. A base layer counts its compressed copy, and its files too when no image on the computer had unpacked them before the build. A pulled image that a build started from stays on the disk while the cache holds its layers, so pruning it prints only `untagged:` and frees nothing. Real Docker lists what it removes in no fixed order; the simulator prints the order of `docker system df -v`, where what was used last comes last.
 
@@ -1763,6 +1798,7 @@ If the version is older, run a migration. Settings and labs that do not match th
 | `MissingEngineData` | Thrown by any function here when it needs a part that was not handed over yet. `dataName` says which. The caller loads it and asks again |
 | `collectAskedData(action)` | The parts an action asks for, so that a lesson page can load them ahead |
 | `findDataOfMachine(machine)` | The parts a saved machine needs |
+| `findImageOf(machine, container)` | The image of a container, also when it was removed while the container uses it |
 | `suggestCompletions(textBeforeCursor, machine)` | Tab completion |
 | `getPrompt(machine)` | Prompt text for the active session |
 | `getPromptParts(machine)` | The same text in parts, so the shell can color them |

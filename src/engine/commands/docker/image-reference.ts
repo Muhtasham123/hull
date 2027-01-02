@@ -15,6 +15,11 @@ const DIGEST = /^[A-Za-z][A-Za-z0-9]*(?:[-_+.][A-Za-z][A-Za-z0-9]*)*:[0-9a-fA-F]
 const REGISTRY = /^(?:localhost|[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?)(?::\d+)?$/;
 const FULL_IMAGE_ID = /^[0-9a-f]{64}$/;
 
+/** A whole image ID as Docker prints it, such as "sha256:06b0...". */
+export function isWrittenOutImageId(text: string): boolean {
+  return text.startsWith('sha256:') && FULL_IMAGE_ID.test(text.slice('sha256:'.length));
+}
+
 export interface ImageReference {
   /** Such as "docker.io" or "localhost:5000". */
   registry: string;

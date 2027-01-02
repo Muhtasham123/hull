@@ -961,6 +961,16 @@ export const NGINX_ALPINE: CatalogueImage = {
       group: 'root',
       modifiedAtMs: 1_796_851_113_000,
     },
+    '/usr/lib/os-release': {
+      kind: 'file',
+      mode: '-rw-r--r--',
+      owner: 'root',
+      group: 'root',
+      content:
+        'NAME="Alpine Linux"\nID=alpine\nVERSION_ID=3.24.4\nPRETTY_NAME="Alpine Linux v3.24"\nHOME_URL="https://alpinelinux.org/"\nBUG_REPORT_URL="https://gitlab.alpinelinux.org/alpine/aports/-/issues"\n',
+      sizeBytes: 188,
+      modifiedAtMs: 1_793_870_222_000,
+    },
     '/usr/local': {
       kind: 'directory',
       mode: 'drwxr-xr-x',

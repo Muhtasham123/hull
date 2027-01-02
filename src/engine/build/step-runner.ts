@@ -5,6 +5,7 @@ import { createStepKey, describeFiles } from './cache-key';
 import type { ConvertedStage, FileStep } from './stage-step';
 import type { CopySelection, CopyStep } from './copy-files';
 import { makeFolders, placeFiles } from './copy-files';
+import { FileInTheWay } from './file-in-the-way';
 import { BUILDKIT_COMMENT } from './image-of-stage';
 import { COMPRESSED_PACKAGE_PART, compressedSizeBytes, layerSizeBytes } from './layer-size';
 import { runStep } from './run-step';
@@ -70,13 +71,20 @@ export class StepRunner {
     if (cached !== null) {
       return { vertex: this.describeCached(step, name, cached), entry: cached, error: null };
     }
-    switch (step.kind) {
-      case 'workdir':
-        return this.finish(step, name, key, this.makeFolder(step.path, stage.files));
-      case 'copy':
-        return this.finish(step, name, key, this.copy(step, selection, stage.files));
-      case 'run':
-        return this.runCommand(step, name, key, stage);
+    if (step.kind === 'run') {
+      return this.runCommand(step, name, key, stage);
+    }
+    try {
+      const content =
+        step.kind === 'workdir'
+          ? this.makeFolder(step.path, stage.files)
+          : this.copy(step, selection, stage.files);
+      return this.finish(step, name, key, content);
+    } catch (problem) {
+      if (problem instanceof FileInTheWay) {
+        return describeBlocked(step, name, problem.message);
+      }
+      throw problem;
     }
   }
 
@@ -238,6 +246,19 @@ export class StepRunner {
     this.made[key] = entry;
     return entry;
   }
+}
+
+function describeBlocked(step: FileStep, name: string, error: string): StepOutcome {
+  const vertex = createVertex({
+    name,
+    state: 'error',
+    error,
+    durationMs: STEP_MS.file,
+    title: step.name,
+    narration: 'A file stands where a folder is needed, so the build stops.',
+    events: [traceOf(step, null, false)],
+  });
+  return { vertex, entry: null, error };
 }
 
 /** Puts the finished step on top of its stage. */

@@ -9,6 +9,8 @@ import {
   parentDirectory,
 } from '../files/paths';
 import type { FileEntry, FileTree } from '../types/machine';
+import { BuildProblem } from './build-problem';
+import { checkFolderPath, checkFolderTarget } from './file-in-the-way';
 import type { FileStep } from './stage-step';
 import { createBuildContainer, hasDirectory, viewOfStage } from './stage-files';
 import type { StageFiles } from './stage-files';
@@ -146,12 +148,18 @@ export function placeFiles(
     step.destination.endsWith('/') ||
     selection.roots.length > 1 ||
     hasDirectory(target.view, destination);
+  if (selection.roots.length > 1 && !step.destination.endsWith('/')) {
+    checkSeveralSources(target.view, destination, step.name);
+  }
   for (const root of selection.roots) {
     if (root.entry.kind !== 'directory') {
       const place = isFolder ? childPath(destination, baseName(root.path)) : destination;
+      checkFolderPath(target.view, parentDirectory(place));
       target.put(place, root.entry);
       continue;
     }
+    checkFolderPath(target.view, parentDirectory(destination));
+    checkFolderTarget(target.view, destination);
     target.makeFolder(destination, root.path === '/' ? null : root.entry);
     const inside = Object.entries(selection.files).filter(
       ([path]) => path !== root.path && isSameOrInside(path, root.path),
@@ -163,9 +171,17 @@ export function placeFiles(
   return { all: target.all, changes: target.changes };
 }
 
+/** What Docker does then was recorded, but it is too odd to be worth copying. */
+function checkSeveralSources(view: FileView, destination: string, stepName: string): void {
+  if (findEntry(view, destination)?.kind === 'file') {
+    throw new BuildProblem('unsupported', `${stepName} where ${destination} is a file`);
+  }
+}
+
 /** What WORKDIR adds: the folder with those above it, or nothing when it is there. */
 export function makeFolders(path: string, stage: StageFiles, nowMs: number): FileTree {
   const target = new CopyTarget(null, stage, nowMs);
+  checkFolderPath(target.view, path);
   target.makeFolder(path, null);
   return target.changes;
 }
@@ -215,6 +231,12 @@ class CopyTarget {
   }
 
   private write(path: string, entry: FileEntry): void {
+    const before = findEntry(this.view, path)?.kind;
+    const isClash = (before === 'directory') !== (entry.kind === 'directory');
+    if (before !== undefined && before !== 'symlink' && isClash) {
+      // What Docker says to this deep inside a copied folder was not recorded.
+      throw new BuildProblem('unsupported', `a file and a folder with the same name, ${path}`);
+    }
     this.all[path] = entry;
     if (!isSameFile(findEntry(this.view, path), entry)) {
       this.changes[path] = entry;

@@ -74,6 +74,14 @@ function compareIds(first: Container, second: Container): number {
   return first.id < second.id ? -1 : 1;
 }
 
+/** The image a container runs, also when no command finds that image any more. */
+export function findImageOf(
+  machine: Machine,
+  { imageId }: Pick<Container, 'imageId'>,
+): Image | undefined {
+  return machine.images[imageId] ?? machine.detachedImages[imageId];
+}
+
 /** Every container made from the image, whatever its state. */
 export function containersOfImage(machine: Machine, imageId: string): Container[] {
   return listContainers(machine).filter((container) => container.imageId === imageId);

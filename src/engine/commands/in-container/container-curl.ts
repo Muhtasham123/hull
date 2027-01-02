@@ -1,7 +1,8 @@
 import { findPeer } from '../../behaviours/container-network';
 import type { HttpAnswer } from '../../behaviours/web-server';
 import { curlVersionOf } from '../../catalogue/packages/packages';
-import { curlResponseText, readCurlUrl, readCurlWords } from '../host/curl';
+import { formatCurlHelp } from '../host/curl-help';
+import { curlResponseText, isCurlHelp, readCurlUrl, readCurlWords } from '../host/curl';
 import type { CurlOptions, Target } from '../host/curl';
 import { ShellOutput } from '../shell-output';
 import { askServer, lookupEvents, ran } from './network-programs';
@@ -102,8 +103,11 @@ export function planContainerCurl(words: readonly string[], context: ProgramCont
     return unsupported;
   }
   const output = new ShellOutput();
-  if (words.length === 1 && words[0] === '--version') {
-    output.out(`${versionLines.join('\n')}\n`);
+  const ownText = isCurlHelp(words)
+    ? formatCurlHelp(version, context.terminalColumns)
+    : versionTextOf(words, versionLines);
+  if (ownText !== null) {
+    output.out(`${ownText.join('\n')}\n`);
     return ran(context, output, 0, [], 0);
   }
   const read = readCurlWords(words);
@@ -120,6 +124,13 @@ export function planContainerCurl(words: readonly string[], context: ProgramCont
     return unsupported;
   }
   return planRequest({ context, options: read.options, target, version, style, unsupported });
+}
+
+function versionTextOf(
+  words: readonly string[],
+  versionLines: readonly string[],
+): readonly string[] | null {
+  return words.length === 1 && words[0] === '--version' ? versionLines : null;
 }
 
 interface CurlRequest {

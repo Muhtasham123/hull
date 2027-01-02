@@ -61,7 +61,8 @@ function planCommitOf(
   const builder = new PlanBuilder(machine);
   const parent = machine.images[container.imageId];
   if (parent === undefined) {
-    throw new Error(`The image of ${container.name} is not on the machine.`);
+    // Real Docker can do this only until it has cleaned up the files of the removed image.
+    return planUnsupported(machine, 'docker commit of a container whose image was removed');
   }
   const image = createCommittedImage(machine, container, parent, {
     nowMs,

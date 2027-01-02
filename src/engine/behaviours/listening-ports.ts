@@ -1,3 +1,4 @@
+import { findImageOf } from '../state/selectors';
 import type { Container, Image, Machine } from '../types/machine';
 import { runsDefaultCommand } from './main-process';
 import { mainWordsOf } from './main-words';
@@ -44,7 +45,7 @@ function runsShellOrWaits(container: Container): boolean {
 
 /** The ports the main process waits on, for the machine view. None when it does not run. */
 export function listListeningPorts(machine: Machine, container: Container): number[] {
-  const image = machine.images[container.imageId];
+  const image = findImageOf(machine, container);
   const isUp = container.status === 'running' || container.status === 'paused';
   if (isUp && container.server !== null) {
     return [container.server.port];

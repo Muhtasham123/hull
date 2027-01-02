@@ -1,3 +1,4 @@
+import { findImageOf } from '../state/selectors';
 import { describeExecFailure, IDS_USED_BY_EXEC } from '../commands/docker/container/exec-failure';
 import { planAsNewProcess } from '../commands/in-container/programs';
 import type { ProgramPlan } from '../commands/in-container/programs';
@@ -135,7 +136,7 @@ function probeContainer(
 
 function runCheck(machine: Machine, container: Container, nowMs: number): ProgramPlan {
   const [form, ...words] = container.healthcheck?.test ?? [];
-  const shell = machine.images[container.imageId]?.built?.shell ?? [];
+  const shell = findImageOf(machine, container)?.built?.shell ?? [];
   const command =
     form === 'CMD-SHELL' ? [...(shell.length === 0 ? DEFAULT_SHELL : shell), ...words] : words;
   return planAsNewProcess(

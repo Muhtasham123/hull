@@ -33,6 +33,7 @@ These files are the ground truth for the simulated shell. They were recorded by 
 | [27-language-images.md](27-language-images.md) | The images for Node.js, Python and Go: pulls, `inspect`, `history`, manifests, files, every command, shells, and `apk add curl` in them |
 | [28-small-web-servers.md](28-small-web-servers.md) | Small web servers in Node.js, Express and Python: start, log, headers, `curl`, `stats`, `ps`, and how they stop |
 | [29-more-builds.md](29-more-builds.md) | `COPY --from` an image, a stage on top of a stage, a step that fails in the middle, a base image that is not on the computer, what `RUN` sees, unusual options, and Ctrl+C during a build |
+| [30-again-files-and-help.md](30-again-files-and-help.md) | A second build with the same tag while a container uses the old image, `WORKDIR` and `COPY` where a file is in the way, `date` and `/etc/os-release` in every catalogue image, `curl --help` |
 
 ## Oddities to know before copying
 

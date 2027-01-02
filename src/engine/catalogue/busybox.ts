@@ -123,6 +123,8 @@ export const BUSYBOX_LATEST: CatalogueImage = {
     },
   ],
   files: {
+    // /etc is known only in part, and this one is surely not there.
+    '/etc/os-release': { kind: 'deleted' },
     '/': {
       kind: 'directory',
       mode: 'drwxr-xr-x',

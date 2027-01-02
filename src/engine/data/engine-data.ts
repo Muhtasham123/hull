@@ -94,7 +94,9 @@ export interface EngineData extends Record<ImageDataName, ImageData> {
     drawTopFrame: typeof drawTopFrame;
   };
   /** Programs in a container that look at its network. */
-  'network-tools': Readonly<Record<'ip' | 'curl' | 'iputilsPing', PlanProgram>>;
+  'network-tools': Readonly<Record<'ip' | 'curl' | 'iputilsPing', PlanProgram>> & {
+    formatCurlHelp: (version: string, terminalColumns: number) => readonly string[] | null;
+  };
   /** What "--help" prints for each command, by its path. */
   'help-texts': Readonly<Record<string, string>>;
 }

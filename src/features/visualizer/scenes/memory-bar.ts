@@ -1,4 +1,4 @@
-import { formatBinarySize, measureUsage } from '@/engine';
+import { findImageOf, formatBinarySize, measureUsage } from '@/engine';
 import type { Container, Machine } from '@/engine';
 import type { SceneNode } from '../visualizer-types';
 import { containerNodeId, memoryNodeId } from './object-ids';
@@ -37,7 +37,7 @@ function describeUse(
     return { words: `full / ${limit}`, share: 1 };
   }
   const isRunning = container.status === 'running' || container.status === 'paused';
-  const image = machine.images[container.imageId];
+  const image = findImageOf(machine, container);
   if (!isRunning || image === undefined) {
     return { words: `0B / ${limit}`, share: 0 };
   }

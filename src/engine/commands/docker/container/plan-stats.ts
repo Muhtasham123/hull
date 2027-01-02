@@ -10,7 +10,7 @@ import { shortenId } from '../../../format/id';
 import { formatBinarySize, formatDecimalSize } from '../../../format/size';
 import { formatTable } from '../../../format/table';
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
-import { listContainers, lookUpContainer } from '../../../state/selectors';
+import { findImageOf, listContainers, lookUpContainer } from '../../../state/selectors';
 import type { CommandContext, ParsedCommand } from '../../../types/command';
 import type { Container, Machine } from '../../../types/machine';
 import type { CommandPlan, OutputLine, StatsView } from '../../../types/plan';
@@ -191,7 +191,7 @@ function measure(
 ): StatsRow | null {
   const identity = { ID: shortenId(container.id), Name: container.name, Container: typed };
   const isUp = container.status === 'running' || container.status === 'paused';
-  const image = machine.images[container.imageId];
+  const image = findImageOf(machine, container);
   if (!isUp || image === undefined) {
     return {
       ...identity,

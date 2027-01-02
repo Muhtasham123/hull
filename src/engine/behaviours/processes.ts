@@ -1,3 +1,4 @@
+import { findImageOf } from '../state/selectors';
 import { findBaseImage } from '../catalogue/catalogue';
 import { mainProcessPid } from '../state/process-ids';
 import type { Container, Image, Machine, StartedProgram } from '../types/machine';
@@ -99,7 +100,7 @@ export function listProcesses(
  * has no clock, so a program that ends by itself is left out. None when it does not run.
  */
 export function listLastingProcesses(machine: Machine, container: Container): ContainerProcess[] {
-  const image = machine.images[container.imageId];
+  const image = findImageOf(machine, container);
   const isUp = container.status === 'running' || container.status === 'paused';
   if (!isUp || image === undefined) {
     return [];

@@ -977,6 +977,16 @@ export const NODE_24_SLIM: CatalogueImage = {
       group: 'root',
       modifiedAtMs: 1_797_552_000_000,
     },
+    '/usr/lib/os-release': {
+      kind: 'file',
+      mode: '-rw-r--r--',
+      owner: 'root',
+      group: 'root',
+      content:
+        'PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"\nNAME="Debian GNU/Linux"\nVERSION_ID="12"\nVERSION="12 (bookworm)"\nVERSION_CODENAME=bookworm\nID=debian\nHOME_URL="https://www.debian.org/"\nSUPPORT_URL="https://www.debian.org/support"\nBUG_REPORT_URL="https://bugs.debian.org/"\n',
+      sizeBytes: 267,
+      modifiedAtMs: 1_783_019_100_000,
+    },
     '/usr/lib64': {
       kind: 'directory',
       mode: 'drwxr-xr-x',

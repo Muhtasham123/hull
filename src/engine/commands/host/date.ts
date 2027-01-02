@@ -18,11 +18,17 @@ const MONTH_NAMES = [
   'Dec',
 ];
 
-/** The simulated computer's clock is set to UTC, so "date" and "date -u" print the same. */
+/**
+ * The clock of the simulated computer and of every image is set to UTC, so "date" and "date -u"
+ * print the same. Recorded for the images in docs/real-output/30-again-files-and-help.md.
+ */
 export const dateCommand: ShellCommand = {
   name: 'date',
   plan: (words, context) => {
-    const isSupported = words.length === 0 || (words.length === 1 && words[0] === '-u');
+    const isPlain = words.length === 0 || (words.length === 1 && words[0] === '-u');
+    // Only some images know other time zones, and that was not recorded.
+    const isInUtc = ['', 'UTC'].includes(context.env['TZ'] ?? '');
+    const isSupported = isPlain && isInUtc;
     if (!isSupported) {
       return planUnsupported(context.machine, ['date', ...words].join(' '));
     }

@@ -1,3 +1,4 @@
+import { findImageOf } from '../../state/selectors';
 import { needEngineData } from '../../data/engine-data';
 import { findPeer, lookUpName } from '../../behaviours/container-network';
 import type { Peer } from '../../behaviours/container-network';
@@ -186,7 +187,7 @@ export function askServer(
   agent: string,
   method: HttpRequest['method'] = 'GET',
 ): ServerAnswer {
-  const image = context.machine.images[peer.container.imageId];
+  const image = findImageOf(context.machine, peer.container);
   const { container } = peer;
   if (image === undefined) {
     return { kind: 'unsupported', what: `a request to ${container.imageReference}` };

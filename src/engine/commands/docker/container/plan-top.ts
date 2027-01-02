@@ -8,7 +8,7 @@ import { findEntry, hostFileView } from '../../../files/file-view';
 import { formatStartTime } from '../../../format/ps-time';
 import { DOCKER_TOP_TABLE, formatTable } from '../../../format/table';
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
-import { lookUpContainer } from '../../../state/selectors';
+import { findImageOf, lookUpContainer } from '../../../state/selectors';
 import type { CommandContext, ParsedCommand } from '../../../types/command';
 import type { Machine } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
@@ -47,7 +47,7 @@ export function planTop(parsed: ParsedCommand, context: CommandContext): Command
   if (container.status === 'restarting') {
     return builder.fail(isRestartingMessage(container), 1);
   }
-  const image = context.machine.images[container.imageId];
+  const image = findImageOf(context.machine, container);
   if (container.status !== 'running' || image === undefined) {
     return planUnsupported(
       context.machine,

@@ -71,7 +71,7 @@ function planListing(
   // ls shows its arguments in alphabetical order, not in the order they were typed.
   for (const typed of [...typedOperands].sort(compareInCLocale)) {
     const path = resolvePath(typed, context.currentDirectory, context.homeDirectory);
-    const found = lookUp(view, path);
+    const found = lookUp(view, path, followsLink(typed, options));
     if (found.kind === 'unknown') {
       return planUnsupported(context.machine, `ls ${typed}`);
     }
@@ -82,14 +82,17 @@ function planListing(
       continue;
     }
     const operand = { typed, path, entry: found.entry };
-    const isOpened = found.entry.kind === 'directory' && !options.listsFoldersThemselves;
-    if (isOpened && context.files.kind === 'container' && !isReadable(found.entry, context)) {
+    if (found.entry.kind !== 'directory' || options.listsFoldersThemselves) {
+      files.push(operand);
+      continue;
+    }
+    if (isClosedTo(found.entry, context)) {
       const message = describeForbidden(typed, context);
       output.error(message.text);
       exitCode = message.exitCode;
       continue;
     }
-    (isOpened ? directories : files).push(operand);
+    directories.push(operand);
   }
 
   const unknownDirectory = directories.find(
@@ -118,8 +121,14 @@ function planListing(
   return planShellResult(context.machine, { output, exitCode, title: 'List files' });
 }
 
-function isReadable(entry: ExistingFileEntry, context: ShellCommandContext): boolean {
-  return hasAccess(entry, context.user, 'read');
+/** "ls -l link" and "ls -d link" are about the link itself, not about what it points to. */
+function followsLink(typed: string, options: ListingOptions): boolean {
+  return typed.endsWith('/') || (!options.isLong && !options.listsFoldersThemselves);
+}
+
+/** A folder of a container that its user may not list. */
+function isClosedTo(entry: ExistingFileEntry, context: ShellCommandContext): boolean {
+  return context.files.kind === 'container' && !hasAccess(entry, context.user, 'read');
 }
 
 function describeForbidden(typed: string, { tools }: ShellCommandContext) {

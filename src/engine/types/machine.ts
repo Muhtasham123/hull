@@ -5,6 +5,11 @@ export interface Machine {
   /** Goes up by one for every applied event. Used to generate unique IDs. */
   eventCount: number;
   images: Record<string, Image>;
+  /**
+   * Images that were removed while a container still used them, as a build with the same tag
+   * does. No command finds them any more, and they go with their last container.
+   */
+  detachedImages: Record<string, Image>;
   containers: Record<string, Container>;
   networks: Record<string, Network>;
   volumes: Record<string, Volume>;

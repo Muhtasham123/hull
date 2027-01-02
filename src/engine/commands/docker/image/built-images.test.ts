@@ -127,20 +127,3 @@ describe('docker tag on a built image', () => {
     );
   });
 });
-
-describe('building again with the same tag', () => {
-  it('leaves the old image without a name, also when a container uses it', () => {
-    const session = createSession();
-    session.run('docker build -q -t one -f One .');
-    const oldId = session.run("docker image inspect one --format '{{.Id}}'").lines[0] ?? '';
-    session.run('docker run -d --name keep one');
-    session.run('echo "RUN echo two > /two" >> One');
-    session.run('docker build -q -t one -f One .');
-
-    expect(session.machine.images[oldId]?.tags).toEqual([]);
-    expect(session.run("docker ps --format '{{.Image}}'").lines).toEqual([oldId.slice(7, 19)]);
-    expect(session.run("docker ps --no-trunc --format '{{.Image}}'").lines).toEqual([oldId]);
-    session.run('docker rm -f keep');
-    expect(session.run('docker image prune -f').text).toContain(`deleted: ${oldId}`);
-  });
-});

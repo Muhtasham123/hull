@@ -11,7 +11,7 @@ import { shortenId } from '../../../format/id';
 import { formatDecimalSize, TOTAL_SIZE_DIGITS } from '../../../format/size';
 import { formatTable } from '../../../format/table';
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
-import { listContainers } from '../../../state/selectors';
+import { findImageOf, listContainers } from '../../../state/selectors';
 import type { CommandContext, ParsedCommand } from '../../../types/command';
 import type { Container, Image, Machine } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
@@ -64,7 +64,7 @@ function measure(machine: Machine): Measured {
   }
   const containerSizes = new Map<string, number>();
   for (const container of Object.values(machine.containers)) {
-    const image = machine.images[container.imageId];
+    const image = findImageOf(machine, container);
     // Such an image gives each container a volume, which the simulator does not make yet.
     if (image === undefined || image.config.volumePaths.length > 0) {
       return { kind: 'unsupported', what: `with ${container.name}, which has a volume` };

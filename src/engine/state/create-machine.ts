@@ -18,6 +18,7 @@ export function createMachine(seed: string, nowMs: number): Machine {
     containers: {},
     networks: Object.fromEntries(builtInNetworks.map((network) => [network.id, network])),
     volumes: {},
+    detachedImages: {},
     buildCache: {},
     registries: {
       'docker.io': {

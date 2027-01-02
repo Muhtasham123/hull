@@ -1,3 +1,4 @@
+import { findImageOf } from '../../state/selectors';
 import { findUserNameIn, listProcesses } from '../../behaviours/processes';
 import type { ContainerProcess } from '../../behaviours/processes';
 import { findUser } from '../../behaviours/users';
@@ -28,7 +29,7 @@ export function listVisibleProcesses(
 ): VisibleProcess[] | null {
   const { machine, process, nowMs } = context;
   const container = machine.containers[context.container.id];
-  const image = container === undefined ? undefined : machine.images[container.imageId];
+  const image = container === undefined ? undefined : findImageOf(machine, container);
   if (container === undefined || image === undefined) {
     return null;
   }

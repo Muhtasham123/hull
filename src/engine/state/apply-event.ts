@@ -26,6 +26,8 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     // Images
     case 'image.added':
       draft.images[event.image.id] = event.image;
+      // A build that gives the same image again brings it back into sight.
+      delete draft.detachedImages[event.image.id];
       return;
     case 'image.tagged':
       moveTag(draft, event.imageId, event.tag);
@@ -36,7 +38,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       return;
     }
     case 'image.removed':
-      removeEntry(draft.images, event.imageId);
+      removeImage(draft, event.imageId);
       return;
     case 'build-cache.stored':
       draft.buildCache[event.entry.key] = event.entry;
@@ -139,7 +141,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       return;
     }
     case 'container.removed':
-      removeEntry(draft.containers, event.containerId);
+      removeContainer(draft, event.containerId);
       return;
     case 'container.health-changed':
       requireContainer(draft, event.containerId).health = event.health;
@@ -304,6 +306,28 @@ function failToStart(container: Container, failure: { exitCode: number; error: s
   for (const endpoint of container.endpoints) {
     endpoint.ipAddress = '';
   }
+}
+
+/** A container keeps what it needs of its image, so the image only goes out of sight. */
+function removeImage(draft: Machine, imageId: string): void {
+  const image = draft.images[imageId];
+  if (image !== undefined && isUsed(draft, imageId)) {
+    image.tags = [];
+    draft.detachedImages[imageId] = image;
+  }
+  removeEntry(draft.images, imageId);
+}
+
+function removeContainer(draft: Machine, containerId: string): void {
+  const imageId = draft.containers[containerId]?.imageId ?? '';
+  removeEntry(draft.containers, containerId);
+  if (!isUsed(draft, imageId)) {
+    removeEntry(draft.detachedImages, imageId);
+  }
+}
+
+function isUsed(draft: Machine, imageId: string): boolean {
+  return Object.values(draft.containers).some((container) => container.imageId === imageId);
 }
 
 /** A tag points to one image, so giving it to a new image takes it from the old one. */

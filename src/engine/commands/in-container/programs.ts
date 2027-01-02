@@ -1,3 +1,4 @@
+import { findImageOf } from '../../state/selectors';
 import { catalogueNameOf } from '../../catalogue/catalogue';
 import { nextProcessId } from '../../behaviours/processes';
 import { containerLacks, isInImage } from '../../behaviours/program-presence';
@@ -24,6 +25,7 @@ import type { CommandPlan, OutputLine } from '../../types/plan';
 import { catCommand } from '../host/cat';
 import { cdCommand } from '../host/cd';
 import { cpCommand } from '../host/cp';
+import { dateCommand } from '../host/date';
 import { echoCommand } from '../host/echo';
 import { planPrintValues } from '../host/env';
 import { exportCommand } from '../host/export';
@@ -132,6 +134,7 @@ export interface ProgramContext {
 const SHARED_PROGRAMS: readonly ShellCommand[] = [
   catCommand,
   cpCommand,
+  dateCommand,
   echoCommand,
   grepCommand,
   headCommand,
@@ -332,7 +335,7 @@ export function planAsNewProcess(
   options: NewProcess,
 ): ProgramPlan {
   const container = context.machine.containers[context.container.id] ?? context.container;
-  const image = context.machine.images[container.imageId];
+  const image = findImageOf(context.machine, container);
   if (image === undefined) {
     throw new Error(`Container ${container.name} has no image.`);
   }

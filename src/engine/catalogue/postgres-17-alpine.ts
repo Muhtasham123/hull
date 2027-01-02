@@ -844,6 +844,16 @@ export const POSTGRES_17_ALPINE: CatalogueImage = {
       group: 'root',
       modifiedAtMs: 1_797_387_927_000,
     },
+    '/usr/lib/os-release': {
+      kind: 'file',
+      mode: '-rw-r--r--',
+      owner: 'root',
+      group: 'root',
+      content:
+        'NAME="Alpine Linux"\nID=alpine\nVERSION_ID=3.25.1\nPRETTY_NAME="Alpine Linux v3.25"\nHOME_URL="https://alpinelinux.org/"\nBUG_REPORT_URL="https://gitlab.alpinelinux.org/alpine/aports/-/issues"\n',
+      sizeBytes: 188,
+      modifiedAtMs: 1_797_334_965_000,
+    },
     '/usr/local': {
       kind: 'directory',
       mode: 'drwxr-xr-x',

@@ -12,12 +12,14 @@ export interface ExportInput {
   image: Image;
   configDigest: string;
   tags: readonly BuildTag[];
+  /** Images that lose their last name to the new one. Docker removes them at once. */
+  replacedImageIds: readonly string[];
   /** The steps of the image, whose compressed copies are made now. */
   entries: readonly BuildCacheEntry[];
 }
 
 export function createExportVertex(input: ExportInput): Vertex {
-  const { image, tags, entries } = input;
+  const { image, tags, entries, replacedImageIds } = input;
   const names = tags.map(({ name }) => name).join(' and ');
   const layersMs = entries.some(({ isExported }) => !isExported) ? DURATION_MS.newLayers : 0;
   return createVertex({
@@ -28,7 +30,7 @@ export function createExportVertex(input: ExportInput): Vertex {
     narration:
       tags.length === 0
         ? 'The layers and settings become an image. Without -t it has no name, only an ID.'
-        : `The layers and settings become the image ${names}.`,
+        : `The layers and settings become the image ${names}.${describeReplaced(replacedImageIds)}`,
     results: [
       ...entries.map((entry): MachineEvent => ({
         type: 'build-cache.stored',
@@ -40,8 +42,13 @@ export function createExportVertex(input: ExportInput): Vertex {
         imageId: image.id,
         tag: name,
       })),
+      ...replacedImageIds.map((imageId): MachineEvent => ({ type: 'image.removed', imageId })),
     ],
   });
+}
+
+function describeReplaced({ length }: readonly string[]): string {
+  return length === 0 ? '' : ' The older image with this name is removed.';
 }
 
 function describeExport({ image, configDigest, tags }: ExportInput, layersMs: number) {

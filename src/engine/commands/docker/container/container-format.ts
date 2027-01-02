@@ -1,7 +1,7 @@
 import { formatAge, formatDuration } from '../../../format/age';
 import { shortenId } from '../../../format/id';
 import { shortenWithEllipsis } from '../../../format/table';
-import { lookUpImage } from '../../../state/selectors';
+import { findImageOf, lookUpImage } from '../../../state/selectors';
 import type { Container, Machine } from '../../../types/machine';
 
 /*
@@ -85,7 +85,7 @@ export function portsText(container: Container, machine: Machine): string {
     (port) =>
       `${port.hostIp}:${String(port.hostPort)}->${String(port.containerPort)}/${port.protocol}`,
   );
-  const exposed = machine.images[container.imageId]?.config.exposedPorts ?? [];
+  const exposed = findImageOf(machine, container)?.config.exposedPorts ?? [];
   const unpublished = exposed.filter(
     (exposedPort) =>
       !container.ports.some(

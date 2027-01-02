@@ -6,7 +6,7 @@ import { createContainerName, describeBadName } from '../../../format/container-
 import { createId } from '../../../format/id';
 import { needEngineData } from '../../../data/engine-data';
 import type { PlanBuilder } from '../../../plan/plan-builder';
-import { isContainerUp, listContainers } from '../../../state/selectors';
+import { findImageOf, isContainerUp, listContainers } from '../../../state/selectors';
 import type { MachineEvent, SignalName } from '../../../types/events';
 import type {
   BuiltFiles,
@@ -213,7 +213,7 @@ export function addStopSteps(
   how: 'stop' | 'kill',
 ): void {
   const container = requireContainer(builder.machine, containerId);
-  const image = builder.machine.images[container.imageId];
+  const image = findImageOf(builder.machine, container);
   if (image === undefined || !isContainerUp(container)) {
     return;
   }
@@ -334,7 +334,7 @@ function addSignalSteps(
 
 /** The image a container was made from, which stays as long as the container does. */
 export function requireImage(machine: Machine, container: Container): Image {
-  const image = machine.images[container.imageId];
+  const image = findImageOf(machine, container);
   if (image === undefined) {
     throw new Error(`Container ${container.name} has no image.`);
   }

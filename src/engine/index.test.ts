@@ -11,6 +11,7 @@ describe('the public functions of the engine', () => {
       'collectAskedData',
       'createMachine',
       'findDataOfMachine',
+      'findImageOf',
       'formatBinarySize',
       'formatDecimalSize',
       'getPrompt',

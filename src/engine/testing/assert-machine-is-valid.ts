@@ -1,3 +1,4 @@
+import { findImageOf } from '../state/selectors';
 import { isAddressInSubnet } from '../state/ip-addresses';
 import type { Container, Machine } from '../types/machine';
 
@@ -11,6 +12,7 @@ const PORT_HOLDING_STATUSES: readonly Container['status'][] = ['running', 'pause
 export function assertMachineIsValid(machine: Machine): void {
   const problems = [
     ...findMissingImages(machine),
+    ...findWrongDetachedImages(machine),
     ...findDuplicateNames(machine),
     ...findPortClashes(machine),
     ...findAddressProblems(machine),
@@ -25,9 +27,19 @@ export function assertMachineIsValid(machine: Machine): void {
   }
 }
 
+/** An image that was removed while in use stays only for its containers, without a name. */
+function findWrongDetachedImages(machine: Machine): string[] {
+  const usedIds = new Set(Object.values(machine.containers).map(({ imageId }) => imageId));
+  return Object.values(machine.detachedImages)
+    .filter(
+      ({ id, tags }) => tags.length > 0 || !usedIds.has(id) || machine.images[id] !== undefined,
+    )
+    .map(({ id }) => `the removed image ${id} is kept for no reason`);
+}
+
 function findMissingImages(machine: Machine): string[] {
   return Object.values(machine.containers)
-    .filter((container) => machine.images[container.imageId] === undefined)
+    .filter((container) => findImageOf(machine, container) === undefined)
     .map((container) => `container ${container.name} uses a missing image ${container.imageId}`);
 }
 

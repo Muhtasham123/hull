@@ -716,6 +716,16 @@ export const REDIS_ALPINE: CatalogueImage = {
       group: 'root',
       modifiedAtMs: 1_796_754_089_000,
     },
+    '/usr/lib/os-release': {
+      kind: 'file',
+      mode: '-rw-r--r--',
+      owner: 'root',
+      group: 'root',
+      content:
+        'NAME="Alpine Linux"\nID=alpine\nVERSION_ID=3.23.8\nPRETTY_NAME="Alpine Linux v3.23"\nHOME_URL="https://alpinelinux.org/"\nBUG_REPORT_URL="https://gitlab.alpinelinux.org/alpine/aports/-/issues"\n',
+      sizeBytes: 188,
+      modifiedAtMs: 1_793_870_223_000,
+    },
     '/usr/local': {
       kind: 'directory',
       mode: 'drwxr-xr-x',

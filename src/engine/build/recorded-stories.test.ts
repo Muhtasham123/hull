@@ -104,10 +104,7 @@ describe('the builds of 23-builds.md', () => {
   );
 });
 
-/**
- * Without IDs, times and the images that only the recording computer had. Real Docker removes
- * an image when its tag moves to a new one, and here it stays without a name.
- */
+/** Without IDs, times and the images that only the recording computer had. */
 function normaliseTable(lines: readonly string[]): string[] {
   return lines
     .map((line) =>

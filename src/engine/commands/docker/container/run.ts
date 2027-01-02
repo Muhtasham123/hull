@@ -5,7 +5,7 @@ import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../
 import type { Container, Image } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
 import { planUnsupported } from '../errors';
-import { readImageReference, shortName } from '../image-reference';
+import { isWrittenOutImageId, readImageReference, shortName } from '../image-reference';
 import { planImageNotSimulated } from '../image/missing-image';
 import { addPullSteps } from '../image/pull-steps';
 import {
@@ -180,6 +180,9 @@ function findOrPullImage(
   if (found.kind === 'found' && request.pull !== 'always') {
     return found.value;
   }
+  if (isWrittenOutImageId(request.imageText)) {
+    return planUnknownId(request, context, errors);
+  }
   if (request.pull === 'never') {
     return errors.daemon(`No such image: ${shortName(reference)}`);
   }
@@ -205,6 +208,17 @@ function findOrPullImage(
     case 'pulled':
       return pulled.image;
   }
+}
+
+/** Docker does not look for an ID on a registry (docs/real-output/30-again-files-and-help.md). */
+function planUnknownId(
+  { imageText, pull }: ContainerRequest,
+  context: CommandContext,
+  errors: RunErrors,
+): CommandPlan {
+  return pull === 'missing'
+    ? errors.daemon(`No such image: ${imageText}`)
+    : planUnsupported(context.machine, `${context.commandPath} --pull ${pull} with an image ID`);
 }
 
 function planStart(

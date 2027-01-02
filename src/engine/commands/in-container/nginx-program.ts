@@ -1,3 +1,4 @@
+import { findImageOf } from '../../state/selectors';
 import { checkNginxConfig, formatNginxTime } from '../../behaviours/main-process';
 import { planShellResult, ShellOutput } from '../shell-output';
 import type { ProgramContext, ProgramPlan } from './programs';
@@ -36,7 +37,7 @@ export function planNginx(words: readonly string[], context: ProgramContext): Pr
 /** "-q" leaves out the good news only. */
 function planCheck(context: ProgramContext, isQuiet: boolean): ProgramPlan {
   const { container, machine, nowMs } = context;
-  const image = machine.images[container.imageId];
+  const image = findImageOf(machine, container);
   if (image === undefined) {
     throw new Error(`Container ${container.name} has no image.`);
   }

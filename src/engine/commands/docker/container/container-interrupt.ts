@@ -1,3 +1,4 @@
+import { findImageOf } from '../../../state/selectors';
 import { endsWhenAsked, runsDefaultCommand, stopSignalOf } from '../../../behaviours/main-process';
 import { findSetupStage, postgresInterruptedSetupLogs } from '../../../behaviours/postgres';
 import { needEngineData } from '../../../data/engine-data';
@@ -43,7 +44,7 @@ export function addInterruptSteps(
   waitingShell: ForegroundContainer['waitingShell'],
 ): InterruptResult {
   const container = requireContainer(builder.machine, containerId);
-  const image = builder.machine.images[container.imageId];
+  const image = findImageOf(builder.machine, container);
   if (image === undefined || container.status !== 'running') {
     return { kind: 'unsupported', what: `Ctrl+C on ${container.imageReference} in the foreground` };
   }

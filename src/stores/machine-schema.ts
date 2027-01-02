@@ -278,6 +278,7 @@ export const machineSchema: z.ZodType<Machine> = z.object({
   seed: z.string(),
   eventCount: z.number(),
   images: z.record(z.string(), image),
+  detachedImages: z.record(z.string(), image),
   containers: z.record(z.string(), container),
   networks: z.record(z.string(), network),
   volumes: z.record(

@@ -167,9 +167,18 @@ class BuildRun {
         image,
         configDigest,
         tags: this.request.tags,
+        replacedImageIds: this.findReplacedImages(),
         entries: this.runner.entriesOf(layers),
       }),
     );
     return image.id;
+  }
+
+  /** As recorded in docs/real-output/30-again-files-and-help.md. An image with another name stays. */
+  private findReplacedImages(): string[] {
+    const newNames = new Set(this.request.tags.map(({ name }) => name));
+    return Object.values(this.machine.images)
+      .filter(({ tags }) => tags.length > 0 && tags.every((tag) => newNames.has(tag)))
+      .map(({ id }) => id);
   }
 }
