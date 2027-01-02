@@ -3081,3 +3081,708 @@ Local Volumes   1         0         0B        0B
 Build Cache     0         0         0B        0B
 [exit 0]
 ```
+
+# Removing built images
+
+Recorded later, with many images of other recordings in the same Docker. The build file:
+
+`last/One`:
+
+```text
+FROM alpine
+RUN echo one > /one
+CMD ["sleep","300"]
+```
+
+## `docker build -q -f One .`
+
+```text
+sha256:d11ea99755979038c14ad00d1c56e2bf667e60b423524d3d389e73949f00f790
+[exit 0]
+```
+
+## `docker images --filter dangling=true`
+
+```text
+                                                                                                                                            i Info →   U  In Use
+IMAGE        ID             DISK USAGE   CONTENT SIZE   EXTRA
+<untagged>   d11ea9975597         13MB         3.88MB
+<untagged>   6315c5641f99         13MB         3.88MB
+<untagged>   8f3813771aa1         13MB         3.88MB
+<untagged>   7d3f79c0382a         13MB         3.88MB
+<untagged>   bac881c0ea14         13MB         3.88MB
+<untagged>   f1e4b5b7febe         13MB         3.88MB
+<untagged>   c8d5b06d8535         13MB         3.88MB
+<untagged>   a8f8926a10e6         13MB         3.88MB
+<untagged>   08dc0d1a6037         13MB         3.88MB
+<untagged>   0443589c1bde         13MB         3.88MB
+<untagged>   149c1dc792b6         13MB         3.88MB
+<untagged>   7e963b45e2d5        247MB         63.4MB
+[exit 0]
+```
+
+## `docker rmi $(docker images -q --filter dangling=true | head -1)`
+
+```text
+Deleted: sha256:d11ea99755979038c14ad00d1c56e2bf667e60b423524d3d389e73949f00f790
+[exit 0]
+```
+
+## `docker build -q -t one -f One .`
+
+```text
+sha256:ca7246b3284b95aa040a81d14eb5754d2ea71edb846e582e71fc575a61cf10cc
+[exit 0]
+```
+
+## `docker images --tree one`
+
+```text
+                                                                                                                                            i Info →   U  In Use
+IMAGE                ID             DISK USAGE   CONTENT SIZE   EXTRA
+one:latest           ca7246b3284b         13MB         3.88MB
+└─ linux/amd64       ef57fadc1182         13MB         3.88MB
+[exit 0]
+```
+
+## `docker run -d --name uses one`
+
+```text
+f151d50ed02fb6b3ff26330b839e2bde8123280222bce4e93574b639bb3ff1dd
+[exit 0]
+```
+
+## `docker rmi one`
+
+```text
+Error response from daemon: conflict: unable to delete one:latest (must be forced) - container f151d50ed02f is using its referenced image ca7246b3284b
+[exit 1]
+```
+
+## `docker rmi -f one`
+
+```text
+Untagged: one:latest
+[exit 0]
+```
+
+## `docker images -a`
+
+```text
+                                                                                                                                            i Info →   U  In Use
+IMAGE                ID             DISK USAGE   CONTENT SIZE   EXTRA
+alpine:latest        deacde40308b       13.1MB         3.97MB
+dup:latest           9ac2e042fab1         13MB         3.88MB
+dup:two              9ac2e042fab1         13MB         3.88MB
+exapp:latest         e08af46cd138        263MB         65.8MB    U
+express:latest       5f267c612119        256MB         64.9MB    U
+fromimage:latest     7a9882547c87         13MB         3.88MB
+gobuild:latest       926f994631ae        428MB         84.7MB
+golang:1.27-alpine   8a75a689dd0c        382MB         75.7MB
+hello:latest         f4fed4ddf997        247MB         63.3MB    U
+hist:latest          0c86ba30403e        102MB         28.8MB
+near:latest          b17c9ab15020         13MB         3.88MB
+node:24-alpine       deb5d6677935        244MB         63.2MB
+node:24-slim         57701ab7c5e9        333MB         83.9MB
+npm0:latest          6a0be3fa1759        247MB         63.3MB
+onstage:latest       9f43a4ae4d2e         13MB         3.88MB
+pipnone:latest       0068ac25d76e        195MB         47.7MB
+piponly:latest       46ed74f6d072        205MB         50.3MB
+pipreq:latest        3db02e61f8b5        203MB         49.4MB
+pull1:latest         5497e9c981e2        182MB         45.4MB
+python:3.14-slim     6d1ef73b35eb        182MB           46MB
+s1:latest            58b4fb8fd5f1        252MB         65.3MB
+s2:latest            7b629b021102        390MB         77.9MB
+s3:latest            bb8012dc016f        389MB          103MB
+s4:latest            d0e16802fba9        241MB         66.2MB
+s5:latest            6fbd6c3aac12       20.9MB         6.36MB
+servejs:latest       4a90f3ef5b5c        244MB         62.8MB    U
+servepy:latest       5d01d167ad27        180MB         43.8MB
+site:latest          e382826bc9f4        102MB         28.8MB    U
+<untagged>           7e963b45e2d5        247MB         63.4MB
+<untagged>           7d3f79c0382a         13MB         3.88MB
+<untagged>           a8f8926a10e6         13MB         3.88MB
+<untagged>           c8d5b06d8535         13MB         3.88MB
+<untagged>           149c1dc792b6         13MB         3.88MB
+<untagged>           ca7246b3284b         13MB         3.88MB    U
+<untagged>           0443589c1bde         13MB         3.88MB
+<untagged>           08dc0d1a6037         13MB         3.88MB
+<untagged>           bac881c0ea14         13MB         3.88MB
+<untagged>           f1e4b5b7febe         13MB         3.88MB
+<untagged>           8f3813771aa1         13MB         3.88MB
+<untagged>           6315c5641f99         13MB         3.88MB
+[exit 0]
+```
+
+## `docker ps --filter name=uses`
+
+```text
+CONTAINER ID   IMAGE          COMMAND       CREATED         STATUS         PORTS     NAMES
+f151d50ed02f   ca7246b3284b   "sleep 300"   4 seconds ago   Up 4 seconds             uses
+[exit 0]
+```
+
+## `docker rmi $(docker inspect uses --format '{{.Image}}')`
+
+```text
+Error response from daemon: conflict: unable to delete ca7246b3284b (cannot be forced) - image is being used by running container f151d50ed02f
+[exit 1]
+```
+
+## `docker rm -f uses`
+
+```text
+uses
+[exit 0]
+```
+
+## `docker images -a`
+
+```text
+                                                                                                                                            i Info →   U  In Use
+IMAGE                ID             DISK USAGE   CONTENT SIZE   EXTRA
+alpine:latest        deacde40308b       13.1MB         3.97MB
+dup:latest           9ac2e042fab1         13MB         3.88MB
+dup:two              9ac2e042fab1         13MB         3.88MB
+exapp:latest         e08af46cd138        263MB         65.8MB    U
+express:latest       5f267c612119        256MB         64.9MB    U
+fromimage:latest     7a9882547c87         13MB         3.88MB
+gobuild:latest       926f994631ae        428MB         84.7MB
+golang:1.27-alpine   8a75a689dd0c        382MB         75.7MB
+hello:latest         f4fed4ddf997        247MB         63.3MB    U
+hist:latest          0c86ba30403e        102MB         28.8MB
+near:latest          b17c9ab15020         13MB         3.88MB
+node:24-alpine       deb5d6677935        244MB         63.2MB
+node:24-slim         57701ab7c5e9        333MB         83.9MB
+npm0:latest          6a0be3fa1759        247MB         63.3MB
+onstage:latest       9f43a4ae4d2e         13MB         3.88MB
+pipnone:latest       0068ac25d76e        195MB         47.7MB
+piponly:latest       46ed74f6d072        205MB         50.3MB
+pipreq:latest        3db02e61f8b5        203MB         49.4MB
+pull1:latest         5497e9c981e2        182MB         45.4MB
+python:3.14-slim     6d1ef73b35eb        182MB           46MB
+s1:latest            58b4fb8fd5f1        252MB         65.3MB
+s2:latest            7b629b021102        390MB         77.9MB
+s3:latest            bb8012dc016f        389MB          103MB
+s4:latest            d0e16802fba9        241MB         66.2MB
+s5:latest            6fbd6c3aac12       20.9MB         6.36MB
+servejs:latest       4a90f3ef5b5c        244MB         62.8MB    U
+servepy:latest       5d01d167ad27        180MB         43.8MB
+site:latest          e382826bc9f4        102MB         28.8MB    U
+<untagged>           7e963b45e2d5        247MB         63.4MB
+<untagged>           bac881c0ea14         13MB         3.88MB
+<untagged>           a8f8926a10e6         13MB         3.88MB
+<untagged>           f1e4b5b7febe         13MB         3.88MB
+<untagged>           149c1dc792b6         13MB         3.88MB
+<untagged>           ca7246b3284b         13MB         3.88MB
+<untagged>           0443589c1bde         13MB         3.88MB
+<untagged>           08dc0d1a6037         13MB         3.88MB
+<untagged>           c8d5b06d8535         13MB         3.88MB
+<untagged>           7d3f79c0382a         13MB         3.88MB
+<untagged>           8f3813771aa1         13MB         3.88MB
+<untagged>           6315c5641f99         13MB         3.88MB
+[exit 0]
+```
+
+## `docker build -q -t one -f One .`
+
+```text
+sha256:5fa658ee78b211e92547c4e067662c065a15cf28c26c7ff8adf0bd362baef1ab
+[exit 0]
+```
+
+## `docker tag one two:x`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker tag one one:y`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker rmi $(docker images -q one:y)`
+
+```text
+Error response from daemon: conflict: unable to delete 5fa658ee78b2 (must be forced) - image is referenced in multiple repositories
+[exit 1]
+```
+
+## `docker rmi -f $(docker images -q one:y)`
+
+```text
+Untagged: one:latest
+Untagged: one:y
+Untagged: two:x
+Deleted: sha256:5fa658ee78b211e92547c4e067662c065a15cf28c26c7ff8adf0bd362baef1ab
+[exit 0]
+```
+
+## `docker build -q -t one -f One .`
+
+```text
+sha256:9747df6b6d8738fe50ff32b4a84841c3c4c165250c8aea6a74abac27ce280ea7
+[exit 0]
+```
+
+## `docker tag one one:y`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker rmi $(docker images -q one:y)`
+
+```text
+Error response from daemon: conflict: unable to delete 9747df6b6d87 (must be forced) - image is referenced in multiple repositories
+[exit 1]
+```
+
+## `docker build -q -t one:a -t one:b -f One .`
+
+```text
+sha256:530fda73a5b65db46dfe03a3c17123c0a2ca0a30bc57958ce2aced21bd2c2a82
+[exit 0]
+```
+
+## `docker image prune -a -f`
+
+```text
+Deleted Images:
+untagged: alpine:latest
+untagged: dup:two
+untagged: s3:latest
+deleted: sha256:bb8012dc016fbb2f8ddab34599c710a2a8431e069d0d2a22671d382118c5f8d8
+deleted: sha256:f361f45e6bcf21372f14f3b97c774ea1113bb4173abc88ba48e136daabcc581a
+deleted: sha256:5089b064861a14f622028c66946b5adb0ed0ebd32119b0923e066a718164058b
+untagged: sha256:0443589c1bde0b3986a3cc44b2ec1f67ba8a4b7404c633e9f490ada52158d5ec
+deleted: sha256:0443589c1bde0b3986a3cc44b2ec1f67ba8a4b7404c633e9f490ada52158d5ec
+deleted: sha256:10a5bb2fc3405b26a9394d29296f9b75e470dad373838491715c3d1da3a719ab
+untagged: piponly:latest
+deleted: sha256:46ed74f6d0729f44a9f52686cb1ce93d45593ce2ef71745657c3bead2642d960
+deleted: sha256:cd4cab421ff941129624fdbb31d0aa32e791a32e422197f908d28af6300f6d46
+deleted: sha256:dd617221cd8897d63a884af34c45aee4f59d846fb4930a66a7f6a9ea66775547
+untagged: python:3.14-slim
+deleted: sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
+deleted: sha256:8548aabd3961a19911cca28aabb3791b9301a018a99af27e5105b49db1b15b12
+deleted: sha256:c3cdc3bdf93e349410502e9e1b4f112ab50c7afb34556722b10d3163080533e8
+untagged: s2:latest
+deleted: sha256:7b629b02110274dcf93b6b399cb32c849336b5a382dbb0cd9745286a85bc27f3
+deleted: sha256:3b6cc64e00765001df9e7a6d310e62c67b890ca776f44c49146de0711ab3c869
+deleted: sha256:833673412015a005b01bf71ca336452b8b33a9c1cc41926e445045f36c7cf329
+untagged: sha256:f1e4b5b7febe7e15cddf81b77011e0f040300b38fdb8f2b0a23a455f139a5f47
+deleted: sha256:f1e4b5b7febe7e15cddf81b77011e0f040300b38fdb8f2b0a23a455f139a5f47
+deleted: sha256:e01615752324ac01d7fd8c532ff1703006374f40e827603cf3933564bdcaafb3
+untagged: node:24-slim
+deleted: sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+deleted: sha256:1e2a191da7ef812346099744c3eabe9206ad21fdde53e9c2f5d2eaa76aeb60e0
+deleted: sha256:4d4ffd7c78414c3018624f8b47ec8b89465cf2a49a53a1c76f9a46d717d8c514
+untagged: s5:latest
+deleted: sha256:6fbd6c3aac12cfb7ff769e71223ef9ba9b1ace93f2a957139cc311867875724b
+deleted: sha256:d6299c46d69adb4891cfbaf44041eaaa319a9c941a7d34feda252cea9083e676
+deleted: sha256:da1b83d105b04878af359a1bbdea858ee8b6973cfd0ab84553f99549bcb8af14
+untagged: servepy:latest
+deleted: sha256:5d01d167ad27f90c19ac0f9963fb0cded78e418e928418dd4a185f4df7d04f62
+deleted: sha256:1463326379774ef002abd0394b84873e473334133d18f44e9187b448c6969efd
+deleted: sha256:ecbe32868f551a5383e5a47b82a3f9d195b828febc7f68bddd2ed9a6c3863c8b
+untagged: sha256:7d3f79c0382a2ee93d00385caadc1551eeab0078022a5e5a10d10d47ce699727
+deleted: sha256:7d3f79c0382a2ee93d00385caadc1551eeab0078022a5e5a10d10d47ce699727
+deleted: sha256:890a7ad96274de96082c4d4670537e1f5d686c0c0fa28c1ffb065375267836e6
+untagged: sha256:c8d5b06d8535478156be14409f2bf29bc11ec38ecf50d27c82578ea8457c12ec
+deleted: sha256:c8d5b06d8535478156be14409f2bf29bc11ec38ecf50d27c82578ea8457c12ec
+deleted: sha256:3a5a20cf842e5243121360a3ec72bb2222e61e4c2de01479d73ca7a80c0270e4
+untagged: golang:1.27-alpine
+deleted: sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa
+deleted: sha256:bb0124fdd77229d64a02467c0767f5b4f5909e3a16698c50044e5c9c972eddc5
+deleted: sha256:43aaca290313ebd8eaef675f4521b2df7abe28d6db5dd3f8769075b10a1cfce0
+untagged: hist:latest
+deleted: sha256:0c86ba30403ecbd9ebb1921d96460cfcb986c54f8794cca0e0e48c4136319191
+deleted: sha256:d4aac7939655d812e631b9ff7a3c447cfda8f6dbcdbf28c1d3a1631ef2ed03c7
+deleted: sha256:2c8282ce921822593a5de27b0428eecd1a416bf9c3fa87a85cc0480793800eec
+untagged: npm0:latest
+deleted: sha256:6a0be3fa1759a353ec1b3ec86fa558f4de1f626354d252a291a33dca90842564
+deleted: sha256:6302995fe0f57c2eb80a2a9dffeb4aa472b528bcca7e91f716e158d678edce45
+deleted: sha256:7d8b893a0529a6318868a827b4234417303ef579aa13a8672341fca8771788d3
+untagged: one:b
+untagged: sha256:149c1dc792b66abf82a104b298699a1a797fac0418a11eeddd4df60b8f5a58d7
+deleted: sha256:149c1dc792b66abf82a104b298699a1a797fac0418a11eeddd4df60b8f5a58d7
+deleted: sha256:4f15da78d44778747b715dc8a7d7c2f0a3021d82842033896448f9123d9c45f7
+deleted: sha256:cdf323ea969215ea91aeaa216fd3f71dea7ac78fa379b81632963461f3563904
+untagged: sha256:8f3813771aa10cc86c07aa0fbf1620746b219b597704f459c5e22019009f0a5e
+deleted: sha256:8f3813771aa10cc86c07aa0fbf1620746b219b597704f459c5e22019009f0a5e
+deleted: sha256:163c3aa688b15b6a487bb4300a65d1a48af9996c97e6bd92c223e47273e21b44
+deleted: sha256:4b7a502e9c9dadee1dcfde771ef02af9ac83f7d12684c5ae6fc4c2873a3d77a2
+untagged: sha256:a8f8926a10e6066e16912358428067dd4e8ba0e48eb6d2e9fdc3dd124b71377a
+deleted: sha256:a8f8926a10e6066e16912358428067dd4e8ba0e48eb6d2e9fdc3dd124b71377a
+deleted: sha256:3705a52c15e47b33f8fba2a28f7b133f5dfa934545593b66a654b63936e956ff
+deleted: sha256:321be5a3de77b022aa9ab6a463d3b6257f623bdaa7c2216f85df91c25ac80568
+untagged: sha256:bac881c0ea14ecfd0a476033b44ed47071763180ae666d3d0f0e5c70a5cddc70
+deleted: sha256:bac881c0ea14ecfd0a476033b44ed47071763180ae666d3d0f0e5c70a5cddc70
+deleted: sha256:04b4022c11481b0f7d67795adfda6712afa5c99fb7f748ef9e24df6a3127b442
+untagged: fromimage:latest
+deleted: sha256:7a9882547c87b46a68d63bfbbc3891d75e9ffb39964ed38b4c6be9356db9a457
+deleted: sha256:d5a1840ea81a3c037df7d6a47a5a4bdf47003daa18ebc8c766d0dc23646fb31c
+deleted: sha256:c2aaf63bddd7e86f29c5289683c06731ea0169c414234d7c4808cdafb18306c6
+untagged: gobuild:latest
+deleted: sha256:926f994631aee8a7fe0f7a6b1103319bb2710b0e4d35988ba052b5ac4effd4fc
+deleted: sha256:289cf3bac5997fc853064fcbd4cdb6fa1afd5f1b560932f96eb240890fdc6378
+deleted: sha256:f1e90d4b0c65d573484a174f6086025ddd835178266c695728df81d6efcadf29
+untagged: one:a
+deleted: sha256:530fda73a5b65db46dfe03a3c17123c0a2ca0a30bc57958ce2aced21bd2c2a82
+deleted: sha256:2b1080f9f8c49d2e690c2a7645c719716827c5060293236f57e2649beec33a94
+untagged: dup:latest
+deleted: sha256:9ac2e042fab1de12e27b842ff4bf6fdba7ffc40fe5f05e594172e0727589fa26
+deleted: sha256:afa4ad49020835cf7192caea5b0e77c91818e18fa8bbb50a125726dfd08c40d1
+untagged: near:latest
+deleted: sha256:b17c9ab15020e6c471924b27537bbb53ca96d425ba4712140ec16a1644a30564
+deleted: sha256:2276fd9560e85aba6a75a17a80f86bbeb55dc0607bb390e569bb9a9e981b65ec
+deleted: sha256:6c6d070159c4303317118f66c168652ce9bf41bc00b32f6a5e42bf3c951b4d2f
+untagged: one:latest
+untagged: onstage:latest
+deleted: sha256:9f43a4ae4d2efbc58100302e311d20650821f22667e3f1e0b78a926c5a566f0d
+deleted: sha256:091ab9ec8faef73d4a2fc5684d2ab22393d6f3709bc64b948deb908384ce49c2
+deleted: sha256:6acae8d13698bf60dc3f01189bc77e812de6d0d0db4752a2a6e8b61965ef04a2
+untagged: pipreq:latest
+deleted: sha256:3db02e61f8b58c3826cdefa379442a488d20c25387b1ad207519f255d5b5bdbc
+deleted: sha256:c1ec53d9a888ebfae32289077ddbd88531bb65d634b27a4bf793ae25238e521a
+deleted: sha256:e102ecf59a0e7e5dbd9ba6852a16a52e649a259d581e2c425a10610bfa255eff
+untagged: pull1:latest
+deleted: sha256:5497e9c981e2797178e70043fc0f8558dabdbdf08a9031cfcf2fa4165c95f08f
+deleted: sha256:d335627d11d3292988a078f54380765fbd75d0468b5f6cb095ba7e96bec3a8fb
+deleted: sha256:495c97fe87a5c3ff3f2c9027d3017d29dbba1ecd6c3b188c4188e0ba582c120f
+untagged: sha256:6315c5641f995896912120fc1487b26dcb4c3a20972f0c4bd47c918535a0f52a
+deleted: sha256:6315c5641f995896912120fc1487b26dcb4c3a20972f0c4bd47c918535a0f52a
+deleted: sha256:56ab00b3d6dcce316266877a5441ae1bc45a7284ffaae8e1a0039dd2cbf4e000
+deleted: sha256:414d0f412b16f70f273d8a831103d31db8c16f63dcda75add702c4887a2ac2d0
+untagged: sha256:7e963b45e2d5ecb93e086ea372dab85045e084b6e31c245103880cf8fcf36694
+deleted: sha256:7e963b45e2d5ecb93e086ea372dab85045e084b6e31c245103880cf8fcf36694
+deleted: sha256:9c8f20db99b4a3b8c7ddf3e5eed16541068205f27898201f1339b7d863a1514c
+deleted: sha256:bbd75cc14add3b0d858daa6c127689b0132d801d4af226a169aba655f70faa7b
+untagged: pipnone:latest
+deleted: sha256:0068ac25d76e3f517828549503d0ee76cdf1b2041969b4b8014f66af4d35b2a5
+deleted: sha256:18d3067e4622caa4184c86a844ce46e748eb959b78445423673add188a843d54
+deleted: sha256:1c5a669d2cd4501e3731e510c728053c8ba62ca41bb1e80bda1a7f9185891fd5
+untagged: sha256:ca7246b3284b95aa040a81d14eb5754d2ea71edb846e582e71fc575a61cf10cc
+deleted: sha256:ca7246b3284b95aa040a81d14eb5754d2ea71edb846e582e71fc575a61cf10cc
+deleted: sha256:475e2b6fd9eaae5c4f2f5338c7d822624ce8b0461829ebe9b2a1a6cf62f85bf4
+untagged: node:24-alpine
+deleted: sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+deleted: sha256:315dfd2667ee8871f17e3ff68ceb3712a85c42f50356853103d1d341e7b5fb70
+deleted: sha256:23ce4c0fe947d11d72fddcccd28428000c854a8acadef95d3e4c3c68d8225ca1
+untagged: one:y
+deleted: sha256:9747df6b6d8738fe50ff32b4a84841c3c4c165250c8aea6a74abac27ce280ea7
+deleted: sha256:ef57fadc1182c225f0e48b9f3c8e001421eebb85235a659b55e5d759a3526617
+deleted: sha256:d8c5443f52e9b9b8fcf08400c406595072affa05d27a6821ba35c19659ed9a43
+untagged: s1:latest
+deleted: sha256:58b4fb8fd5f16992e16c1ea3dca8dc1b61c579b034b607a8994dea94876d1cc4
+deleted: sha256:a7da94ac033a78ddcc820ea822c7934b69aecda2544205a25744789c94aa84fe
+deleted: sha256:12bd7cf907776561ad1c2007d8c68a06414d13ddbde56febcf832b413064e9ae
+untagged: s4:latest
+deleted: sha256:d0e16802fba9217311d6ab031f6669d74a5a3bf1b485de3f6d20b1b33a606131
+deleted: sha256:e889873ba3147df3410be5e89541b81b44b5291660affeceb487635df4485efc
+deleted: sha256:deb9b3e381a01ff937fc62f54971458b71670c72349bfecc3196500558155a67
+untagged: sha256:08dc0d1a60373f76ce245569fee6ae9b8d399984e4fae0a85aa8ec9df61b220b
+deleted: sha256:08dc0d1a60373f76ce245569fee6ae9b8d399984e4fae0a85aa8ec9df61b220b
+deleted: sha256:4c2479726b4a3e45678eb28f3972e7d36e358abf8299125be074b9d839fc4eef
+deleted: sha256:e37e299a98ec19c69141b2344d38b8b3ccc75da4c740d6cadbd0ad143fb159b7
+
+Total reclaimed space: 1.144GB
+[exit 0]
+```
+
+## `docker run --rm one:a echo hi`
+
+```text
+Unable to find image 'one:a' locally
+docker: Error response from daemon: pull access denied for one, repository does not exist or may require 'docker login'
+
+Run 'docker run --help' for more information
+[exit 125]
+```
+
+## `docker history one:a`
+
+```text
+Error response from daemon: No such image: one:a
+[exit 1]
+```
+
+# Images that lose their name
+
+Recorded after everything was removed. `docker system df -v` lists an image with two names once.
+
+## `docker build -q -t one -t one:y -f One .`
+
+```text
+sha256:edadcd693acbfe1404e4617dba3f4505ccb6811f3a49e2d26fad5120f7ea184e
+[exit 0]
+```
+
+## `docker images --tree`
+
+```text
+                                                                                                                                            i Info →   U  In Use
+IMAGE                   ID             DISK USAGE   CONTENT SIZE   EXTRA
+alpine:latest           deacde40308b       13.1MB         3.97MB
+├─ linux/amd64          4982316723c1         13MB         3.88MB
+├─ linux/arm/v6         8b9a409b7df5           0B             0B
+├─ linux/arm/v7         b436c30db943           0B             0B
+├─ linux/arm64/v8       b5ac4df5e996           0B             0B
+├─ linux/386            1a661359594e           0B             0B
+├─ linux/ppc64le        e94d26d050d2           0B             0B
+├─ linux/riscv64        72343fead60c           0B             0B
+└─ linux/s390x          b862f8f4429f           0B             0B
+
+one:latest
+one:y                   edadcd693acb         13MB         3.88MB
+└─ linux/amd64          35ed098a38a4         13MB         3.88MB
+[exit 0]
+```
+
+## `docker system df -v`
+
+```text
+Images space usage:
+
+REPOSITORY   TAG       IMAGE ID       CREATED         SIZE      SHARED SIZE   UNIQUE SIZE   CONTAINERS
+one          latest    edadcd693acb   5 seconds ago   13MB      13MB          12.04kB       0
+alpine       latest    deacde40308b   2 weeks ago     13.1MB    13MB          96.44kB       0
+
+Containers space usage:
+
+CONTAINER ID   IMAGE     COMMAND   LOCAL VOLUMES   SIZE      CREATED   STATUS    NAMES
+
+Local Volumes space usage:
+
+VOLUME NAME                                                        LINKS     SIZE
+bfe22b4ca014a80b69d608c4b3b0882d28ad3c4450e2d395a83f3bd08ab0e1ed   0         0B
+
+Build cache usage: 3.898MB
+
+CACHE ID       CACHE TYPE     SIZE      CREATED         LAST USED       USAGE     SHARED
+33qvktj3so9h   source.local   8.19kB    7 seconds ago   3 seconds ago   1         false
+as67i6f47npn   source.local   4.1kB     6 seconds ago   3 seconds ago   1         false
+3xg1kcle3xl6   regular        3.87MB    6 seconds ago   3 seconds ago   1         true
+oc6207cj6ky1   regular        12.4kB    5 seconds ago   3 seconds ago   1         true
+[exit 0]
+```
+
+## `docker system df`
+
+```text
+TYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE
+Images          2         0         13.11MB   108.5kB (0%)
+Containers      0         0         0B        0B
+Local Volumes   1         0         0B        0B
+Build Cache     4         0         3.898MB   12.29kB
+[exit 0]
+```
+
+## `docker run --name old one true`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker rmi -f one one:y`
+
+```text
+Untagged: one:latest
+Untagged: one:y
+[exit 0]
+```
+
+## `docker image inspect $(docker images -q --filter dangling=true)`
+
+```text
+[
+    {
+        "Id": "sha256:edadcd693acbfe1404e4617dba3f4505ccb6811f3a49e2d26fad5120f7ea184e",
+        "RepoTags": [],
+        "RepoDigests": [],
+        "Comment": "buildkit.dockerfile.v0",
+        "Created": "2027-01-02T03:49:27.213770591Z",
+        "Config": {
+            "Env": [
+                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+            ],
+            "Cmd": [
+                "sleep",
+                "300"
+            ],
+            "WorkingDir": "/",
+            "ArgsEscaped": true
+        },
+        "Architecture": "amd64",
+        "Os": "linux",
+        "Size": 13005560,
+        "RootFS": {
+            "Type": "layers",
+            "Layers": [
+                "sha256:192ef72f2d77ba1ab2ecf129e48326122398b53a3b67f8b5301e97c807a02eb3",
+                "sha256:1c6e28602fbadd6bc748382d2d12c1f66c655a2326d3f211d1c24f3366c96166"
+            ]
+        },
+        "Metadata": {
+            "LastTagTime": "2027-01-02T03:49:36.471510687Z"
+        },
+        "Descriptor": {
+            "mediaType": "application/vnd.oci.image.index.v1+json",
+            "digest": "sha256:edadcd693acbfe1404e4617dba3f4505ccb6811f3a49e2d26fad5120f7ea184e",
+            "size": 855
+        },
+        "Identity": {
+            "Build": [
+                {
+                    "Ref": "zyuf3yve0donzxtyzlgab60ts",
+                    "CreatedAt": "2027-01-02T03:49:28.23806188Z"
+                }
+            ]
+        }
+    }
+]
+[exit 0]
+```
+
+## `docker ps -a`
+
+```text
+CONTAINER ID   IMAGE          COMMAND   CREATED         STATUS                     PORTS     NAMES
+69c8250bf8d6   edadcd693acb   "true"    3 seconds ago   Exited (0) 2 seconds ago             old
+[exit 0]
+```
+
+## `docker system df -v`
+
+```text
+Images space usage:
+
+REPOSITORY   TAG       IMAGE ID       CREATED          SIZE      SHARED SIZE   UNIQUE SIZE   CONTAINERS
+<none>       <none>    edadcd693acb   11 seconds ago   13MB      13MB          12.04kB       1
+alpine       latest    deacde40308b   2 weeks ago      13.1MB    13MB          96.44kB       0
+
+Containers space usage:
+
+CONTAINER ID   IMAGE          COMMAND   LOCAL VOLUMES   SIZE      CREATED         STATUS                     NAMES
+69c8250bf8d6   edadcd693acb   "true"    0               4.1kB     4 seconds ago   Exited (0) 2 seconds ago   old
+
+Local Volumes space usage:
+
+VOLUME NAME                                                        LINKS     SIZE
+bfe22b4ca014a80b69d608c4b3b0882d28ad3c4450e2d395a83f3bd08ab0e1ed   0         0B
+
+Build cache usage: 3.898MB
+
+CACHE ID       CACHE TYPE     SIZE      CREATED          LAST USED       USAGE     SHARED
+33qvktj3so9h   source.local   8.19kB    13 seconds ago   9 seconds ago   1         false
+as67i6f47npn   source.local   4.1kB     13 seconds ago   9 seconds ago   1         false
+3xg1kcle3xl6   regular        3.87MB    12 seconds ago   9 seconds ago   1         true
+oc6207cj6ky1   regular        12.4kB    11 seconds ago   9 seconds ago   1         true
+[exit 0]
+```
+
+## `docker rmi $(docker images -q --filter dangling=true)`
+
+```text
+Error response from daemon: conflict: unable to delete edadcd693acb (must be forced) - image is being used by stopped container 69c8250bf8d6
+[exit 1]
+```
+
+## `docker rmi -f $(docker images -q --filter dangling=true)`
+
+```text
+Deleted: sha256:edadcd693acbfe1404e4617dba3f4505ccb6811f3a49e2d26fad5120f7ea184e
+[exit 0]
+```
+
+## `docker images`
+
+```text
+                                                                                                                                            i Info →   U  In Use
+IMAGE           ID             DISK USAGE   CONTENT SIZE   EXTRA
+alpine:latest   deacde40308b       13.1MB         3.97MB
+[exit 0]
+```
+
+## `docker ps -a`
+
+```text
+CONTAINER ID   IMAGE          COMMAND   CREATED         STATUS                     PORTS     NAMES
+69c8250bf8d6   edadcd693acb   "true"    7 seconds ago   Exited (0) 6 seconds ago             old
+[exit 0]
+```
+
+## `docker start -a old`
+
+```text
+(no output)
+[exit 0]
+```
+
+## `docker rm old`
+
+```text
+old
+[exit 0]
+```
+
+## `docker build -q -t one -f One .`
+
+```text
+sha256:18fb1a2a202339338082c20e66df5a11244b36fce51364c0f53b7dbc4d3e4cf0
+[exit 0]
+```
+
+## `docker run -d --name up one`
+
+```text
+9e8afb5a74f15c91a413f19cfd2c3bfdaeb55f6233e00aa53d9ebc85f05e8843
+[exit 0]
+```
+
+## `docker rmi $(docker images -q one)`
+
+```text
+Error response from daemon: conflict: unable to delete 18fb1a2a2023 (cannot be forced) - image is being used by running container 9e8afb5a74f1
+[exit 1]
+```
+
+## `docker rmi -f $(docker images -q one)`
+
+```text
+Error response from daemon: conflict: unable to delete 18fb1a2a2023 (cannot be forced) - image is being used by running container 9e8afb5a74f1
+[exit 1]
+```
+
+## `docker images`
+
+```text
+                                                                                                                                            i Info →   U  In Use
+IMAGE           ID             DISK USAGE   CONTENT SIZE   EXTRA
+alpine:latest   deacde40308b       13.1MB         3.97MB
+one:latest      18fb1a2a2023         13MB         3.88MB    U
+[exit 0]
+```
+
+## `docker rm -f up`
+
+```text
+up
+[exit 0]
+```
+
+## `docker images`
+
+```text
+                                                                                                                                            i Info →   U  In Use
+IMAGE           ID             DISK USAGE   CONTENT SIZE   EXTRA
+alpine:latest   deacde40308b       13.1MB         3.97MB
+one:latest      18fb1a2a2023         13MB         3.88MB
+[exit 0]
+```

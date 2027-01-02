@@ -28,10 +28,11 @@ These files are the ground truth for the simulated shell. They were recorded by 
 | [22-memory-settings-and-paths.md](22-memory-settings-and-paths.md) | Containers that run out of memory, nginx with a broken configuration, paths that are no program, `printenv`, redirection in `sh -c`, env files, a busy loop in `docker stats`, `docker cp` into a folder that does not exist |
 | [23-builds.md](23-builds.md) | Builds that work: the first, a cached one, `--no-cache`, stages, `--target`, build arguments, several tags, `history` and `inspect` of a built image |
 | [24-dockerfile-errors.md](24-dockerfile-errors.md) | Mistakes in a Dockerfile: unknown instructions, missing arguments, wrong options, missing images and files, and the warnings Docker prints under a build that works |
-| [25-run-in-a-build.md](25-run-in-a-build.md) | `RUN` with npm, pip, go, apk, apt-get, `adduser`, `chown` and `chmod`, when they work and when they fail |
-| [26-built-images.md](26-built-images.md) | Entrypoints, health checks, `commit`, `save`, `load`, a second build with the same tag, and the build cache in `system df` and the prune commands |
+| [25-run-in-a-build.md](25-run-in-a-build.md) | `RUN` with npm, pip, go, apk, apt-get, `adduser`, `chown` and `chmod`, when they work and when they fail. Also what users without permission are told |
+| [26-built-images.md](26-built-images.md) | Entrypoints, health checks, `commit`, `save`, `load`, a second build with the same tag, removing built images, and the build cache in `system df` and the prune commands |
 | [27-language-images.md](27-language-images.md) | The images for Node.js, Python and Go: pulls, `inspect`, `history`, manifests, files, every command, shells, and `apk add curl` in them |
 | [28-small-web-servers.md](28-small-web-servers.md) | Small web servers in Node.js, Express and Python: start, log, headers, `curl`, `stats`, `ps`, and how they stop |
+| [29-more-builds.md](29-more-builds.md) | `COPY --from` an image, a stage on top of a stage, a step that fails in the middle, a base image that is not on the computer, what `RUN` sees, unusual options, and Ctrl+C during a build |
 
 ## Oddities to know before copying
 

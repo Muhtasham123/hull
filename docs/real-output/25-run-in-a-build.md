@@ -3772,3 +3772,109 @@ drwxr-xr-x    1 root     root          4096 Jan  2 01:51 go-build
 24	/go
 [exit 0]
 ```
+
+## `docker run --rm -u nobody alpine sh -c 'touch /x; mkdir /y; mkdir -p /y/z; echo a > /z; echo b >> /etc/passwd; rm /etc/passwd; rm -f /etc/passwd; rm -r /etc/apk; cp /etc/passwd /p; mv /etc/passwd /p; touch /etc/passwd; cat /etc/shadow; ls /root; cd /root; rmdir /srv'`
+
+```text
+touch: /x: Permission denied
+mkdir: can't create directory '/y': Permission denied
+mkdir: can't create directory '/y/': Permission denied
+sh: line 0: can't create /z: Permission denied
+sh: line 0: can't create /etc/passwd: Permission denied
+rm: can't remove '/etc/passwd': Permission denied
+rm: can't remove '/etc/passwd': Permission denied
+rm: can't remove '/etc/apk/world': Permission denied
+rm: can't remove '/etc/apk/keys/alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub': Permission denied
+rm: can't remove '/etc/apk/keys/alpine-devel@lists.alpinelinux.org-4a6a0840.rsa.pub': Permission denied
+rm: can't remove '/etc/apk/keys/alpine-devel@lists.alpinelinux.org-5261cecb.rsa.pub': Permission denied
+rm: can't remove '/etc/apk/arch': Permission denied
+rm: can't remove '/etc/apk/repositories': Permission denied
+rm: can't remove '/etc/apk/protected_paths.d': Permission denied
+cp: can't create '/p': Permission denied
+mv: can't rename '/etc/passwd': Permission denied
+touch: /etc/passwd: Permission denied
+cat: can't open '/etc/shadow': Permission denied
+ls: can't open '/root': Permission denied
+sh: cd: line 0: can't cd to /root: Permission denied
+rmdir: '/srv': Permission denied
+[exit 1]
+```
+
+## `docker run --rm -u node node:24-slim sh -c 'touch /x; mkdir /y; mkdir -p /y/z; echo a > /z; echo b >> /etc/passwd; rm /etc/hostname; rm -f /etc/passwd; rm -r /etc/apt; cp /etc/passwd /p; mv /etc/passwd /p; touch /etc/passwd; cat /etc/shadow; ls /root; cd /root; rmdir /srv'`
+
+```text
+touch: cannot touch '/x': Permission denied
+mkdir: cannot create directory '/y': Permission denied
+mkdir: cannot create directory '/y': Permission denied
+sh: 1: cannot create /z: Permission denied
+sh: 1: cannot create /etc/passwd: Permission denied
+rm: cannot remove '/etc/hostname': Permission denied
+rm: cannot remove '/etc/passwd': Permission denied
+rm: cannot remove '/etc/apt/keyrings': Permission denied
+rm: cannot remove '/etc/apt/apt.conf.d/docker-gzip-indexes': Permission denied
+rm: cannot remove '/etc/apt/apt.conf.d/docker-clean': Permission denied
+rm: cannot remove '/etc/apt/apt.conf.d/docker-autoremove-suggests': Permission denied
+rm: cannot remove '/etc/apt/apt.conf.d/docker-no-languages': Permission denied
+rm: cannot remove '/etc/apt/apt.conf.d/01autoremove': Permission denied
+rm: cannot remove '/etc/apt/apt.conf.d/70debconf': Permission denied
+rm: cannot remove '/etc/apt/sources.list.d/debian.sources': Permission denied
+rm: cannot remove '/etc/apt/auth.conf.d': Permission denied
+rm: cannot remove '/etc/apt/preferences.d': Permission denied
+rm: cannot remove '/etc/apt/trusted.gpg.d/debian-archive-trixie-automatic.asc': Permission denied
+rm: cannot remove '/etc/apt/trusted.gpg.d/debian-archive-bookworm-security-automatic.asc': Permission denied
+rm: cannot remove '/etc/apt/trusted.gpg.d/debian-archive-trixie-security-automatic.asc': Permission denied
+rm: cannot remove '/etc/apt/trusted.gpg.d/debian-archive-bullseye-automatic.asc': Permission denied
+rm: cannot remove '/etc/apt/trusted.gpg.d/debian-archive-trixie-stable.asc': Permission denied
+rm: cannot remove '/etc/apt/trusted.gpg.d/debian-archive-bookworm-automatic.asc': Permission denied
+rm: cannot remove '/etc/apt/trusted.gpg.d/debian-archive-bookworm-stable.asc': Permission denied
+rm: cannot remove '/etc/apt/trusted.gpg.d/debian-archive-bullseye-stable.asc': Permission denied
+rm: cannot remove '/etc/apt/trusted.gpg.d/debian-archive-bullseye-security-automatic.asc': Permission denied
+cp: cannot create regular file '/p': Permission denied
+mv: cannot move '/etc/passwd' to '/p': Permission denied
+touch: cannot touch '/etc/passwd': Permission denied
+cat: /etc/shadow: Permission denied
+ls: cannot open directory '/root': Permission denied
+sh: 1: cd: can't cd to /root
+rmdir: failed to remove '/srv': Permission denied
+[exit 1]
+```
+
+## `docker run --rm -u node node:24-slim bash -c 'echo a > /z; cd /root'`
+
+```text
+bash: line 1: /z: Permission denied
+bash: line 1: cd: /root: Permission denied
+[exit 1]
+```
+
+## `docker run --rm alpine sh -c 'mkdir /data; touch /data/x; ls -ld /data; ls -d /data; ls -d /data/*; ls -la -d /data /etc/passwd; ls -ld /nope'`
+
+```text
+drwxr-xr-x    2 root     root          4096 Jan  2 02:59 /data
+/data
+/data/x
+drwxr-xr-x    2 root     root          4096 Jan  2 02:59 /data
+-rw-r--r--    1 root     root           702 Nov 29 18:24 /etc/passwd
+ls: /nope: No such file or directory
+[exit 1]
+```
+
+## `docker run --rm node:24-slim sh -c 'mkdir /data; touch /data/x; ls -ld /data; ls -d /data; ls -d /data/*; ls -ld /nope'`
+
+```text
+drwxr-xr-x 2 root root 4096 Jan  2 02:59 /data
+/data
+/data/x
+ls: cannot access '/nope': No such file or directory
+[exit 2]
+```
+
+## `docker run --rm alpine sh -c 'echo one >&2; echo two 1>&2; ls /nope 2>/dev/null; echo three > /dev/null; echo ${NOPE:-x} ${HOME:-y}; echo ${NOPE-z} ${HOME:+set}'`
+
+```text
+one
+two
+x /root
+z set
+[exit 0]
+```
