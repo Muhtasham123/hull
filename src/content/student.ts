@@ -6,7 +6,7 @@ import {
   planLine,
   planWhileAttached,
 } from '@/engine';
-import type { Attachment, CommandPlan, Machine } from '@/engine';
+import type { Attachment, CommandPlan, Machine, OutputLine } from '@/engine';
 import type { LabDefinition } from '@/labs/lab-types';
 import { loadLab } from '@/labs/load-lab';
 
@@ -69,10 +69,29 @@ export class Student {
 
   private play({ steps, attachment }: CommandPlan): string[] {
     this.attachment = attachment;
-    return steps.flatMap((step) => {
+    const output = steps.flatMap((step) => {
       this.machine = applyEvents(this.machine, step.events);
       this.nowMs += step.durationMs;
-      return step.output.map(({ text }) => text);
+      return step.output;
     });
+    return readScreen(output);
   }
+}
+
+/** What stays on the screen: "docker build" and "docker pull" write over their own lines. */
+function readScreen(output: readonly OutputLine[]): string[] {
+  const rows: string[] = [];
+  const rowOfKey = new Map<string, number>();
+  for (const { text, replaceKey } of output) {
+    const row = replaceKey === null ? undefined : rowOfKey.get(replaceKey);
+    if (row !== undefined) {
+      rows[row] = text;
+      continue;
+    }
+    rows.push(text);
+    if (replaceKey !== null) {
+      rowOfKey.set(replaceKey, rows.length - 1);
+    }
+  }
+  return rows;
 }
