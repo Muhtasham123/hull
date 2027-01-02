@@ -2,6 +2,21 @@
 
 A free static website that teaches Docker. Each lesson has theory, a **simulated** Docker shell, and an animated view of what each command does inside the machine. There is no backend, no database and no login.
 
+## Fast mode
+
+These rules apply to every session and win over any other document, and over the rest of this file.
+
+- Work on the branch `build/finish`. Commit after each piece and push after each commit. No pull request until asked.
+- No checks before starting: no comparing with `main`, no `npm ci`, no `verify`.
+- Write unit tests only for engine logic and lab solutions. While working, run only the test file you are changing.
+- No Playwright, no new browser tests, no screenshots, no opening pages in a browser.
+- At the very end run once: `npm run format && npm run lint && npm run typecheck && npm run test && npm run build`. Fix what fails, without skipping tests or switching off rules, then push.
+- Do not stop to ask. Choose the simplest option that fits the documents, and list your choices in the final report.
+- Read only the document sections the task needs. Where pieces do not touch the same files, such as lessons, write them at the same time with subagents.
+- Docker output comes from `docs/real-output/`. If something is missing, record only that in this codespace's own Docker and save it there. Never invent it. What is not simulated gets the honest "does not support" message.
+- Lessons: follow `docs/10-curriculum.md`, simple English, explain each new term and add it to the glossary, show only output the simulator really prints, and give each lesson its lab.
+- The final report is at most 20 lines: what works, what is missing, and the result of the check.
+
 ## Commands
 
 | Command | Use |
