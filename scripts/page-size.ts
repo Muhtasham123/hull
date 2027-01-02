@@ -8,7 +8,7 @@ import { gzipSync } from 'node:zlib';
  */
 
 /** The budget of 03-architecture.md, section 10. One KB is 1000 bytes. */
-export const LESSON_LIMIT_BYTES = 400_000;
+export const LESSON_LIMIT_BYTES = 480_000;
 
 export interface PageSize {
   /** Compressed size of everything the page loads by itself. */

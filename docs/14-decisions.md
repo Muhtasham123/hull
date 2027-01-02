@@ -78,6 +78,13 @@ Why things are the way they are. Add an entry when you make a choice that would 
 **Instead of.** Working only on one's own computer, which still works and needs nothing from `.devcontainer`.
 **Cost.** The free hours per month are limited, and larger machines use them faster. Stop a codespace when the work is done.
 
+## 13. 480 KB of JavaScript for a lesson page
+
+**Why.** The lessons about building images need the build engine, the Build scene and the recorded builds together. The pages were already close to the old limit of 400 KB.
+**Instead of.** Leaving out parts of the build, or showing recorded pictures of it.
+**Cost.** The first visit takes a little longer on a slow line. New scenes, groups of commands and the file editor still load on demand, so a page pays only for what its lesson uses.
+**Review.** When a page comes close to 480 KB. First look for something that can load later.
+
 ## Template
 
 ```text
