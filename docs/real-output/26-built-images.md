@@ -4087,3 +4087,404 @@ hnc
 hcr
 [exit 0]
 ```
+
+# The build cache and the images
+
+Recorded in an engine without images, in the folder `last`. An image that a build started from is kept by the build cache: a prune takes its name away, but lists nothing as deleted and frees nothing. The size of a base layer in the cache is its compressed copy, and with the unpacked files when the build downloaded it itself.
+
+## `docker system df`
+
+```text
+TYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE
+Images          0         0         0B        0B
+Containers      0         0         0B        0B
+Local Volumes   0         0         0B        0B
+Build Cache     0         0         0B        0B
+[exit 0]
+```
+
+## `docker pull -q alpine`
+
+```text
+docker.io/library/alpine:latest
+[exit 0]
+```
+
+## `docker build -q -t one -f One .`
+
+```text
+sha256:c0ac0759b8da71ba9fa0ad47a21c5ba51c8031441c253610d5958f1f1642a178
+[exit 0]
+```
+
+## `docker system df`
+
+```text
+TYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE
+Images          2         0         13.11MB   108.3kB (0%)
+Containers      0         0         0B        0B
+Local Volumes   0         0         0B        0B
+Build Cache     4         0         3.898MB   12.29kB
+[exit 0]
+```
+
+## `docker system df -v`
+
+```text
+Images space usage:
+
+REPOSITORY   TAG       IMAGE ID       CREATED         SIZE      SHARED SIZE   UNIQUE SIZE   CONTAINERS
+one          latest    c0ac0759b8da   3 seconds ago   13MB      13MB          11.9kB        0
+alpine       latest    deacde40308b   2 weeks ago     13.1MB    13MB          96.44kB       0
+
+Containers space usage:
+
+CONTAINER ID   IMAGE     COMMAND   LOCAL VOLUMES   SIZE      CREATED   STATUS    NAMES
+
+Local Volumes space usage:
+
+VOLUME NAME   LINKS     SIZE
+
+Build cache usage: 3.898MB
+
+CACHE ID       CACHE TYPE     SIZE      CREATED         LAST USED      USAGE     SHARED
+m10g2ybusu5x   source.local   8.19kB    5 seconds ago   1 second ago   1         false
+yea0c1346je2   source.local   4.1kB     5 seconds ago   1 second ago   1         false
+jj3yno2kx7hs   regular        3.87MB    4 seconds ago   1 second ago   1         true
+ssb433g8f56h   regular        12.4kB    3 seconds ago   1 second ago   1         true
+[exit 0]
+```
+
+## `docker rmi one`
+
+```text
+Untagged: one:latest
+Deleted: sha256:c0ac0759b8da71ba9fa0ad47a21c5ba51c8031441c253610d5958f1f1642a178
+[exit 0]
+```
+
+## `docker system df`
+
+```text
+TYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE
+Images          1         0         13.1MB    13.09MB (99%)
+Containers      0         0         0B        0B
+Local Volumes   0         0         0B        0B
+Build Cache     4         0         3.898MB   24.68kB
+[exit 0]
+```
+
+## `docker rmi alpine`
+
+```text
+Untagged: alpine:latest
+Deleted: sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+[exit 0]
+```
+
+## `docker system df`
+
+```text
+TYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE
+Images          0         0         0B        0B
+Containers      0         0         0B        0B
+Local Volumes   0         0         0B        0B
+Build Cache     4         0         3.898MB   3.898MB
+[exit 0]
+```
+
+## `docker system df -v`
+
+```text
+Images space usage:
+
+REPOSITORY   TAG       IMAGE ID   CREATED   SIZE      SHARED SIZE   UNIQUE SIZE   CONTAINERS
+
+Containers space usage:
+
+CONTAINER ID   IMAGE     COMMAND   LOCAL VOLUMES   SIZE      CREATED   STATUS    NAMES
+
+Local Volumes space usage:
+
+VOLUME NAME   LINKS     SIZE
+
+Build cache usage: 3.898MB
+
+CACHE ID       CACHE TYPE     SIZE      CREATED         LAST USED       USAGE     SHARED
+m10g2ybusu5x   source.local   8.19kB    9 seconds ago   5 seconds ago   1         false
+yea0c1346je2   source.local   4.1kB     9 seconds ago   5 seconds ago   1         false
+jj3yno2kx7hs   regular        3.87MB    8 seconds ago   5 seconds ago   1         false
+ssb433g8f56h   regular        12.4kB    7 seconds ago   5 seconds ago   1         false
+[exit 0]
+```
+
+## `docker builder prune -f`
+
+```text
+ID						RECLAIMABLE	SIZE		LAST ACCESSED
+ssb433g8f56h5pyh8hfr7mmao               	true 		12.39kB   	7 seconds ago
+yea0c1346je2hcxffjw4xidyc*              	true 	4.096kB   	7 seconds ago
+m10g2ybusu5xfyrk0jya3qpe9*              	true 	8.192kB   	7 seconds ago
+jj3yno2kx7hs5vnvp06sy5u62               	true 	3.874MB   	7 seconds ago
+Total:	3.898MB
+[exit 0]
+```
+
+## `docker system df`
+
+```text
+TYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE
+Images          0         0         0B        0B
+Containers      0         0         0B        0B
+Local Volumes   0         0         0B        0B
+Build Cache     0         0         0B        0B
+[exit 0]
+```
+
+## `docker pull -q alpine`
+
+```text
+docker.io/library/alpine:latest
+[exit 0]
+```
+
+## `docker build -q -t one -f One .`
+
+```text
+sha256:f1e9a89fefd08f298d02ff127e8756f2d383bd0b52dc908c06e4939b116d1c01
+[exit 0]
+```
+
+## `docker image prune -a -f`
+
+```text
+Deleted Images:
+untagged: alpine:latest
+untagged: one:latest
+deleted: sha256:f1e9a89fefd08f298d02ff127e8756f2d383bd0b52dc908c06e4939b116d1c01
+deleted: sha256:98aea9a27b7822b7c83ff7f94cc3dcd67a17d757c74c8c7ce07dd8c21522d1b1
+deleted: sha256:439c624605845deb6d9a1ef29d986327740b60630ec39fa9bc6cb383494f42a8
+
+Total reclaimed space: 12.65kB
+[exit 0]
+```
+
+## `docker system df`
+
+```text
+TYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE
+Images          0         0         0B        0B
+Containers      0         0         0B        0B
+Local Volumes   0         0         0B        0B
+Build Cache     4         0         3.898MB   3.898MB
+[exit 0]
+```
+
+## `docker system prune -f`
+
+```text
+Deleted build cache objects:
+sh7tlpcqupw89t6iyiddn6om0
+h3ffr9x0bv2d8q2smcru894fx
+ak5m00t1vald9armmakch3rzb
+k251gpwcfadrgg5k5x2w8uh82
+
+Total reclaimed space: 3.898MB
+[exit 0]
+```
+
+## `docker system df`
+
+```text
+TYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE
+Images          0         0         0B        0B
+Containers      0         0         0B        0B
+Local Volumes   0         0         0B        0B
+Build Cache     0         0         0B        0B
+[exit 0]
+```
+
+## `docker pull -q alpine`
+
+```text
+docker.io/library/alpine:latest
+[exit 0]
+```
+
+## `docker build -q -t one -f One .`
+
+```text
+sha256:b13a8c1da4bdd78eb70acf42b72cdffcc51acd5db0a0b1d38eeb10ef20616f7b
+[exit 0]
+```
+
+## `docker system prune -a -f`
+
+```text
+Deleted Images:
+untagged: alpine:latest
+untagged: one:latest
+deleted: sha256:b13a8c1da4bdd78eb70acf42b72cdffcc51acd5db0a0b1d38eeb10ef20616f7b
+deleted: sha256:1b67db9c98f9092a03eb0d4832c7b46b005dbd777219f1c73e0f2e94f86ea4b3
+deleted: sha256:e2d1a5c8b3fead1233cf8d54568b1dd14b669738e346191a3315e8e5852a1591
+
+Deleted build cache objects:
+jnkkc7s5ah3llx41ubgw28dqg
+lkspt6brq8tbvo3p61nt2j849
+mk543dx815qrb1mznffb10ntw
+nb8xls79wf8f3jwgtwvb0rwal
+
+Total reclaimed space: 3.911MB
+[exit 0]
+```
+
+## `docker system df`
+
+```text
+TYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE
+Images          0         0         0B        0B
+Containers      0         0         0B        0B
+Local Volumes   0         0         0B        0B
+Build Cache     0         0         0B        0B
+[exit 0]
+```
+
+## `docker pull -q alpine`
+
+```text
+docker.io/library/alpine:latest
+[exit 0]
+```
+
+## `docker build -q -t one -f One .`
+
+```text
+sha256:036f651ed84498cba93185915d99129c854287e73b659117106bd96e0f0675a1
+[exit 0]
+```
+
+## `docker builder prune -a -f`
+
+```text
+ID						RECLAIMABLE	SIZE		LAST ACCESSED
+yaqwmn2c1fkq5an68yznrg2z2               	true 		12.39kB   	1 second ago
+iw2y16v8zd8hfbyftihsvh544*              	true 	4.096kB   	1 second ago
+iti74uu8pvqds4me3iphoeard*              	true 	8.192kB   	2 seconds ago
+ru2k0t4mkl6mzx0az8mefmzl6               	true 	3.874MB   	2 seconds ago
+Total:	3.898MB
+[exit 0]
+```
+
+## `docker image prune -a -f`
+
+```text
+Deleted Images:
+untagged: alpine:latest
+deleted: sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+deleted: sha256:4982316723c1242097cdb63f1362899011d8f95168da8a619a774453b7d9e1c1
+deleted: sha256:614757873d93bbdde45e69e11b283aecbc5ead507eb1a0b48123bb19b0603c7e
+untagged: one:latest
+deleted: sha256:036f651ed84498cba93185915d99129c854287e73b659117106bd96e0f0675a1
+deleted: sha256:95fa520f26c203afe7ddcfb0fb76135a5e3eead445508754c9a9c84735fd350e
+deleted: sha256:b73e3206e42766a40865cc1c95d6eb5dcd74f255a9b3e854d38ee8611a3218bb
+
+Total reclaimed space: 13.11MB
+[exit 0]
+```
+
+## `docker system df`
+
+```text
+TYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE
+Images          0         0         0B        0B
+Containers      0         0         0B        0B
+Local Volumes   0         0         0B        0B
+Build Cache     0         0         0B        0B
+[exit 0]
+```
+
+## `docker build -q -t one -f One .`
+
+```text
+sha256:ca5166db360aad5d9c046dfe70b32bad3ebb1fa8e688a1591549863da997d844
+[exit 0]
+```
+
+## `docker system df -v`
+
+```text
+Images space usage:
+
+REPOSITORY   TAG       IMAGE ID       CREATED         SIZE      SHARED SIZE   UNIQUE SIZE   CONTAINERS
+one          latest    ca5166db360a   5 seconds ago   13MB      0B            13.01MB       0
+
+Containers space usage:
+
+CONTAINER ID   IMAGE     COMMAND   LOCAL VOLUMES   SIZE      CREATED   STATUS    NAMES
+
+Local Volumes space usage:
+
+VOLUME NAME   LINKS     SIZE
+
+Build cache usage: 13.02MB
+
+CACHE ID       CACHE TYPE     SIZE      CREATED          LAST USED       USAGE     SHARED
+yreglq52gml5   source.local   8.19kB    16 seconds ago   2 seconds ago   1         false
+sk7gha9j5933   source.local   4.1kB     12 seconds ago   2 seconds ago   1         false
+ltsz14rjxlvw   regular        13MB      12 seconds ago   2 seconds ago   1         true
+ujqxs3ryfed3   regular        12.4kB    5 seconds ago    2 seconds ago   1         true
+[exit 0]
+```
+
+## `echo y | docker builder prune`
+
+```text
+WARNING! This will remove all dangling build cache. Are you sure you want to continue? [y/N] ID						RECLAIMABLE	SIZE		LAST ACCESSED
+yreglq52gml5d2wmtditugo0s*              	true 		8.192kB   	9 seconds ago
+sk7gha9j5933mxvhxmnaraukb*              	true 	4.096kB   	11 seconds ago
+Total:	12.29kB
+[exit 0]
+```
+
+## `echo y | docker builder prune -a`
+
+```text
+WARNING! This will remove all build cache. Are you sure you want to continue? [y/N] ID						RECLAIMABLE	SIZE		LAST ACCESSED
+ujqxs3ryfed399r8qnb3b1gg4               	true 		12.39kB   	13 seconds ago
+ltsz14rjxlvwqp8aqxclyytrb               	true 	13MB      	13 seconds ago
+Total:	13.01MB
+[exit 0]
+```
+
+## `docker builder prune --all --force`
+
+```text
+Total:	0B
+[exit 0]
+```
+
+## `docker buildx prune -f`
+
+```text
+Total:	0B
+[exit 0]
+```
+
+## `docker rmi one`
+
+```text
+Untagged: one:latest
+Deleted: sha256:ca5166db360aad5d9c046dfe70b32bad3ebb1fa8e688a1591549863da997d844
+[exit 0]
+```
+
+## `docker builder prune extra`
+
+```text
+ERROR: docker: 'docker buildx prune' accepts no arguments
+
+Usage:  docker buildx prune
+
+Run 'docker buildx prune --help' for more information
+[exit 1]
+```

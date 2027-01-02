@@ -3,7 +3,7 @@ import type { ImageReference } from '../commands/docker/image-reference';
 import { createBuildId, createId } from '../format/id';
 import { lookUpImage } from '../state/selectors';
 import type { MachineEvent } from '../types/events';
-import type { BuildCacheEntry, Image, Machine } from '../types/machine';
+import type { BuildCacheEntry, Image, ImageLayer, Machine } from '../types/machine';
 import { listBaseLayers, wasUsedByBuild } from './base-image';
 import type { BaseLayer } from './base-image';
 import { createBaseKey } from './cache-key';
@@ -106,12 +106,20 @@ function createBaseEntry(
     layer,
     files: {},
     packages: NO_PACKAGES,
-    sizeBytes: layer.sizeBytes,
+    sizeBytes: earlier?.sizeBytes ?? baseEntryBytes(key, layer, machine),
     isExported: true,
     createdAtMs: earlier?.createdAtMs ?? nowMs,
     lastUsedAtMs: nowMs,
     usageCount: (earlier?.usageCount ?? 0) + 1,
   };
+}
+
+/** The files of a layer count here only when no image on the computer has unpacked them. */
+function baseEntryBytes(key: string, layer: ImageLayer, machine: Machine): number {
+  const isUnpacked = Object.values(machine.images).some((image) =>
+    listBaseLayers(image).some((other) => other.key === key),
+  );
+  return layer.downloadSizeBytes + (isUnpacked ? 0 : layer.sizeBytes);
 }
 
 export function isBaseCached(machine: Machine, image: Image): boolean {

@@ -2,6 +2,7 @@ import { findBaseImage, findCatalogueImageById } from '../catalogue/catalogue';
 import { packageChanges } from '../catalogue/packages/packages';
 import { parentDirectory, ROOT_DIRECTORY } from '../files/paths';
 import type { Container, FileEntry, Image, Machine } from '../types/machine';
+import { digestsHeldByCache, isHeldByCache } from './build-cache';
 import { describeImagePath } from './image-paths';
 
 /*
@@ -20,7 +21,8 @@ import { describeImagePath } from './image-paths';
  *   another image has the same archive anywhere; the unpacked files only when another
  *   image has the very same layers below it.
  * - Removing an image frees what no remaining image uses, plus the image index, which
- *   the image's size leaves out. The total of all images includes the indexes.
+ *   the image's size leaves out. The total of all images includes the indexes. What the build
+ *   cache keeps of a base image is not freed.
  */
 
 export const BLOCK_BYTES = 4096;
@@ -161,12 +163,13 @@ export function bytesFreedByRemoving(machine: Machine, imageIds: readonly string
   const images = Object.values(machine.images);
   const remaining = images.filter((image) => !removed.has(image.id));
   const leaving = images.filter((image) => removed.has(image.id));
-  let total = layerBytesUsedBy(images) - layerBytesUsedBy(remaining);
+  const held = digestsHeldByCache(machine);
+  let total = layerBytesUsedBy(images, held) - layerBytesUsedBy(remaining, held);
   for (const image of leaving) {
     if (image.built === null && findCatalogueImageById(image.id) === null) {
       return null;
     }
-    total += ownMetadataBytes(image) + indexBytes(image);
+    total += isHeldByCache(image, held) ? 0 : ownMetadataBytes(image) + indexBytes(image);
   }
   return total;
 }
@@ -190,12 +193,18 @@ function sharedBytes(image: Image, others: readonly Image[]): number {
 }
 
 /** Archives counted once by digest, unpacked layers once by the layers below them. */
-function layerBytesUsedBy(images: readonly Image[]): number {
+function layerBytesUsedBy(
+  images: readonly Image[],
+  leftOutDigests: ReadonlySet<string> = new Set(),
+): number {
   const archives = new Map<string, number>();
   const unpacked = new Map<string, number>();
   for (const image of images) {
     const chains = chainsOf(image);
     filledLayers(image).forEach((layer, index) => {
+      if (leftOutDigests.has(layer.digest)) {
+        return;
+      }
       archives.set(layer.digest, layer.downloadSizeBytes);
       unpacked.set(chains[index] ?? '', layer.sizeBytes);
     });

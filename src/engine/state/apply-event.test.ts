@@ -94,7 +94,10 @@ describe('image events', () => {
       lastUsedAtMs: 0,
     };
     const stored = applyEvent(machineWith({}), { type: 'build-cache.stored', entry });
-    const cleared = applyEvent(stored, { type: 'build-cache.cleared' });
+    const cleared = applyEvent(stored, {
+      type: 'build-cache.removed',
+      keys: Object.keys(stored.buildCache),
+    });
 
     expect(stored.buildCache['abc']).toEqual(entry);
     expect(cleared.buildCache).toEqual({});

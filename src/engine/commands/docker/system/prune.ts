@@ -4,7 +4,13 @@ import type { CommandPlan } from '../../../types/plan';
 import { planUnsupported } from '../errors';
 import { askBeforePruning } from './prune-question';
 import type { PruneOutcome } from './prune-steps';
-import { addContainerRemoval, addImageRemoval, totalLine, unusedNetworkNames } from './prune-steps';
+import {
+  addCacheRemoval,
+  addContainerRemoval,
+  addImageRemoval,
+  totalLine,
+  unusedNetworkNames,
+} from './prune-steps';
 
 /*
  * "docker container prune", "docker image prune" and "docker system prune". Texts from
@@ -101,12 +107,9 @@ function planPrune(
 
 function planSystemPrune(parsed: ParsedCommand, context: CommandContext): CommandPlan {
   const { machine } = context;
-  // Networks are made in a later phase, and build cache by builds.
+  // Networks are made in a later phase.
   if (unusedNetworkNames(machine).length > 0) {
     return planUnsupported(machine, 'docker system prune with networks to remove');
-  }
-  if (Object.keys(machine.buildCache).length > 0) {
-    return planUnsupported(machine, 'docker system prune with build cache to remove');
   }
   if (parsed.options['volumes'] === true && Object.keys(machine.volumes).length > 0) {
     return planUnsupported(machine, 'docker system prune --volumes with volumes');
@@ -120,7 +123,9 @@ function planSystemPrune(parsed: ParsedCommand, context: CommandContext): Comman
       if (containers.kind === 'unsupported') {
         return [containers];
       }
-      return [containers, addImageRemoval(builder, parsed.options['all'] === true)];
+      const isAll = parsed.options['all'] === true;
+      const images = addImageRemoval(builder, isAll);
+      return [containers, images, addCacheRemoval(builder, isAll)];
     },
   );
 }

@@ -39,6 +39,9 @@ export interface StepOutcome {
   error: string | null;
 }
 
+/** The build cache keeps one block more of each RUN than the image gets from it. */
+const RUN_LEFTOVER_BYTES = 4096;
+
 type EntryContent = Pick<BuildCacheEntry, 'files' | 'packages' | 'sizeBytes'> & {
   layerBytes: number;
   downloadBytes: number;
@@ -174,6 +177,7 @@ export class StepRunner {
     const content = contentOf(result.files, result.sizeBytes);
     const entry = this.createEntry(step, key, {
       ...content,
+      sizeBytes: result.sizeBytes + RUN_LEFTOVER_BYTES,
       packages: result.packages,
       downloadBytes: Math.round(content.downloadBytes + unknownBytes * COMPRESSED_PACKAGE_PART),
     });

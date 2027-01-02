@@ -27,7 +27,7 @@ export type StateEvent =
   | { type: 'image.untagged'; imageId: string; tag: string }
   | { type: 'image.removed'; imageId: string }
   | { type: 'build-cache.stored'; entry: BuildCacheEntry }
-  | { type: 'build-cache.cleared' }
+  | { type: 'build-cache.removed'; keys: string[] }
   // Registries
   | { type: 'registry.logged-in'; host: string }
   | { type: 'registry.logged-out'; host: string }

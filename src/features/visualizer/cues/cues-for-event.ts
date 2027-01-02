@@ -191,7 +191,7 @@ const CUE_TABLE: CueTable = {
   'host.file-written': noMotion,
   'host.file-deleted': noMotion,
   'build-cache.stored': noMotion,
-  'build-cache.cleared': noMotion,
+  'build-cache.removed': noMotion,
 };
 
 /** The motions of an event, in the order in which they happen. "machine" is the one after it. */

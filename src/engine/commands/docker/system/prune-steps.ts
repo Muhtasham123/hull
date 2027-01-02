@@ -1,10 +1,19 @@
 import { findCatalogueImageById } from '../../../catalogue/catalogue';
+import {
+  cacheEntryBytes,
+  digestsHeldByCache,
+  isHeldByCache,
+  listBuildCache,
+  listUnsharedCache,
+  sumCacheBytes,
+} from '../../../behaviours/build-cache';
 import { bytesFreedByRemoving, containerSizeBytes } from '../../../behaviours/disk-usage';
 import { formatDecimalSize, TOTAL_SIZE_DIGITS } from '../../../format/size';
 import { createLine } from '../../../plan/plan-builder';
 import type { PlanBuilder } from '../../../plan/plan-builder';
 import { isContainerUp, listContainers } from '../../../state/selectors';
-import type { Container, Image, Machine } from '../../../types/machine';
+import type { MachineEvent } from '../../../types/events';
+import type { BuildCacheEntry, Container, Image, Machine } from '../../../types/machine';
 
 /*
  * The steps "docker container prune", "docker image prune" and "docker system prune"
@@ -95,6 +104,40 @@ export function addImageRemoval(builder: PlanBuilder, isAll: boolean): PruneOutc
   return { kind: 'removed', bytes };
 }
 
+/** What is removed of the build cache: what no image uses, or with "-a" everything. */
+export function planCacheRemoval(
+  machine: Machine,
+  isAll: boolean,
+): { entries: BuildCacheEntry[]; events: MachineEvent[]; narration: string } {
+  const entries = isAll ? listBuildCache(machine) : listUnsharedCache(machine);
+  return {
+    entries,
+    events: [{ type: 'build-cache.removed', keys: entries.map(({ key }) => key) }],
+    narration: isAll
+      ? 'Everything that earlier builds kept is removed, so the next build runs every step again.'
+      : 'Only what no image uses is removed from the build cache, such as the files that were sent for a build.',
+  };
+}
+
+/** "docker system prune" lists only the IDs. Adds nothing when there is nothing to remove. */
+export function addCacheRemoval(builder: PlanBuilder, isAll: boolean): PruneOutcome {
+  const { entries, events, narration } = planCacheRemoval(builder.machine, isAll);
+  if (entries.length === 0) {
+    return { kind: 'removed', bytes: 0 };
+  }
+  builder.addStep({
+    title: 'Remove the build cache',
+    narration,
+    events,
+    output: [
+      createLine('Deleted build cache objects:'),
+      ...entries.map(({ id }) => createLine(id)),
+      createLine(''),
+    ],
+  });
+  return { kind: 'removed', bytes: sumCacheBytes(entries) };
+}
+
 /** Images without a container. */
 function unusedImages(machine: Machine, isAll: boolean): Image[] {
   const usedIds = new Set(Object.values(machine.containers).map((container) => container.imageId));
@@ -110,10 +153,11 @@ function unusedImages(machine: Machine, isAll: boolean): Image[] {
  */
 function describeRemovedImages(machine: Machine, images: readonly Image[]): string[] | null {
   const remaining = new Set(Object.values(machine.images));
+  const held = digestsHeldByCache(machine);
   const lines: string[] = [];
   for (const { image, name, isLast } of listRemovedNames(images)) {
     lines.push(`untagged: ${name}`);
-    if (!isLast) {
+    if (!isLast || isHeldByCache(image, held)) {
       continue;
     }
     const digests = manifestDigestsOf(image);
@@ -152,6 +196,13 @@ export function unusedNetworkNames(machine: Machine): string[] {
   return Object.values(machine.networks)
     .filter((network) => !BUILT_IN_NETWORKS.has(network.name) && !usedIds.has(network.id))
     .map((network) => network.name);
+}
+
+/** One line of "docker builder prune". Its own table has a tab more in front of the first size. */
+export function cacheRow(entry: BuildCacheEntry, lastAccessed: string, isFirst: boolean): string {
+  const id = `${entry.id}${entry.kind === 'source' ? '*' : ''}`;
+  const size = formatDecimalSize(cacheEntryBytes(entry), TOTAL_SIZE_DIGITS);
+  return `${id.padEnd(40)}\ttrue ${isFirst ? '\t\t' : '\t'}${size.padEnd(10)}\t${lastAccessed}`;
 }
 
 export function totalLine(bytes: number): string {

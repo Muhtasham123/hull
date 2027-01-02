@@ -454,7 +454,7 @@ export type StateEvent =
   | { type: 'image.untagged'; imageId: string; tag: string }
   | { type: 'image.removed'; imageId: string }
   | { type: 'build-cache.stored'; entry: BuildCacheEntry }
-  | { type: 'build-cache.cleared' }
+  | { type: 'build-cache.removed'; keys: string[] }
   // Registries
   | { type: 'registry.logged-in'; host: string }
   | { type: 'registry.logged-out'; host: string }
@@ -754,8 +754,10 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     case 'build-cache.stored':
       draft.buildCache[event.entry.key] = event.entry;
       return;
-    case 'build-cache.cleared':
-      draft.buildCache = {};
+    case 'build-cache.removed':
+      for (const key of event.keys) {
+        delete draft.buildCache[key];
+      }
       return;
 
     // Registries
@@ -1676,6 +1678,8 @@ Copy real layer counts and sizes when adding an image, using `docker history` an
 **Sizes.** A layer takes whole blocks of 4 KiB for each file and folder. The size of its compressed copy is worked out from the recordings by kind of file, in `layer-size.ts`, so it is near the real one and not exact.
 
 **Building again with the same tag.** The old image stays on the computer without a name, `<untagged>`, until `docker image prune` removes it. This is what nearly every guide describes. Docker 29.10.2 with its new image store removed the old image at once in our recording ([26-built-images.md](real-output/26-built-images.md)). We keep the older behaviour on purpose, because other versions do it and the lessons explain it.
+
+**The build cache on the disk.** `src/engine/behaviours/build-cache.ts` says what `docker system df` and the prune commands count. An entry is `SHARED` when an image on the computer has its layer. `docker builder prune` and `docker system prune` remove only the others, and `-a` removes all. A step counts its files and, once it is in an image, its compressed copy. A `RUN` keeps one block of 4 KiB more than its layer. A base layer counts its compressed copy, and its files too when no image on the computer had unpacked them before the build. A pulled image that a build started from stays on the disk while the cache holds its layers, so pruning it prints only `untagged:` and frees nothing. Real Docker lists what it removes in no fixed order; the simulator prints the order of `docker system df -v`, where what was used last comes last.
 
 **Images that were built** work in every command like pulled ones. `Image.built` holds what was put on top of an image of the catalogue: files, packages, shell and stop signal. `docker ps` shows the short ID of an image whose name is gone or belongs to another image now. Layers that two images share are counted once. `docker rmi -f` on an image that a container uses takes away only the name.
 

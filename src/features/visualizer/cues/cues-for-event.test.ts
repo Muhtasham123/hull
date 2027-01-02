@@ -209,7 +209,7 @@ const TABLE: [MachineEvent, string[]][] = [
     },
     [],
   ],
-  [{ type: 'build-cache.cleared' }, []],
+  [{ type: 'build-cache.removed', keys: ['k1'] }, []],
   [{ type: 'session.closed' }, []],
   [{ type: 'host.file-deleted', path: '/a' }, []],
   [{ type: 'container.file-deleted', containerId, path: '/a' }, []],

@@ -41,8 +41,10 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     case 'build-cache.stored':
       draft.buildCache[event.entry.key] = event.entry;
       return;
-    case 'build-cache.cleared':
-      draft.buildCache = {};
+    case 'build-cache.removed':
+      for (const key of event.keys) {
+        delete draft.buildCache[key];
+      }
       return;
 
     // Registries

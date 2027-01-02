@@ -22,6 +22,7 @@ import { statsCommand } from './docker/container/stats';
 
 import { pullCommand } from './docker/image/pull';
 import { buildCommand } from './docker/image/build';
+import { builderPruneCommand } from './docker/system/builder-prune';
 import { imagesCommand } from './docker/image/images';
 import { tagCommand } from './docker/image/tag';
 import { rmiCommand } from './docker/image/rmi';
@@ -73,6 +74,7 @@ export const DOCKER_COMMANDS: readonly CommandDefinition[] = [
   imagePruneCommand,
   containerPruneCommand,
   systemPruneCommand,
+  builderPruneCommand,
   systemDfCommand,
   versionCommand,
   infoCommand,

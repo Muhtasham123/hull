@@ -1,5 +1,11 @@
 import { containerSizeBytes, measureImages, totalImageBytes } from '../../../behaviours/disk-usage';
 import type { ImageSpace } from '../../../behaviours/disk-usage';
+import {
+  cacheEntryBytes,
+  listBuildCache,
+  listUnsharedCache,
+  sumCacheBytes,
+} from '../../../behaviours/build-cache';
 import { formatAge } from '../../../format/age';
 import { shortenId } from '../../../format/id';
 import { formatDecimalSize, TOTAL_SIZE_DIGITS } from '../../../format/size';
@@ -16,8 +22,8 @@ import { repositoryOf, tagOf } from '../image/image-rows';
 /*
  * "docker system df": the disk space images, containers, volumes and build cache take.
  * Layout and numbers from docs/real-output/12-disk-usage.md, 01, 07 and 08; the rules
- * for the sizes are in behaviours/disk-usage.ts. Volumes and build cache are made in
- * later phases, so a machine with them is not measured yet.
+ * for the sizes are in behaviours/disk-usage.ts and build-cache.ts. Volumes are made in a
+ * later phase, so a machine with them is not measured yet.
  */
 
 export const systemDfCommand: CommandDefinition = {
@@ -52,17 +58,11 @@ function planSystemDf(parsed: ParsedCommand, context: CommandContext): CommandPl
     parsed.options['verbose'] === true
       ? verboseLines(machine, usage.usage, context.nowMs)
       : summaryLines(machine, usage.usage);
-  if (lines === null) {
-    return planUnsupported(
-      machine,
-      'docker system df -v with an image that has no name or several',
-    );
-  }
   const builder = new PlanBuilder(machine);
   builder.addStep({
     title: 'Measure the disk',
     narration:
-      'Docker adds up what images and containers take. A layer two images share is counted once, and RECLAIMABLE is what removing the unused ones would free.',
+      'Docker adds up what images, containers and the build cache take. A layer two images share is counted once, and RECLAIMABLE is what removing the unused ones would free.',
     events: [{ type: 'trace.api-request', method: 'GET', path: '/system/df' }],
     output: lines.map((line) => createLine(line)),
   });
@@ -72,8 +72,8 @@ function planSystemDf(parsed: ParsedCommand, context: CommandContext): CommandPl
 type Measured = { kind: 'measured'; usage: Usage } | { kind: 'unsupported'; what: string };
 
 function measure(machine: Machine): Measured {
-  if (Object.keys(machine.volumes).length > 0 || Object.keys(machine.buildCache).length > 0) {
-    return { kind: 'unsupported', what: 'with volumes or build cache' };
+  if (Object.keys(machine.volumes).length > 0) {
+    return { kind: 'unsupported', what: 'with volumes' };
   }
   const images = measureImages(machine);
   if (images === null) {
@@ -137,9 +137,21 @@ function summaryLines(machine: Machine, usage: Usage): string[] {
         formatReclaimable(stoppedBytes, containerBytes),
       ],
       ['Local Volumes', '0', '0', '0B', '0B'],
-      ['Build Cache', '0', '0', '0B', '0B'],
+      cacheSummary(machine),
     ],
   );
+}
+
+/** Nothing in the build cache counts as active, and its share has no percentage. */
+function cacheSummary(machine: Machine): string[] {
+  const entries = listBuildCache(machine);
+  return [
+    'Build Cache',
+    String(entries.length),
+    '0',
+    formatTotal(sumCacheBytes(entries)),
+    formatTotal(sumCacheBytes(listUnsharedCache(machine))),
+  ];
 }
 
 function sumOf(values: readonly number[]): number {
@@ -158,16 +170,12 @@ function formatReclaimable(bytes: number, totalBytes: number): string {
   return `${formatTotal(bytes)} (${String(Math.floor((bytes * 100) / totalBytes))}%)`;
 }
 
-/** The four lists of "-v"; null for an image without one name, which was not recorded. */
-function verboseLines(machine: Machine, usage: Usage, nowMs: number): string[] | null {
-  const imageRows = imageTable(machine, usage, nowMs);
-  if (imageRows === null) {
-    return null;
-  }
+/** The four lists of "-v". */
+function verboseLines(machine: Machine, usage: Usage, nowMs: number): string[] {
   return [
     'Images space usage:',
     '',
-    ...imageRows,
+    ...imageTable(machine, usage, nowMs),
     '',
     'Containers space usage:',
     '',
@@ -177,27 +185,40 @@ function verboseLines(machine: Machine, usage: Usage, nowMs: number): string[] |
     '',
     'VOLUME NAME   LINKS     SIZE',
     '',
-    'Build cache usage: 0B',
+    `Build cache usage: ${formatTotal(sumCacheBytes(listBuildCache(machine)))}`,
     '',
-    'CACHE ID   CACHE TYPE   SIZE      CREATED   LAST USED   USAGE     SHARED',
+    ...cacheTable(machine, nowMs),
   ];
 }
 
-/** Newest image first. */
-function imageTable(machine: Machine, usage: Usage, nowMs: number): string[] | null {
+function cacheTable(machine: Machine, nowMs: number): string[] {
+  const unshared = new Set(listUnsharedCache(machine));
+  return formatTable(
+    ['CACHE ID', 'CACHE TYPE', 'SIZE', 'CREATED', 'LAST USED', 'USAGE', 'SHARED'],
+    listBuildCache(machine).map((entry) => [
+      shortenId(entry.id),
+      entry.kind === 'source' ? 'source.local' : 'regular',
+      formatDecimalSize(cacheEntryBytes(entry)),
+      formatAge(entry.createdAtMs, nowMs),
+      formatAge(entry.lastUsedAtMs, nowMs),
+      String(entry.usageCount),
+      String(!unshared.has(entry)),
+    ]),
+  );
+}
+
+/** Newest image first. One with several names is listed once, with the first of them. */
+function imageTable(machine: Machine, usage: Usage, nowMs: number): string[] {
   const images = Object.values(machine.images).sort(
     (first, second) => second.createdAtMs - first.createdAtMs,
   );
   const rows: string[][] = [];
   for (const image of images) {
-    const [tag] = image.tags;
-    const space = usage.images.get(image.id);
-    if (image.tags.length !== 1 || tag === undefined || space === undefined) {
-      return null;
-    }
+    const [tag] = [...image.tags].sort();
+    const space = usage.images.get(image.id) ?? { sizeBytes: 0, sharedBytes: 0 };
     rows.push([
-      repositoryOf(tag),
-      tagOf(tag),
+      tag === undefined ? NO_NAME : repositoryOf(tag),
+      tag === undefined ? NO_NAME : tagOf(tag),
       shortenId(image.id),
       formatAge(image.createdAtMs, nowMs),
       formatDecimalSize(space.sizeBytes),
@@ -220,6 +241,8 @@ function imageTable(machine: Machine, usage: Usage, nowMs: number): string[] | n
     rows,
   );
 }
+
+const NO_NAME = '<none>';
 
 function countContainers(machine: Machine, image: Image): number {
   return Object.values(machine.containers).filter((container) => container.imageId === image.id)
