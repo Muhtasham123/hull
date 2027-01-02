@@ -2,7 +2,7 @@ import { listContextPaths, readDockerignore } from '../dockerfile/dockerignore';
 import { findEntry, hostFileView } from '../files/file-view';
 import type { FileView } from '../files/file-view';
 import { childPath } from '../files/paths';
-import type { BuildCacheEntry, FileTree, Machine } from '../types/machine';
+import type { BuildCacheEntry, FileEntry, FileTree, Machine } from '../types/machine';
 import { createSourceKey } from './cache-key';
 
 /*
@@ -51,6 +51,12 @@ const UNCHANGED_INFO_BYTES = 20;
 /** What the daemon is sent when a file is not there. */
 export const NOTHING_SENT_BYTES = 2;
 
+/**
+ * How much of the disk space of an installed package is sent: the files without their unused
+ * blocks and folders. From docs/real-output/31-good-dockerfiles.md.
+ */
+const SENT_PACKAGE_PART = 0.557;
+
 /** A size above 127 needs one byte more, in two places. */
 function lengthBytes(size: number): number {
   if (size < 128) {
@@ -73,11 +79,15 @@ export function sentContextBytes(
   let fileCount = 0;
   for (const [path, entry] of Object.entries(copied)) {
     const name = path.slice(1);
+    const before = earlier?.files[path];
     if (entry.kind !== 'file') {
+      const packageBytes = entry.kind === 'directory' ? (entry.unknownBytes ?? 0) : 0;
+      const isNewPackage = packageBytes > 0 && !isSameFolder(before, entry);
       bytes += UNCHANGED_INFO_BYTES + name.length;
+      bytes += isNewPackage ? Math.round(packageBytes * SENT_PACKAGE_PART) : 0;
+      fileCount += isNewPackage ? 1 : 0;
       continue;
     }
-    const before = earlier?.files[path];
     const isSame =
       before?.kind === 'file' &&
       before.content === entry.content &&
@@ -86,6 +96,15 @@ export function sentContextBytes(
     fileCount += isSame ? 0 : 1;
   }
   return { bytes: Math.max(bytes, NOTHING_SENT_BYTES), fileCount };
+}
+
+function isSameFolder(before: FileEntry | undefined, entry: FileEntry): boolean {
+  return (
+    before?.kind === 'directory' &&
+    entry.kind === 'directory' &&
+    before.unknownBytes === entry.unknownBytes &&
+    before.modifiedAtMs === entry.modifiedAtMs
+  );
 }
 
 export function contextKey(folder: string): string {

@@ -1,4 +1,4 @@
-import { applyEvents, planFileSave } from '@/engine';
+import { applyEvents, listExpressFiles, planFileSave } from '@/engine';
 import type { Machine } from '@/engine';
 
 const HOME = '/home/student';
@@ -19,4 +19,17 @@ export function addFiles(
     }
     return applyEvents(current, save.events);
   }, machine);
+}
+
+/** What "npm install" of Express leaves in a folder of the student: node_modules. */
+export function addExpressPackages(machine: Machine, nowMs: number, folder: string): Machine {
+  const owner = { owner: 'student', group: 'student', modifiedAtMs: nowMs };
+  return applyEvents(
+    machine,
+    listExpressFiles(`${HOME}/${folder}/node_modules`, owner).map(([path, entry]) => ({
+      type: 'host.file-written',
+      path,
+      entry,
+    })),
+  );
 }

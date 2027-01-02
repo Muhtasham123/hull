@@ -2,12 +2,14 @@ import type { ProgramContext, ProgramPlan } from '../commands/in-container/progr
 import { createShellContext } from '../commands/in-container/programs';
 import { outputOf, planPackageSteps } from '../commands/in-container/package-manager';
 import { childPath } from '../files/paths';
+import { FileChanges } from '../commands/host/file-changes';
 import type { MachineEvent } from '../types/events';
 import type { FileEntry } from '../types/machine';
+import { listExpressFiles } from './express-files';
 import {
-  EXPRESS_FOLDERS,
   NEW_VERSION_NOTICE,
   noLockLines,
+  noPermissionLines,
   npmLogNote,
   outdatedLockLines,
 } from './npm-messages';
@@ -29,11 +31,16 @@ interface InstallRequest {
 }
 
 const DURATION_MS = { nothing: 1500, express: 3000 };
-/** What npm keeps in its cache, so that the layer is as large as the recorded one. */
-const CACHE_BYTES = { nothing: 2_717_000, express: 6_050_000 };
-const EXPRESS_BYTES = 3_440_000;
+/**
+ * What npm keeps in its cache, so that the layer is as large as the recorded one. "npm install"
+ * keeps more than "npm ci" of the same packages.
+ */
+const CACHE_BYTES = {
+  ci: { nothing: 2_717_000, express: 4_980_000 },
+  install: { nothing: 2_717_000, express: 10_930_000 },
+};
 const LOCK_BYTES = 31_250;
-const INNER_LOCK_BYTES = 31_124;
+const NO_PERMISSION_EXIT_CODE = 243;
 
 export function planInstall(request: InstallRequest): ProgramPlan {
   const { action, flags, typed, file, context } = request;
@@ -48,7 +55,40 @@ export function planInstall(request: InstallRequest): ProgramPlan {
     return { kind: 'unsupported', what: `${typed} with the packages ${names.join(', ')}` };
   }
   const lockProblem = action === 'ci' ? findLockProblem(request) : null;
-  return lockProblem ?? planFiles(request, isExpress ? 'express' : 'nothing', context);
+  return (
+    lockProblem ??
+    findPermissionProblem(request, isExpress) ??
+    planFiles(request, isExpress ? 'express' : 'nothing', context)
+  );
+}
+
+/** A user who is not root may install only into a folder that belongs to this user. */
+function findPermissionProblem(
+  { action, typed, context }: InstallRequest,
+  isExpress: boolean,
+): ProgramPlan | null {
+  const shell = createShellContext(context);
+  const directory = directoryOf(context);
+  const modules = childPath(directory, 'node_modules');
+  const lock = childPath(directory, 'package-lock.json');
+  const files = new FileChanges(shell);
+  const isNewFolder = files.find(modules) === null;
+  if (action === 'install' && isExpress && isNewFolder && files.isForbidden(modules)) {
+    const lines = [
+      ...noPermissionLines(modules),
+      ...NEW_VERSION_NOTICE,
+      npmLogNote(context.nowMs, shell.homeDirectory),
+    ];
+    return planFailure(context, lines.join('\n'), NO_PERMISSION_EXIT_CODE);
+  }
+  // What npm says in these cases was not recorded.
+  const isRefused =
+    files.isForbidden(modules) ||
+    files.isForbidden(childPath(modules, 'express')) ||
+    files.isReadOnly(lock);
+  return isRefused
+    ? { kind: 'unsupported', what: `${typed} where ${shell.user} may not write` }
+    : null;
 }
 
 function readLock(context: ProgramContext) {
@@ -141,11 +181,11 @@ function writtenFiles(
   const directory = directoryOf(context);
   const shell = createShellContext(context);
   const owner = { owner: shell.user, group: shell.user, modifiedAtMs: context.nowMs };
-  const folder = (unknownBytes?: number): FileEntry => ({
+  const folder = (unknownBytes: number): FileEntry => ({
     kind: 'directory',
     mode: 'drwxr-xr-x',
     ...owner,
-    ...(unknownBytes === undefined ? {} : { unknownBytes }),
+    unknownBytes,
   });
   const textFile = (content: string | null, sizeBytes: number): FileEntry => ({
     kind: 'file',
@@ -154,8 +194,8 @@ function writtenFiles(
     content,
     sizeBytes,
   });
-  const files: [string, FileEntry][] = [
-    [childPath(shell.homeDirectory, '.npm'), folder(CACHE_BYTES[what])],
+  const files: (readonly [string, FileEntry])[] = [
+    [childPath(shell.homeDirectory, '.npm'), folder(CACHE_BYTES[action][what])],
   ];
   if (action === 'install') {
     const lock = what === 'nothing' ? lockTextOf(file) : null;
@@ -165,13 +205,7 @@ function writtenFiles(
     ]);
   }
   if (what === 'express') {
-    const modules = childPath(directory, 'node_modules');
-    files.push([modules, folder()]);
-    files.push([childPath(modules, '.package-lock.json'), textFile(null, INNER_LOCK_BYTES)]);
-    for (const name of EXPRESS_FOLDERS) {
-      const bytes = Math.round(EXPRESS_BYTES / EXPRESS_FOLDERS.length);
-      files.push([childPath(modules, name), folder(bytes)]);
-    }
+    files.push(...listExpressFiles(childPath(directory, 'node_modules'), owner));
   }
   const containerId = context.container.id;
   return files.map(([path, entry]) => ({

@@ -21,6 +21,7 @@ describe('the public functions of the engine', () => {
       'listChanges',
       'listCommands',
       'listEditableFiles',
+      'listExpressFiles',
       'listLastingProcesses',
       'listListeningPorts',
       'measureUsage',

@@ -209,10 +209,11 @@ class CopyTarget {
     if (entry.kind === 'deleted') {
       return;
     }
-    if (entry.kind === 'directory') {
+    if (entry.kind === 'directory' && entry.unknownBytes === undefined) {
       this.makeFolder(path, entry);
       return;
     }
+    // The files of an installed package are written again, even where the same ones are.
     this.makeFolder(parentDirectory(path), null);
     this.write(path, { ...entry, ...this.owner });
   }

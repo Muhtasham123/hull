@@ -13,7 +13,7 @@ const COMPRESSED_PART = { text: 0.35, program: 0.613 };
 /** What a package manager leaves behind, by the folder it is in. */
 const COMPRESSED_FOLDERS: readonly (readonly [RegExp, number])[] = [
   [/\/\.npm$/, 0.198],
-  [/\/node_modules\b/, 0.26],
+  [/\/node_modules\b/, 0.156],
   [/\/site-packages\b/, 0.34],
 ];
 const OTHER_FOLDER_PART = 0.229;

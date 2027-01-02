@@ -4,9 +4,43 @@
  */
 
 /** Where npm says it wrote its log: the name holds the time. */
-export function npmLogNote(atMs: number): string {
+export function npmLogNote(atMs: number, homeDirectory = '/root'): string {
   const stamp = new Date(atMs).toISOString().replace(/[:.]/g, '_');
-  return `npm error A complete log of this run can be found in: /root/.npm/_logs/${stamp}-debug-0.log`;
+  return `npm error A complete log of this run can be found in: ${homeDirectory}/.npm/_logs/${stamp}-debug-0.log`;
+}
+
+/**
+ * "npm install" by a user who may not write into the folder. From
+ * docs/real-output/31-good-dockerfiles.md.
+ */
+export function noPermissionLines(modulesPath: string): string[] {
+  const library = '/usr/local/lib/node_modules/npm';
+  const arborist = `${library}/node_modules/@npmcli/arborist/lib/arborist`;
+  return [
+    'code EACCES',
+    'syscall mkdir',
+    `path ${modulesPath}`,
+    'errno -13',
+    `Error: EACCES: permission denied, mkdir '${modulesPath}'`,
+    '    at async mkdir (node:internal/fs/promises:1571:10)',
+    `    at async ${arborist}/reify.js:624:20`,
+    '    at async Promise.allSettled (index 0)',
+    `    at async #reifyPackages (${arborist}/reify.js:353:11)`,
+    `    at async Arborist.reify (${arborist}/reify.js:139:7)`,
+    `    at async Install.exec (${library}/lib/commands/install.js:158:5)`,
+    `    at async Npm.exec (${library}/lib/npm.js:193:9)`,
+    `    at async module.exports (${library}/lib/cli/entry.js:67:5) {`,
+    '  errno: -13,',
+    "  code: 'EACCES',",
+    "  syscall: 'mkdir',",
+    `  path: '${modulesPath}'`,
+    '}',
+    '',
+    'The operation was rejected by your operating system.',
+    'It is likely you do not have the permissions to access this file as the current user',
+    '',
+    'If you believe this might be a permissions issue, please double-check the permissions of the file and its containing directories, or try running the command again as root/Administrator.',
+  ].map((text) => `npm error ${text}`.trimEnd());
 }
 
 /** "npm start" in a folder without package.json. */
@@ -179,18 +213,3 @@ async-generator-function@1.0.0 es-object-atoms@1.1.2 generator-function@2.0.1 ge
 gopd@1.2.0 has-symbols@1.1.0 hasown@2.0.4 math-intrinsics@1.1.0 dunder-proto@1.0.1
 media-typer@1.1.1
 `;
-
-/** The 68 folders in node_modules after Express was installed. */
-export const EXPRESS_FOLDERS = `
-accepts async-function async-generator-function body-parser bytes call-bind-apply-helpers
-call-bound content-disposition content-type cookie cookie-signature debug depd dunder-proto
-ee-first encodeurl es-define-property es-errors es-object-atoms escape-html etag express
-finalhandler forwarded fresh function-bind generator-function get-intrinsic get-proto gopd
-has-symbols hasown http-errors iconv-lite inherits ipaddr.js is-promise math-intrinsics
-media-typer merge-descriptors mime-db mime-types ms negotiator object-inspect on-finished once
-parseurl path-to-regexp proxy-addr qs range-parser raw-body router safer-buffer send
-serve-static setprototypeof side-channel side-channel-list side-channel-map
-side-channel-weakmap statuses toidentifier type-is unpipe vary wrappy
-`
-  .trim()
-  .split(/\s+/);

@@ -62,6 +62,10 @@ export function describePackageProblem(context: ProgramContext): string | null {
   if (context.user !== '' && context.user !== 'root' && context.user !== '0') {
     return 'installing packages as another user than root';
   }
+  return describeNetworkProblem(context);
+}
+
+export function describeNetworkProblem(context: ProgramContext): string | null {
   return hasInternet(context) ? null : 'installing packages without a network';
 }
 

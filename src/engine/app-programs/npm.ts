@@ -1,6 +1,6 @@
 import type { ProgramContext, ProgramPlan } from '../commands/in-container/programs';
 import { planAsNewProcess } from '../commands/in-container/programs';
-import { describePackageProblem } from '../commands/in-container/package-manager';
+import { describeNetworkProblem } from '../commands/in-container/package-manager';
 import { childPath } from '../files/paths';
 import { PlanBuilder } from '../plan/plan-builder';
 import { findMissingLock, planInstall } from './npm-install';
@@ -58,7 +58,7 @@ function planAnyInstall(
     return missingLock;
   }
   return withPackageFile(context, (file) => {
-    const problem = describePackageProblem(context);
+    const problem = describeNetworkProblem(context);
     return problem === null
       ? planInstall({
           action,

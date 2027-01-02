@@ -24,6 +24,7 @@ export {
   planFileSave,
   readEditedFile,
 } from './files/edit-files';
+export { listExpressFiles } from './app-programs/express-files';
 export { findImageOf } from './state/selectors';
 export { listChanges } from './commands/docker/container/diff';
 export { measureUsage } from './behaviours/resource-usage';
