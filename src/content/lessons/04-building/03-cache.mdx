@@ -1,0 +1,262 @@
+---
+title: The build cache
+summary: Order the lines of a Dockerfile so that a small change does not build everything again.
+module: building
+order: 3
+minutes: 12
+level: intermediate
+scene: build
+labId: building/cache
+commands: ['docker build']
+---
+
+You change one word in your program and build the image again. Then you wait, while the same packages
+are downloaded that you downloaded five minutes ago.
+
+Nothing about those packages changed. The lines of the Dockerfile are in the wrong order.
+
+## The idea
+
+Docker keeps the result of every build step. This store is the
+<Term id="build-cache">build cache</Term>. In the next build, Docker asks two questions for each line of the
+<Term id="dockerfile">Dockerfile</Term>:
+
+1. Is this step the same as last time, and everything it depends on too?
+2. Did every step above it come from the cache?
+
+Twice yes: Docker takes the old <Term id="layer">layer</Term> and marks the line `CACHED`. Otherwise it
+does the step again.
+
+The second question has a big effect. **After the first changed step, all later steps run again, even
+if they did not change themselves.** Each layer is built on the one below it. When a lower one is new,
+the old ones above it no longer fit.
+
+## See it
+
+The folder `hello` has a small web app in `server.js`. The app needs express, a package from other
+people. Such a package is a <Term id="dependency">dependency</Term>. It is listed in `package.json`, and
+`npm install` downloads it. Look at the Dockerfile:
+
+<CommandBlock command="cat hello/Dockerfile" />
+
+<Output
+  lines={[
+    "FROM node:24-alpine",
+    "WORKDIR /app",
+    "COPY package.json .",
+    "RUN npm install",
+    "COPY . .",
+    "CMD [\"node\", \"server.js\"]",
+  ]}
+/>
+
+Build it once, so that the cache has something to keep:
+
+<CommandBlock command="docker build -t hello hello" />
+
+In the Build scene, the lines with files end as `new layer`. Now build again, without any change:
+
+<CommandBlock command="docker build -t hello hello" />
+
+These are the lines of the steps:
+
+<Output
+  isTable
+  lines={[
+    " => CACHED [2/5] WORKDIR /app                                              0.0s",
+    " => CACHED [3/5] COPY package.json .                                       0.0s",
+    " => CACHED [4/5] RUN npm install                                           0.0s",
+    " => CACHED [5/5] COPY . .                                                  0.0s",
+  ]}
+/>
+
+Every step is `CACHED`, and `npm install` took no time. The scene says `CACHED` for the same lines.
+
+Now change the code. This adds a comment, a line that the program ignores, to the end of `server.js`:
+
+<CommandBlock command="echo '// a new comment' >> hello/server.js" />
+
+<CommandBlock command="docker build -t hello hello" />
+
+<Output
+  isTable
+  lines={[
+    " => CACHED [2/5] WORKDIR /app                                              0.0s",
+    " => CACHED [3/5] COPY package.json .                                       0.0s",
+    " => CACHED [4/5] RUN npm install                                           0.0s",
+    " => [5/5] COPY . .                                                         0.1s",
+  ]}
+/>
+
+Only the last step ran again. The packages came from the cache, because their step is **above** the
+change.
+
+## How it works
+
+### What counts as "the same"
+
+Docker does not look at every instruction in the same way:
+
+| Instruction | What Docker compares |
+|---|---|
+| `COPY` | The text of the line, and the content of the files it copies |
+| `RUN` | Only the text of the command |
+
+For `COPY`, one new letter in one file is enough. Saving a file again without a change is not, because
+the content is still the same.
+
+For `RUN`, Docker does not know what the command would do today. There may be a newer express on the
+internet. But the text is still `npm install`, so Docker uses the old result.
+
+### Build without the cache
+
+Sometimes you want the newer packages. The option `--no-cache` makes Docker run the commands again:
+
+<CommandBlock command="docker build --no-cache -t hello hello" />
+
+<Output
+  isTable
+  lines={[
+    " => CACHED [2/5] WORKDIR /app                                              0.0s",
+    " => [3/5] COPY package.json .                                              0.1s",
+    " => [4/5] RUN npm install                                                  3.2s",
+    " => [5/5] COPY . .                                                         0.1s",
+  ]}
+/>
+
+`npm install` ran again, although nothing changed in the folder. `WORKDIR` may still say `CACHED`. It
+only makes an empty folder, so there is nothing newer to get.
+
+<Callout kind="note">
+  Use `--no-cache` when you want fresh downloads. Do not make it a habit, because then every build is
+  slow.
+</Callout>
+
+### The order that helps
+
+Put what changes rarely first, and what changes often last:
+
+1. `COPY package.json .` copies only the list of packages. It changes rarely.
+2. `RUN npm install` needs that list, and nothing else.
+3. `COPY . .` copies the rest, with your code. It changes all the time.
+
+`package.json` gets its own `COPY` for this reason. When you add a package, the content of
+that file changes, and `npm install` below it runs again. That is what you want.
+
+A Dockerfile can also have several parts, called stages. Then "all later steps" means the later steps
+of the same stage, and of stages that use its result. A later lesson is about them.
+
+## Break it
+
+The folder `slow` has the same app. Its Dockerfile is one line shorter:
+
+<CommandBlock command="cat slow/Dockerfile" />
+
+<Output
+  lines={[
+    "FROM node:24-alpine",
+    "WORKDIR /app",
+    "COPY . .",
+    "RUN npm install",
+    "CMD [\"node\", \"server.js\"]",
+  ]}
+/>
+
+It copies everything first. That looks tidy, and the image works. Build it once:
+
+<CommandBlock command="docker build -t slow slow" />
+
+Now add a comment to the code, and build again:
+
+<CommandBlock command="echo '// a new comment' >> slow/server.js" />
+
+<CommandBlock command="docker build -t slow slow" />
+
+<Output
+  isTable
+  lines={[
+    "",
+    "[+] Building 4.6s (9/9) FINISHED                                 docker:default",
+    " => [internal] load build definition from Dockerfile                       0.1s",
+    " => => transferring dockerfile: 121B                                       0.0s",
+    " => [internal] load metadata for docker.io/library/node:24-alpine          0.1s",
+    " => [internal] load .dockerignore                                          0.1s",
+    " => => transferring context: 2B                                            0.0s",
+    " => [internal] load build context                                          0.1s",
+    " => => transferring context: 319B                                          0.0s",
+    " => [1/4] FROM docker.io/library/node:24-alpine@sha256:deb5d66779353195190 0.1s",
+    " => => resolve docker.io/library/node:24-alpine@sha256:deb5d66779353195190 0.1s",
+    " => CACHED [2/4] WORKDIR /app                                              0.0s",
+    " => [3/4] COPY . .                                                         0.1s",
+    " => [4/4] RUN npm install                                                  3.2s",
+    " => exporting to image                                                     0.6s",
+    " => => exporting layers                                                    0.4s",
+    " => => exporting manifest sha256:154fae49610ec72f7d1a24c8068a75e05eab10a9c 0.0s",
+    " => => exporting config sha256:5ce1c49c465047e4418f8007b85717ea26e4644fffd 0.0s",
+    " => => exporting attestation manifest sha256:37de8d9be4798da6a90a6771d3bb6 0.0s",
+    " => => exporting manifest list sha256:d1dc1e413d46e97dc12e7696648ff6f65c83 0.0s",
+    " => => naming to docker.io/library/slow:latest                             0.0s",
+    " => => unpacking to docker.io/library/slow:latest                          0.1s",
+  ]}
+/>
+
+There is no error message. The sign of this mistake is a **missing** word: `RUN npm install` has no
+`CACHED` in front of it.
+
+Read the steps from top to bottom and find the first one without `CACHED`. Here it is `COPY . .`,
+because `server.js` is one of its files. `npm install` comes after it, so it had to run too. A comment
+made Docker download every package again.
+
+<Callout kind="mistake">
+  When a slow step runs in every build, do not look only at that step. Look for the first changed step
+  **above** it.
+</Callout>
+
+## Lab
+
+The folder `shop` has an app with the same problem. Open `shop/Dockerfile` in the **Editor** tab, or
+type `nano shop/Dockerfile`. Put its lines in a better order, and build the image `shop`.
+
+Then change `shop/server.js` and build again. Watch the Build scene: only the line that copies your code
+may say `new layer`.
+
+<TryLocally>
+
+Make a folder with a small app:
+
+<CommandBlock command="mkdir cache-test && cd cache-test" isLocal />
+
+<CommandBlock command="echo '{&quot;dependencies&quot;: {&quot;express&quot;: &quot;^5.1.0&quot;}}' > package.json" isLocal />
+
+<CommandBlock command="echo 'console.log(1);' > server.js" isLocal />
+
+Make a file with the name `Dockerfile` in your editor, with the same lines as `hello/Dockerfile` above.
+Build it twice:
+
+<CommandBlock command="docker build -t cache-test ." isLocal />
+
+<CommandBlock command="docker build -t cache-test ." isLocal />
+
+Change the code, and build once more:
+
+<CommandBlock command="echo '// new' >> server.js" isLocal />
+
+<CommandBlock command="docker build -t cache-test ." isLocal />
+
+Two things can differ:
+
+- **The times.** With your own internet connection, `npm install` can take much longer than here. So
+  the cache saves you more.
+- **The first build** also downloads `node:24-alpine` when you do not have it yet.
+
+Remove the image at the end:
+
+<CommandBlock command="docker rmi cache-test" isLocal />
+
+</TryLocally>
+
+## Remember
+
+- Docker uses a step again when the step, its files and everything above it are the same.
+- After the first changed step, all later steps run again.
+- Put what changes rarely first: copy `package.json`, run `npm install`, then copy the rest.
