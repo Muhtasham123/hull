@@ -1519,7 +1519,7 @@ Everything the curriculum uses. **Phase** says when it is built. Anything not li
 | `container prune`, `system prune`, `system df` | `-f -a --volumes`, `-v` | 1, build cache 5, volumes, networks, redis and postgres 6 |
 | The question every `prune` asks without `-f` | | 2 |
 | `version`, `info`, `--help` on every command | | 1 |
-| `build`, `buildx build` | `-t -f --build-arg --target --no-cache --progress --secret --platform --push --load` | 5 |
+| `build`, `buildx build` | `-t -f -q --build-arg --target --no-cache --progress --load`, and later `--secret --platform --push` | 5, `--push` 7, `--secret` and `--platform` 9 |
 | `builder prune`, `save`, `load`, `commit` | `-f -a`, `-o`, `-i -q`, `-m -a` | 5 |
 | `volume create`, `ls`, `inspect`, `rm`, `prune` | `-q --filter`, `-a -f` | 6 |
 | `network create`, `ls`, `inspect`, `rm`, `prune`, `connect`, `disconnect` | `-d --subnet --internal`, `--alias` | 6 |

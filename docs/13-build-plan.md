@@ -114,12 +114,12 @@ Every phase starts on a new branch from an up-to-date `main` and ends with a mer
 ## Phase 5. Building images (release 0.2)
 
 - [ ] File editor panel with tabs; `nano`, `vi` and `code` open it
-- [ ] Dockerfile parser with real error messages
-- [ ] Cache keys, stages, `.dockerignore`, `RUN` recipes
-- [ ] `build` and the other phase 5 commands
+- [x] Dockerfile parser with real error messages
+- [x] Cache keys, stages, `.dockerignore`, `RUN` recipes
+- [x] `build` and the other phase 5 commands
 - [x] Build cache in `system df` and `system prune`
 - [ ] Build scene
-- [ ] Catalogue: `node`, `python`, `golang`
+- [x] Catalogue: `node`, `python`, `golang`
 - [ ] 8 lessons of module 4, journey 8
 
 **Finished when** changing one source file gives the same pattern of `CACHED` lines as the capture in `real-output/03-build-and-advanced.md`.
