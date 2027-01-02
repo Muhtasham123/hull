@@ -24,6 +24,18 @@ describe('groupCommands', () => {
     );
   });
 
+  it('lists the commands that make and move images with the images and containers', () => {
+    const namesIn = (groupId: string) =>
+      groupCommands(list)
+        .find(({ id }) => id === groupId)
+        ?.commands.map(({ name }) => name);
+    expect(namesIn('image')).toEqual(
+      expect.arrayContaining(['docker build', 'docker load', 'docker save']),
+    );
+    expect(namesIn('container')).toContain('docker commit');
+    expect(namesIn('system')).toContain('docker buildx prune');
+  });
+
   it('puts a command without a group under Docker itself', () => {
     const system = groupCommands(list).find(({ id }) => id === 'system');
     expect(system?.commands.map(({ name }) => name)).toContain('docker version');

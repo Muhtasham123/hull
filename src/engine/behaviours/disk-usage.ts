@@ -1,7 +1,8 @@
-import { findCatalogueImageById } from '../catalogue/catalogue';
+import { findBaseImage, findCatalogueImageById } from '../catalogue/catalogue';
 import { packageChanges } from '../catalogue/packages/packages';
 import { parentDirectory, ROOT_DIRECTORY } from '../files/paths';
 import type { Container, FileEntry, Image, Machine } from '../types/machine';
+import { digestsHeldByCache, isHeldByCache } from './build-cache';
 import { describeImagePath } from './image-paths';
 
 /*
@@ -20,10 +21,13 @@ import { describeImagePath } from './image-paths';
  *   another image has the same archive anywhere; the unpacked files only when another
  *   image has the very same layers below it.
  * - Removing an image frees what no remaining image uses, plus the image index, which
- *   the image's size leaves out. The total of all images includes the indexes.
+ *   the image's size leaves out. The total of all images includes the indexes. What the build
+ *   cache keeps of a base image is not freed.
  */
 
-const BLOCK_BYTES = 4096;
+export const BLOCK_BYTES = 4096;
+/** The image index of every recorded build: one image and its attestation. */
+export const BUILT_INDEX_BYTES = 856;
 /** A symbolic link this short is kept in the inode itself, so it takes no block. */
 const SHORT_LINK_LENGTH = 60;
 
@@ -35,7 +39,7 @@ export function containerSizeBytes(container: Container): number | null {
   if (packageChanges(container).size > 0) {
     return null;
   }
-  const image = findCatalogueImageById(container.imageId);
+  const image = findBaseImage(container);
   const paths = pathsOfWritableLayer(container);
   let total = BLOCK_BYTES;
   for (const path of paths) {
@@ -122,7 +126,7 @@ export function measureImages(machine: Machine): Map<string, ImageSpace> | null 
   const images = Object.values(machine.images);
   const spaces = new Map<string, ImageSpace>();
   for (const image of images) {
-    if (findCatalogueImageById(image.id) === null) {
+    if (image.built === null && findCatalogueImageById(image.id) === null) {
       return null;
     }
     const others = images.filter((other) => other.id !== image.id);
@@ -148,7 +152,9 @@ export function totalImageBytes(machine: Machine): number {
 }
 
 function indexBytes(image: Image): number {
-  return findCatalogueImageById(image.id)?.inspect.descriptorSizeBytes ?? 0;
+  return image.built === null
+    ? (findCatalogueImageById(image.id)?.inspect.descriptorSizeBytes ?? 0)
+    : BUILT_INDEX_BYTES;
 }
 
 /** The bytes removing these images frees, or null when one of them is not known. */
@@ -157,13 +163,13 @@ export function bytesFreedByRemoving(machine: Machine, imageIds: readonly string
   const images = Object.values(machine.images);
   const remaining = images.filter((image) => !removed.has(image.id));
   const leaving = images.filter((image) => removed.has(image.id));
-  let total = layerBytesUsedBy(images) - layerBytesUsedBy(remaining);
+  const held = digestsHeldByCache(machine);
+  let total = layerBytesUsedBy(images, held) - layerBytesUsedBy(remaining, held);
   for (const image of leaving) {
-    const entry = findCatalogueImageById(image.id);
-    if (entry === null) {
+    if (image.built === null && findCatalogueImageById(image.id) === null) {
       return null;
     }
-    total += ownMetadataBytes(image) + entry.inspect.descriptorSizeBytes;
+    total += isHeldByCache(image, held) ? 0 : ownMetadataBytes(image) + indexBytes(image);
   }
   return total;
 }
@@ -187,12 +193,18 @@ function sharedBytes(image: Image, others: readonly Image[]): number {
 }
 
 /** Archives counted once by digest, unpacked layers once by the layers below them. */
-function layerBytesUsedBy(images: readonly Image[]): number {
+function layerBytesUsedBy(
+  images: readonly Image[],
+  leftOutDigests: ReadonlySet<string> = new Set(),
+): number {
   const archives = new Map<string, number>();
   const unpacked = new Map<string, number>();
   for (const image of images) {
     const chains = chainsOf(image);
     filledLayers(image).forEach((layer, index) => {
+      if (leftOutDigests.has(layer.digest)) {
+        return;
+      }
       archives.set(layer.digest, layer.downloadSizeBytes);
       unpacked.set(chains[index] ?? '', layer.sizeBytes);
     });

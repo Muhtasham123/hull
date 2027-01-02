@@ -12,27 +12,35 @@ export const touchCommand: ShellCommand = {
       return planUnsupported(context.machine, ['touch', ...words].join(' '));
     }
     const changes = new FileChanges(context);
+    const output = new ShellOutput();
+    let exitCode = 0;
     for (const typed of words) {
       const path = changes.resolve(typed);
       const existing = changes.find(path);
+      if (existing === null ? changes.isForbidden(path) : changes.isReadOnly(path)) {
+        const what = context.tools === 'busybox' ? typed : `cannot touch '${typed}'`;
+        output.error(`touch: ${what}: Permission denied`);
+        exitCode = 1;
+        continue;
+      }
       if (existing !== null && existing.kind !== 'symlink') {
         changes.write(path, { ...existing, modifiedAtMs: context.nowMs });
         continue;
       }
-      const isNewFileAllowed =
-        existing === null &&
-        changes.canChange(path) &&
-        changes.find(parentDirectory(path))?.kind === 'directory';
-      if (!isNewFileAllowed) {
+      if (existing !== null || !canCreate(changes, path)) {
         return planUnsupported(context.machine, `touch ${typed}`);
       }
       changes.write(path, newFile(context, ''));
     }
     return planShellResult(context.machine, {
-      output: new ShellOutput(),
-      exitCode: 0,
+      output,
+      exitCode,
       events: changes.events,
       title: 'Touch files',
     });
   },
 };
+
+function canCreate(changes: FileChanges, path: string): boolean {
+  return changes.canChange(path) && changes.find(parentDirectory(path))?.kind === 'directory';
+}

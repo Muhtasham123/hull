@@ -1,6 +1,7 @@
 import { readRecordedBlocks } from '../../../../tests/real-output';
-import { DOCKER_HELP_TEXTS } from './help-texts';
+import { HELP_TEXTS } from '../../data/help-texts.data';
 import { findHelpText, readCommandListing, renameUsage } from './help';
+import { ROOT_HELP_TEXT } from './root-help-text';
 
 const HELP_CAPTURE = '06-help-and-flags.md';
 
@@ -19,11 +20,9 @@ function readUsagePath(usageLine: string): string {
 }
 
 describe('findHelpText', () => {
-  // "docker builder" prints a help of "docker buildx" with one changed default. The
-  // simulator does not have "docker builder" yet, so that text is not kept.
-  const helpBlocks = readRecordedBlocks(HELP_CAPTURE).filter(
-    (block) => block.command.endsWith(' --help') && block.command !== 'docker builder --help',
-  );
+  const helpBlocks = [HELP_CAPTURE, '26-built-images.md']
+    .flatMap(readRecordedBlocks)
+    .filter((block) => block.command.endsWith(' --help'));
 
   it('has recordings to check', () => {
     expect(helpBlocks.length).toBeGreaterThan(40);
@@ -66,7 +65,7 @@ describe('renameUsage', () => {
 
 describe('readCommandListing', () => {
   it('reads the sections of the root help', () => {
-    const listing = readCommandListing(DOCKER_HELP_TEXTS['docker'] ?? '');
+    const listing = readCommandListing(ROOT_HELP_TEXT);
 
     expect(listing).toContainEqual({
       name: 'run',
@@ -90,15 +89,13 @@ describe('readCommandListing', () => {
   });
 
   it('reads the commands of a group', () => {
-    const names = readCommandListing(DOCKER_HELP_TEXTS['docker system'] ?? '').map(
-      (entry) => entry.name,
-    );
+    const names = readCommandListing(HELP_TEXTS['docker system'] ?? '').map((entry) => entry.name);
 
     expect(names).toEqual(['df', 'events', 'info', 'prune']);
   });
 
   it('does not read option lines as commands', () => {
-    const listing = readCommandListing(DOCKER_HELP_TEXTS['docker ps'] ?? '');
+    const listing = readCommandListing(HELP_TEXTS['docker ps'] ?? '');
 
     expect(listing).toEqual([]);
   });

@@ -18,7 +18,7 @@ export function describeImagePath(
   container: Container,
   path: string,
 ): ImageKnowledge {
-  const files = image?.files ?? {};
+  const files = { ...image?.files, ...container.built?.files };
   const hasPathOrBelow = Object.keys(files).some((imagePath) => isSameOrInside(imagePath, path));
   if (hasPathOrBelow) {
     return 'has';

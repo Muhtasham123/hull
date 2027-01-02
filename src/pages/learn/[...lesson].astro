@@ -11,13 +11,16 @@ import { PLANNED_LESSONS } from '@/config/curriculum';
 import { listTypedNames } from '@/content/command-reference';
 import { findLessonProblems } from '@/content/check-lesson';
 import { findNeighbours } from '@/content/list-lessons';
+import { findLessonData } from '@/content/lesson-data';
 import { listCommands } from '@/engine';
+import { provideAllEngineData } from '@/engine/data/all-data';
 import { BUILT_SCENES } from '@/features/visualizer/visualizer-types';
 import { Workspace } from '@/features/workspace/Workspace';
 import { listLabIds } from '@/labs/load-lab';
 import LessonLayout from '@/layouts/lesson-layout.astro';
 
 export async function getStaticPaths() {
+  provideAllEngineData();
   const lessons = await getCollection('lessons');
   const commandNames = listTypedNames(listCommands());
   const glossaryIds = (await getCollection('glossary')).map(({ id }) => id);
@@ -49,6 +52,7 @@ export async function getStaticPaths() {
 
 const { lesson, lessonCount, previous, next } = Astro.props;
 const { Content } = await render(lesson);
+const dataNames = await findLessonData(lesson.data.labId, lesson.body ?? '');
 const sceneId = BUILT_SCENES.find((scene) => scene === lesson.data.scene) ?? 'overview';
 ---
 
@@ -67,7 +71,13 @@ const sceneId = BUILT_SCENES.find((scene) => scene === lesson.data.scene) ?? 'ov
   <Workspace
     slot="workspace"
     client:only="react"
-    purpose={{ kind: 'lesson', lessonId: lesson.id, labId: lesson.data.labId, sceneId }}
+    purpose={{
+      kind: 'lesson',
+      lessonId: lesson.id,
+      labId: lesson.data.labId,
+      sceneId,
+      dataNames,
+    }}
   >
     <p slot="fallback" class="loading">
       Starting the simulated shell and the machine view. They need JavaScript. The lesson text does

@@ -30,7 +30,15 @@ export type FileTree = Record<string, FileEntry>;
 
 /** "mode" is the text "ls -l" prints, such as "drwxr-xr-x". */
 export type FileEntry =
-  | { kind: 'directory'; mode: string; owner: string; group: string; modifiedAtMs: number }
+  | {
+      kind: 'directory';
+      mode: string;
+      owner: string;
+      group: string;
+      modifiedAtMs: number;
+      /** Set when it holds more than the simulator knows, such as an installed package. */
+      unknownBytes?: number;
+    }
   | {
       kind: 'file';
       mode: string;
@@ -39,6 +47,10 @@ export type FileEntry =
       /** Null when the recording did not keep the contents, such as for a program. */
       content: string | null;
       sizeBytes: number;
+      /** Set for a program that "go build" made: the lines it prints. */
+      prints?: string[];
+      /** Set for an archive that "docker save" wrote: each image, with the names it was saved by. */
+      savedImages?: Image[];
       modifiedAtMs: number;
     }
   /** A symbolic link, such as "/bin" pointing to "usr/bin" in Ubuntu. */
@@ -67,6 +79,39 @@ export interface Image {
    * is removed the next pull downloads the layer again.
    */
   reusedLayerDigests: string[];
+  /** Null for a pulled image, whose files are in the catalogue. */
+  built: BuiltImage | null;
+  /** Set when "docker load" brought it: the name in the archive, or '' without one. */
+  loadedAs?: string;
+}
+
+/** What a build or "docker commit" put on top of an image of the catalogue. */
+export interface BuiltFiles {
+  /** The ID of the catalogue image below. Empty for an image made "FROM scratch". */
+  baseImageId: string;
+  /** Files added or changed since that image. */
+  files: FileTree;
+  packages: PackageState;
+}
+
+/** The files, and what Docker prints about an image that no registry knows. */
+export interface BuiltImage extends BuiltFiles {
+  /** Empty when neither the Dockerfile nor the image below sets one. */
+  stopSignal: string;
+  /** What runs the RUN, CMD and ENTRYPOINT lines. Empty when SHELL never set it. */
+  shell: string[];
+  /** What "docker image prune" deletes after the image's own ID. */
+  manifestDigest: string;
+  attestationDigest: string;
+  /** Set when "docker commit" made the image, and not a build. */
+  commit: ImageCommit | null;
+}
+
+export interface ImageCommit {
+  author: string;
+  message: string;
+  /** The image that the container was made from. */
+  parentId: string;
 }
 
 export interface ImageLayer {
@@ -98,7 +143,9 @@ export interface ImageConfig {
   healthcheck: Healthcheck | null;
 }
 
+/** A time or a number of 0 was not set, so Docker uses its own. */
 export interface Healthcheck {
+  /** "CMD-SHELL" and a line, "CMD" and words, or only "NONE". */
   test: string[];
   intervalMs: number;
   timeoutMs: number;
@@ -115,6 +162,24 @@ export type BehaviourId =
   | 'node-app'
   | 'python-app'
   | 'crash-on-start';
+
+/** What the health check of a container found so far. */
+export interface HealthChecks {
+  /** How many checks failed one after the other. */
+  failingStreak: number;
+  /** The newest results, oldest first. */
+  log: HealthProbe[];
+  /** Null while nothing is checked. */
+  nextAtMs: number | null;
+}
+
+export interface HealthProbe {
+  startMs: number;
+  endMs: number;
+  /** -1 when the command did not start or took too long. */
+  exitCode: number;
+  output: string;
+}
 
 export type ContainerStatus = 'created' | 'running' | 'paused' | 'restarting' | 'exited' | 'dead';
 export type HealthStatus = 'none' | 'starting' | 'healthy' | 'unhealthy';
@@ -176,10 +241,15 @@ export interface Container {
   imageReference: string;
   /** The whole command line of the main process: the entrypoint, then the command. */
   command: string[];
+  /** The first words of "command": the image's ENTRYPOINT, or what --entrypoint gave. */
+  entrypoint: string[];
   /** The first 12 characters of the ID, unless --hostname gave another. */
   hostname: string;
   status: ContainerStatus;
   health: HealthStatus;
+  healthChecks: HealthChecks;
+  /** The image's HEALTHCHECK, unless --no-healthcheck turned it off. */
+  healthcheck: Healthcheck | null;
   exitCode: number | null;
   /** Why Docker could not start the container the last time it tried. '' when it could. */
   startError: string;
@@ -192,6 +262,8 @@ export interface Container {
   plannedExit: PlannedExit | null;
   /** When an endless loop that is the main process starts its next round. Null without one. */
   nextRoundAtMs: number | null;
+  /** The student's own web server that runs in it. Null without one. */
+  server: AppServer | null;
   env: Record<string, string>;
   workingDir: string;
   user: string;
@@ -211,6 +283,8 @@ export interface Container {
   publishesAllPorts: boolean;
   labels: Record<string, string>;
   packages: PackageState;
+  /** What the image adds to one of the catalogue. Null for a container of a pulled image. */
+  built: BuiltFiles | null;
   /** Files added or changed since the image: the writable layer, without those of "packages". */
   writableLayer: FileTree;
   logs: LogLine[];
@@ -280,10 +354,25 @@ export interface Volume {
   labels: Record<string, string>;
 }
 
+/** One thing a build keeps, so that the next one does not have to do it again. */
 export interface BuildCacheEntry {
   key: string;
-  layer: ImageLayer;
+  /** 25 letters and digits, as "docker builder prune" prints it. */
+  id: string;
+  /** A step of a Dockerfile, a layer of a base image, or files sent by the docker command. */
+  kind: 'step' | 'base' | 'source';
+  description: string;
+  /** Null for sent files, which are not part of any image. */
+  layer: ImageLayer | null;
+  /** What the step added or changed, or the files that were sent. */
+  files: FileTree;
+  packages: PackageState;
+  sizeBytes: number;
+  /** An image was made from it, so its compressed copy is here too. */
+  isExported: boolean;
+  createdAtMs: number;
   lastUsedAtMs: number;
+  usageCount: number;
 }
 
 export interface Registry {
@@ -378,7 +467,7 @@ export type StateEvent =
   | { type: 'image.untagged'; imageId: string; tag: string }
   | { type: 'image.removed'; imageId: string }
   | { type: 'build-cache.stored'; entry: BuildCacheEntry }
-  | { type: 'build-cache.cleared' }
+  | { type: 'build-cache.removed'; keys: string[] }
   // Registries
   | { type: 'registry.logged-in'; host: string }
   | { type: 'registry.logged-out'; host: string }
@@ -426,6 +515,8 @@ export type StateEvent =
       lastPid: number;
       programs: StartedProgram[];
     }
+  /** A web server of the student now waits for requests. It ends with the container. */
+  | { type: 'container.server-started'; containerId: string; server: AppServer }
   /** "apt-get" or "apk" fetched its lists or installed something. */
   | { type: 'container.packages-changed'; containerId: string; packages: PackageState }
   | { type: 'container.renamed'; containerId: string; name: string }
@@ -438,6 +529,14 @@ export type StateEvent =
     }
   | { type: 'container.removed'; containerId: string }
   | { type: 'container.health-changed'; containerId: string; health: HealthStatus }
+  | {
+      type: 'container.health-checked';
+      containerId: string;
+      /** Null when checks were left out after a long absence, or none can follow. */
+      probe: HealthProbe | null;
+      failingStreak: number;
+      nextAtMs: number | null;
+    }
   | { type: 'container.logged'; containerId: string; lines: LogLine[] }
   | { type: 'container.file-written'; containerId: string; path: string; entry: FileEntry }
   | { type: 'container.file-deleted'; containerId: string; path: string }
@@ -537,7 +636,7 @@ export interface ExecutionStep {
   attachment: Attachment | null;
 }
 
-export type Attachment = ForegroundContainer | FollowingLogs | Question | LiveView;
+export type Attachment = ForegroundContainer | FollowingLogs | Question | LiveView | RunningBuild;
 
 /** "docker logs -f": new lines of the container's log are printed as they come. */
 export interface FollowingLogs {
@@ -547,6 +646,13 @@ export interface FollowingLogs {
   hasTimestamps: boolean;
   /** Lines written up to this time are on the screen already. */
   shownUntilMs: number;
+}
+
+/** "docker build". Ctrl+C stops it, and the steps that are finished stay in the build cache. */
+export interface RunningBuild {
+  kind: 'build';
+  /** How the list of steps looks when it is stopped here, with the error below it. */
+  canceledOutput: OutputLine[];
 }
 
 /** "Are you sure you want to continue? [y/N]". The next typed line is the answer. */
@@ -661,8 +767,10 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     case 'build-cache.stored':
       draft.buildCache[event.entry.key] = event.entry;
       return;
-    case 'build-cache.cleared':
-      draft.buildCache = {};
+    case 'build-cache.removed':
+      for (const key of event.keys) {
+        delete draft.buildCache[key];
+      }
       return;
 
     // Registries
@@ -695,6 +803,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       if (event.startedBy === 'student') {
         container.restarts = { count: 0, waitMs: 0, nextStartAtMs: null };
       }
+      startHealthChecks(container, event.atMs);
       return;
     }
     case 'container.paused':
@@ -750,6 +859,9 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       return;
     case 'container.health-changed':
       requireContainer(draft, event.containerId).health = event.health;
+      return;
+    case 'container.health-checked':
+      noteHealthCheck(requireContainer(draft, event.containerId), event);
       return;
     case 'container.logged':
       requireContainer(draft, event.containerId).logs.push(...event.lines);
@@ -1082,6 +1194,8 @@ export interface OptionDefinition {
   kind: 'flag' | 'text' | 'number' | 'list' | 'key-value' | 'size' | 'decimal' | 'filter';
   /** Shown in help, such as "string" or "list". */
   valueLabel?: string;
+  /** Set when the value is a file on the student's computer, so that Tab offers those. */
+  completes?: 'files';
   description: string;
 }
 
@@ -1090,6 +1204,8 @@ export interface CommandDefinition {
   path: readonly string[];
   /** Other paths that run the same command. */
   aliases?: readonly (readonly string[])[];
+  /** True for "docker build", whose messages say "docker buildx build" whatever was typed. */
+  printsMainPath?: true;
   summary: string;
   usage: string;
   options: readonly OptionDefinition[];
@@ -1098,10 +1214,11 @@ export interface CommandDefinition {
   /** True for "docker run", "docker create" and "docker exec": options end at the first argument. */
   stopsAtFirstArgument?: boolean;
   /**
-   * What Tab offers for the arguments: container names, local images, or the images of
-   * the simulated registry. Only the first argument when the command takes a fixed number.
+   * What Tab offers for the arguments: container names, local images, the images of the
+   * simulated registry, or folders. Only the first argument when the command takes a fixed
+   * number.
    */
-  completes?: 'containers' | 'images' | 'catalogue';
+  completes?: 'containers' | 'images' | 'catalogue' | 'directories';
   plan: (input: ParsedCommand, context: CommandContext) => CommandPlan;
 }
 
@@ -1359,7 +1476,7 @@ Failure points: name in use before step 4 (exit 125); port in use after step 4, 
 
 ### `docker build -t app .`
 
-1. `trace.api-request`. 2. `trace.build-context-sent`, minus files matched by `.dockerignore`. 3. Per instruction: `trace.build-step`, then `build-cache.stored` when not cached. 4. `image.added` and `image.tagged`. If the tag was on another image, that one becomes dangling.
+1. `trace.api-request`. 2. The Dockerfile, the base images and `.dockerignore` are read. 3. `trace.build-context-sent`, minus files matched by `.dockerignore`. 4. Per instruction: `trace.build-step`, then `build-cache.stored`. A base image that is not here is downloaded for the build alone, with the events of a pull. 5. `image.added` and `image.tagged`. If the tag was on another image, that one becomes dangling.
 
 ### `docker stop web`
 
@@ -1387,7 +1504,7 @@ Everything the curriculum uses. **Phase** says when it is built. Anything not li
 
 | Command | Options | Phase |
 |---|---|---|
-| `run` | `-d -i -t --name --rm -p -P -e --env-file -v --mount --tmpfs --network --network-alias -w -u --entrypoint -m --memory --cpus --pids-limit --restart --read-only --cap-add --cap-drop --security-opt --health-cmd --health-interval -l --hostname --init --pull` | 1, rest as lessons need |
+| `run` | `-d -i -t --name --rm -p -P -e --env-file -v --mount --tmpfs --network --network-alias -w -u --entrypoint -m --memory --cpus --pids-limit --restart --read-only --cap-add --cap-drop --security-opt --health-cmd --health-interval --no-healthcheck -l --hostname --init --pull` | 1, `--entrypoint` and `--no-healthcheck` 5, rest as lessons need |
 | `create` | Same as `run`, without `-d` | 1 |
 | `ps`, `container ls` | `-a -q -n -l -s --no-trunc --filter --format` | 1 |
 | `start`, `stop`, `restart`, `kill` | `-a -i`, `-t`, `-s` | 1 |
@@ -1402,8 +1519,8 @@ Everything the curriculum uses. **Phase** says when it is built. Anything not li
 | `container prune`, `system prune`, `system df` | `-f -a --volumes`, `-v` | 1, build cache 5, volumes, networks, redis and postgres 6 |
 | The question every `prune` asks without `-f` | | 2 |
 | `version`, `info`, `--help` on every command | | 1 |
-| `build`, `buildx build` | `-t -f --build-arg --target --no-cache --progress --secret --platform --push --load` | 5 |
-| `builder prune`, `save`, `load`, `commit` | `-f`, `-o`, `-i`, `-m` | 5 |
+| `build`, `buildx build` | `-t -f -q --build-arg --target --no-cache --progress --load`, and later `--secret --platform --push` | 5, `--push` 7, `--secret` and `--platform` 9 |
+| `builder prune`, `save`, `load`, `commit` | `-f -a`, `-o`, `-i -q`, `-m -a` | 5 |
 | `volume create`, `ls`, `inspect`, `rm`, `prune` | `-q --filter`, `-a -f` | 6 |
 | `network create`, `ls`, `inspect`, `rm`, `prune`, `connect`, `disconnect` | `-d --subnet --internal`, `--alias` | 6 |
 | `login`, `logout`, `push`, `search` | `-u --password-stdin`, `--limit` | 7 |
@@ -1416,14 +1533,14 @@ The commands above are built, but these parts of them are not. Each one gives th
 
 | Command | Not supported |
 |---|---|
-| `run`, `create` | Options in the table above that no phase has built yet: `-v --mount --tmpfs --network --network-alias --entrypoint --read-only --cap-add --cap-drop --security-opt --health-cmd --health-interval --init`. Port ranges such as `-p 8000-8010:80`. In the foreground: `-t` without `-i`, `-i` without `-t`, and `-i` with a program other than a shell |
-| `ps` | `-s`. Filters other than `name`, `status`, `label` and `ancestor` |
+| `run`, `create` | Options in the table above that no phase has built yet: `-v --mount --tmpfs --network --network-alias --read-only --cap-add --cap-drop --security-opt --health-cmd --health-interval --init`. Port ranges such as `-p 8000-8010:80`. In the foreground: `-t` without `-i`, `-i` without `-t`, and `-i` with a program other than a shell. An image whose `HEALTHCHECK` runs something that the simulator does not |
+| `ps` | `-s`. Filters other than `name`, `status`, `health`, `label` and `ancestor` |
 | `start` | `-i` |
 | `kill` | Signals other than `KILL` |
 | `wait` | A container that has not stopped |
 | `logs` | `--until`. `--since` with anything other than a number of seconds, minutes or hours |
 | `exec` | `-i` without `-t` when nothing is piped in, `-t` without `-i` for a shell, `-d` together with `-i` or `-t` |
-| `inspect` | Health checks. Of a container with a volume, as every postgres and redis has: all of it at once and `.Mounts`, which come in phase 6. A `--format` for any other field works |
+| `inspect` | Of a container with a volume, as every postgres and redis has: all of it at once and `.Mounts`, which come in phase 6. A `--format` for any other field works |
 | `top` | Options for `ps` |
 | `stats` | Without `--no-stream` into a pipe or a file |
 | The question of `prune` | More commands after it on the same line |
@@ -1439,12 +1556,14 @@ The commands above are built, but these parts of them are not. Each one gives th
 | `ping` inside a container | A run without `-c`, a count other than 1 or 2, and addresses that no container has |
 | `which` inside a container | All of it |
 | `uname` | `-p`, `-i`, long options such as `--all`, and wrong options |
-| `sh -c` and `bash -c` | Pipes, `<` and `$(...)` inside the quotes, `>` after a command that prints and never ends, and a path through a file, as in `> /etc/passwd/x` |
+| `test` and `[` | More than one question, and questions other than `-e -f -d -s -n -z = !=`, with `!` before them |
+| `sh -c` and `bash -c` | Options other than `-ec`. `$0`, `$1` and the like, which the words after the line fill in. Pipes, `<` and `$(...)` inside the quotes, `>` after a command that prints and never ends, and a path through a file, as in `> /etc/passwd/x` |
 | Any shell | The shell's own language: `for`, `while`, `until`, `if`, `case`, `time`, `{ }` and the like. The one exception is an endless loop as the main process of a container, described below |
 | `>` and `>>` | A file the user may not write. A missing folder, or a folder in place of the file, gives the recorded error in bash and inside `sh -c`, and is not supported in a typed `sh` |
 | A program given as a path | A path in a folder the simulator knows only in part, such as `/etc/nosuch`, and one through a file, such as `/etc/passwd/x`. In a typed shell, a path that leads to no program |
 | Filling the memory with `tail /dev/zero` | Without `--memory`, with swap that has no limit, in `ubuntu:latest`, in a typed shell, and where a bash waits for it |
 | Options after the image name | `redis` and, with a password, `postgres` hand them to their server. In `nginx:alpine`, anything but one letter |
+| `nginx` as a program | Everything but `nginx -t`, `nginx -t -q` and `nginx -v` with `docker exec` or in a shell. Also `-t` as another user than root, and as the command of `docker run` |
 | nginx settings | Valid settings that change the site, such as another port, another folder or `proxy_pass`. They are named, and nginx does not start |
 | `export` inside a container | `-p`, `-n`, a name that has no value yet, `PWD`, `OLDPWD`, `SHLVL`, and a `PATH` that loses a folder |
 | Any shell | A variable for one command only, such as `X=5 env`, and `unset` |
@@ -1455,8 +1574,14 @@ The commands above are built, but these parts of them are not. Each one gives th
 | `update` | Options other than `--memory --memory-swap --cpus --restart`, and swap limits without a memory limit |
 | `pull` | `-a`, `-q`, `--platform`, and registries other than Docker Hub |
 | `images` | Filters other than `reference` and `dangling` |
-| `rmi` | `-f` on an image that a container uses |
+| `rmi` | `-f` with an ID, when a stopped container needs the image |
+| `build` | `--secret`, `--platform` and `--push`, which come in later phases, and every other option that is not in the table above. A build folder that is a web address, a Git repository or `-`. `-f -`, `--progress=rawjson`, a file named `Dockerfile.dockerignore`, a `RUN` that never ends, and `RUN` in a stage `FROM scratch` |
+| `commit` | `--change` and `--no-pause` |
+| `save` | Into a pipe or with `>`. `--platform` |
+| `load` | From a pipe or with `<`. `--platform`. A file longer than 512 bytes that `docker save` did not write |
+| `image inspect` | All of it at once, for an image that was loaded from a file saved by its ID |
 | `system df` | Paused containers |
+| In a Dockerfile | `MAINTAINER`, `ONBUILD`, "here" documents (`<<EOF`), `# escape=`, `FROM --platform`, every option of `RUN`, options of `COPY` and `ADD` other than `--from` and `--chown`, `ADD` of a web address or an archive, `HEALTHCHECK --start-interval`, and variable forms such as `${NAME#word}` |
 | Every command | An ID prefix that fits more than one container or image |
 
 ### Docker Compose (phase 8)
@@ -1475,7 +1600,7 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 
 ### Inside a container
 
-`ls cd pwd cat echo mkdir touch rm env printenv export whoami hostname uname id ps top ping curl wget nslookup ip apt-get apk sleep exit`, plus `psql`, `redis-cli`, `node` and `python` with a few fixed answers in images that have them. A command missing from the image fails, because `curl: not found` in a slim image is a lesson in itself.
+`ls cd pwd cat echo mkdir touch rm env printenv export whoami hostname uname id ps top ping curl wget nslookup ip apt-get apk sleep test [ exit`, plus `nginx -t` (also with `-q`) and `nginx -v`, `psql` and `redis-cli` with a few fixed answers, `chown` and `chmod` (with `-R`), `adduser`, `addgroup`, `useradd` and `groupadd` for the root user with the options that Dockerfiles use, and `node`, `npm`, `python`, `pip` and `go` for the small programs of section 9, in images that have them. A command missing from the image fails, because `curl: not found` in a slim image is a lesson in itself.
 
 **Variables.** A shell adds `PWD`, `SHLVL` and, after the first `cd`, `OLDPWD` to the variables Docker gave it, and prints them in the order of its own table. `NAME=value`, `export` and `cd` work in a typed shell and inside `sh -c`. They last as long as that shell. The texts are in `docs/real-output/18-container-shells.md`.
 
@@ -1488,6 +1613,10 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 **An endless loop.** `docker run alpine sh -c "while true; do echo tick; sleep 1; done"` works, also with `while :` and with `bash -c`, so that `docker logs -f` has something to follow. The loop must be the whole line and the main process of its container. Its body is a list of plain commands that wait at least a second together, without `break`, `continue`, `exit`, pipes or anything that changes the shell, such as `cd`. The other loop that works is a busy one, `while true; do :; done`, which never waits. It writes nothing and keeps one CPU busy, so `docker stats` shows 99.82% for it, and that share of `--cpus` when the limit is below 1. Any other loop says that it is not supported. The engine plans one round at a time: `Container.nextRoundAtMs` says when the next one starts, and `planElapsedTime` plans it then. A round lasts as long as its `sleep` commands; the recorded ones took up to half a second longer. Only the newest 1000 log lines of a loop are kept, and after a long absence only the last 300 rounds are played. The recording is in `docs/real-output/21-starts-loops-and-ports.md`.
 
 **A program given as a path.** Linux does not search for it, so the path must lead to a file that may be run. `docker run alpine /etc` gives exit code 126 and `docker run alpine /nosuch` gives 127, and the container stays `Created`. Images with a start script, which are nginx, redis and postgres, differ: the script runs first, so the container did start, and the script prints the message. `src/engine/commands/in-container/start-scripts.ts` holds the words of each script. The variables of a program in such an image also pass through the script, which adds `PWD` and changes their order.
+
+**Health checks.** `Container.healthcheck` holds the `HEALTHCHECK` of the image, and `Container.healthChecks` its last five results. Docker runs the command like `docker exec` does: the first time one interval after the start, then again one interval after each check has ended. `planElapsedTime` plans each check when it is due, in `src/engine/behaviours/health-checks.ts`. Exit code 0 makes the container `healthy`. After `--retries` failures in a row it is `unhealthy`. During `--start-period` Docker looks every 5 seconds, and a failure does not count until one check has succeeded. A command that is not in the image, or takes longer than `--timeout`, gives the exit code -1. A time that the Dockerfile does not set is stored as 0, and then counts as 30 seconds, or 3 retries. Starting again sets the status back to `starting` and keeps the results, a stopped container is `unhealthy`, and a paused one is not checked. After a long absence only the last 20 checks are made. When the check runs something that the simulator cannot do, `docker run` and `docker start` say so before the container starts. The recording is in `docs/real-output/26-built-images.md`.
+
+**An image made `FROM scratch`** has only the files its Dockerfile copied. There is no shell and no `ls` in it, so every other program gives Docker's `executable file not found in $PATH`.
 
 **Redirection in `sh -c`.** `>`, `>>`, `2>` and `2>&1` work as in a typed line. The text is written when the command ends.
 
@@ -1518,20 +1647,63 @@ All four were recorded in `docs/real-output/22-memory-settings-and-paths.md`.
 | `redis` | `latest`, `alpine` | cache | Port 6379, keeps data in `/data` |
 | `postgres` | `latest`, `17-alpine` | database | Port 5432. **Exits with code 1 without `POSTGRES_PASSWORD`**, as in real life |
 | `mysql` | `latest`, `8.4` | database | Port 3306. Needs `MYSQL_ROOT_PASSWORD` |
-| `node` | `latest`, `24-alpine`, `24-slim` | node-app | Base for the build lessons |
-| `python` | `latest`, `3.14-slim` | python-app | |
-| `golang` | `latest`, `1.27-alpine` | one-shot | For multi-stage builds |
+| `node` | `24-alpine`, `24-slim` | interactive-shell | Base for the build lessons. Runs the small programs below |
+| `python` | `3.14-slim` | interactive-shell | Runs the small programs below |
+| `golang` | `1.27-alpine` | interactive-shell | For builds with several stages |
 | `registry` | `2`, `3` | web-server | Port 5000. Running it makes `localhost:5000` a usable registry. |
+
+**Images and tags the simulator does not have.** Docker's error says that a name does not exist or needs a login. For `postgres:16` that would be false, so `src/engine/catalogue/well-known-images.ts` has a short fixed list of real images and tags, looked up on Docker Hub. A name on it gives our own message, ``This simulator does not have the image `postgres:16`.``, with a hint that names the tags it has of that image, or the images it has when it has none of them. Exit code 1. Every other name, such as `alpine:3.42` or `alpne`, gives Docker's real error. When an image joins the catalogue, move it from the list of other images to the list with tags.
+
+**Small programs of the student.** The simulator has no JavaScript, Python or Go. `src/engine/app-programs` reads a small part of each language, so that the apps of the build lessons start, write their log and answer requests. Everything outside that part gives the "not supported" message with the line, such as ```line 2 of the program /app/loop.js```. It never guesses.
+
+| Language | Understood |
+|---|---|
+| Node.js, with `node FILE` or `node -e` | `const`, `let`, `var`, comments, texts with `${...}`, numbers, objects, lists, `+`, comparisons, `&&`, `\|\|`, `??`, `? :`, `if` and `else`, functions and arrow functions, `require` and `import` of `http`, `os` and `express`, `process.env`, `process.exit`, `process.version`, `JSON.stringify`, and `console.log`, `info`, `warn` and `error` |
+| A Node.js web server | `http.createServer(...).listen(port, host, callback)` with `req.url`, `req.method`, `res.writeHead`, `res.statusCode`, `res.setHeader`, `res.write` and `res.end`. With Express: `app.get`, `res.send`, `res.json`, `res.status` and `app.listen` |
+| Python, with `python FILE` or `python -c` | Comments, `import` of `os`, `sys`, `socket` and `http.server`, texts and f-strings, numbers, `os.environ`, `os.getenv`, `int`, `str`, `print` with `file` and `flush`, `if`, `elif` and `else`, `def`, `sys.exit` |
+| A Python web server | A class of `BaseHTTPRequestHandler` with `do_GET`, and `HTTPServer(...).serve_forever()` |
+| Go | A `main.go` whose `main` only calls `fmt.Println` with texts and whole numbers, and a `go.mod` without other modules |
+
+Not understood are loops, files, timers, `async`, classes other than that handler, and anything that a program would remember from one request to the next. The prompts of `node` and `python` and `python -m` are not there either.
+
+- A web server must be the main process, also through `sh -c` or `npm start`. `Container.server` then holds the program as it was read at the start, so a changed file counts only after a restart, as in real life. The program runs again for every request.
+- It is reached through a published port. One that listens on `127.0.0.1` is reached only inside its container.
+- `docker stop` ends Node.js and Python with 137, because process 1 ignores a signal that it did not ask for. Python notices Ctrl+C. `npm start` ends with 1 and writes why.
+- Without a terminal, Python keeps back what it prints until the program flushes it. Node.js does not.
+- `npm ci` and `npm install` know an app without packages and one that needs only Express. `pip install` knows Flask, which a program can then not use yet, and a file without packages. `go build`, `go run` and `go version` work. Other packages are named in the message.
+- A folder that such an installation filled has `unknownBytes`: its size is known, and listing it says that its files are not.
+
+The recordings are `docs/real-output/28-small-web-servers.md` and `25-run-in-a-build.md`.
 
 Copy real layer counts and sizes when adding an image, using `docker history` and `docker images` on a real computer. The `alpine`, `nginx:alpine` and `redis:alpine` values are in the captures. Before using a tag from this table, check that it exists on Docker Hub.
 
 ## 10. Builds
 
+**Reading the Dockerfile.** `src/engine/dockerfile/parse-dockerfile.ts` turns the text into instructions, each with its lines. It knows `FROM` (with `AS`), `RUN`, `CMD`, `ENTRYPOINT`, `COPY` (with `--from` and `--chown`), `ADD` of local files (with `--chown`), `WORKDIR`, `ENV`, `ARG`, `EXPOSE`, `USER`, `LABEL`, `VOLUME`, `HEALTHCHECK`, `SHELL` and `STOPSIGNAL`, comments, lines continued with `\`, and both forms of a command. Wrong syntax gives the recorded error of [24-dockerfile-errors.md](real-output/24-dockerfile-errors.md) with its line and "did you mean". Valid syntax we do not simulate gives our own "not supported" message, never a made-up error: see the table in section 8. A `# syntax=` line is read as a comment.
+
+**Variables.** `$NAME`, `${NAME}`, `${NAME:-word}`, `${NAME-word}`, `${NAME:+word}` and `${NAME+word}` are filled in from `ENV` and `ARG` in every instruction but `RUN`, `CMD` and `ENTRYPOINT`, where the shell does it.
+
+**`.dockerignore`.** `readDockerignore` and `listContextPaths` decide which files are sent. `*` stays inside one folder, `**` crosses folders, `?` is one character, and a later line that starts with `!` brings files back.
+
 **Cache rule.** The key for a step is a hash of: the parent step's key, the instruction text after variables are filled in, and, for `COPY` and `ADD`, the paths and contents of the copied files. One miss means every later step in that stage misses too.
 
-**`RUN` recipes.** The simulator cannot really run commands, so `engine/dockerfile/run-recipes.ts` recognises common ones and gives believable output, files and size: `npm ci`, `npm install`, `pip install`, `apt-get update && apt-get install`, `apk add`, `go build`, `mkdir`, `echo ... > file`, `rm`, `chown`, `adduser`, `useradd`. Anything else succeeds with a small layer and the note `simulated: this RUN command was not really executed`. `RUN false` and `RUN exit N` fail.
+**What the key of a step depends on.** For `COPY --from`, the files of the other stage. For `RUN`, its variables, user, folder and shell, and the build arguments declared above it with `ARG`. For a base image, its digest. The time of a file does not count. The keys are pure functions in `src/engine/build/cache-key.ts`.
 
-**Checks.** Produce the parser's real error for unknown instructions, including "did you mean". Also warn about `JSONArgsRecommended`, `FromAsCasing` and `SecretsUsedInArgOrEnv`.
+**Order of a build.** `src/engine/build/build-run.ts`: the Dockerfile, the base images, `.dockerignore`, the files of the folder, then the steps stage by stage, then the image. A stage the result does not need is not built. The whole build is planned first and then told step by step by one of three screens: the list of a terminal, `--progress=plain`, or `-q`. Finished steps go into the build cache one by one, so the machine is valid after each step and Ctrl+C keeps them. What is printed then was recorded with a real terminal, in [29-more-builds.md](real-output/29-more-builds.md). A build takes at most 8 seconds at 1x, and the times in its output are those the steps take here.
+
+**`RUN`** really runs in the simulator: `run-step.ts` starts a container of its own for the line, and what it changed becomes the layer. So a program that is missing in the image, a missing `package.json`, a user without permission and `exit 3` fail as they do with `docker run`, with the texts of [25-run-in-a-build.md](real-output/25-run-in-a-build.md). It works for the shell commands of section 8, `npm ci`, `npm install`, `pip install`, `apt-get`, `apk add`, `go build`, `adduser`, `useradd`, `chown`, `chmod` and the small programs of section 9. A command that the simulator cannot do gets a small layer and the line `simulated: this RUN command was not really executed`. That is also so for real packages it does not know, for names of packages that do not exist, and for `apt`. It never prints that they were installed.
+
+**Warnings.** Docker checks the Dockerfile while it builds. The simulator knows `ConsistentInstructionCasing`, `NoEmptyContinuation`, `LegacyKeyValueFormat`, `SecretsUsedInArgOrEnv`, `FromAsCasing`, `StageNameCasing`, `DuplicateStageName`, `InvalidDefaultArgInFrom`, `UndefinedArgInFrom`, `UndefinedVar`, `WorkdirRelativePath`, `JSONArgsRecommended` and `MultipleInstructionsDisallowed`.
+
+**Sizes.** A layer takes whole blocks of 4 KiB for each file and folder. The size of its compressed copy is worked out from the recordings by kind of file, in `layer-size.ts`, so it is near the real one and not exact.
+
+**Building again with the same tag.** The old image stays on the computer without a name, `<untagged>`, until `docker image prune` removes it. This is what nearly every guide describes. Docker 29.10.2 with its new image store removed the old image at once in our recording ([26-built-images.md](real-output/26-built-images.md)). We keep the older behaviour on purpose, because other versions do it and the lessons explain it.
+
+**The build cache on the disk.** `src/engine/behaviours/build-cache.ts` says what `docker system df` and the prune commands count. An entry is `SHARED` when an image on the computer has its layer. `docker builder prune` and `docker system prune` remove only the others, and `-a` removes all. A step counts its files and, once it is in an image, its compressed copy. A `RUN` keeps one block of 4 KiB more than its layer. A base layer counts its compressed copy, and its files too when no image on the computer had unpacked them before the build. A pulled image that a build started from stays on the disk while the cache holds its layers, so pruning it prints only `untagged:` and frees nothing. Real Docker lists what it removes in no fixed order; the simulator prints the order of `docker system df -v`, where what was used last comes last.
+
+**`docker commit`, `docker save` and `docker load`** are in `src/engine/build/commit-image.ts` and `image-archive.ts`. A commit adds one layer: the writable layer of the container and the programs installed in it. Without changes the layer is 0B, as a setting is. The image gets the command, variables, folder, user, labels and published ports of the container. `docker history` names the image below it by its ID, and `docker image inspect` sorts all keys, as Docker does for these images. `docker save -o` writes one file that holds the images (`FileEntry.savedImages`) with the names that were typed. Its size is near the real one, not exact. `docker load -i` adds the images that are missing and moves the names. A loaded image does not know where it came from, so its `inspect` has no `Identity`, and the name in the archive instead. Recorded in `real-output/26-built-images.md`.
+
+**Images that were built** work in every command like pulled ones. `Image.built` holds what was put on top of an image of the catalogue: files, packages, shell and stop signal. `docker ps` shows the short ID of an image whose name is gone or belongs to another image now. Layers that two images share are counted once. `docker rmi -f` on an image that a container uses takes away only the name.
 
 ## 11. Output rules
 
@@ -1587,6 +1759,10 @@ If the version is older, run a migration. Settings and labs that do not match th
 | `rememberLines(lines)` | The lines bash keeps in its history, for Up and Down |
 | `applyEvent(machine, event)`, `applyEvents(machine, events)` | Next machine |
 | `assertMachineIsValid(machine)` | Throws when a machine breaks one of the rules of section 1. Used in tests, and for a machine that comes out of the browser's storage |
+| `provideEngineData(name, data)` | Hands over a part of the data that the site loaded, such as the files of an image (03-architecture.md, section 10) |
+| `MissingEngineData` | Thrown by any function here when it needs a part that was not handed over yet. `dataName` says which. The caller loads it and asks again |
+| `collectAskedData(action)` | The parts an action asks for, so that a lesson page can load them ahead |
+| `findDataOfMachine(machine)` | The parts a saved machine needs |
 | `suggestCompletions(textBeforeCursor, machine)` | Tab completion |
 | `getPrompt(machine)` | Prompt text for the active session |
 | `getPromptParts(machine)` | The same text in parts, so the shell can color them |

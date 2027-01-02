@@ -9,6 +9,7 @@ const LESSON: WorkspacePurpose = {
   lessonId: 'foundations/first-container',
   labId: 'foundations/first-container',
   sceneId: 'overview',
+  dataNames: [],
 };
 
 function store() {

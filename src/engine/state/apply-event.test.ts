@@ -1,6 +1,6 @@
 import { createTestContainer, createTestImage, machineWith } from '../testing/machine-with';
 import type { MachineEvent } from '../types/events';
-import type { FileEntry, Machine } from '../types/machine';
+import type { BuildCacheEntry, FileEntry, Machine } from '../types/machine';
 import { applyEvent, applyEvents } from './apply-event';
 
 const FILE: FileEntry = {
@@ -71,8 +71,17 @@ describe('image events', () => {
   });
 
   it('stores and clears the build cache', () => {
-    const entry = {
+    const entry: BuildCacheEntry = {
       key: 'abc',
+      id: 'a'.repeat(25),
+      kind: 'step',
+      description: 'RUN true',
+      files: {},
+      packages: { hasLists: false, installed: [] },
+      sizeBytes: 0,
+      isExported: false,
+      createdAtMs: 0,
+      usageCount: 1,
       layer: {
         digest: 'sha256:abc',
         createdBy: 'RUN true',
@@ -85,7 +94,10 @@ describe('image events', () => {
       lastUsedAtMs: 0,
     };
     const stored = applyEvent(machineWith({}), { type: 'build-cache.stored', entry });
-    const cleared = applyEvent(stored, { type: 'build-cache.cleared' });
+    const cleared = applyEvent(stored, {
+      type: 'build-cache.removed',
+      keys: Object.keys(stored.buildCache),
+    });
 
     expect(stored.buildCache['abc']).toEqual(entry);
     expect(cleared.buildCache).toEqual({});

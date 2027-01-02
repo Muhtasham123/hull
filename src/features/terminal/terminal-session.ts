@@ -103,7 +103,7 @@ export class TerminalSession {
 
   private keyReceiver(): KeyReceiver {
     const state = store();
-    if (this.isResizing || state.hasCrashed) {
+    if (this.isResizing || state.hasCrashed || state.isLoading) {
       return 'nobody';
     }
     if (state.playbackStatus === 'idle') {

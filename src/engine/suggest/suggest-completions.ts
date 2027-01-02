@@ -1,4 +1,4 @@
-import { CATALOGUE } from '../catalogue/catalogue';
+import { CATALOGUE_INDEX } from '../catalogue/catalogue-index';
 import { HOST_COMMANDS } from '../commands/host/host-commands';
 import { listProgramNames } from '../commands/in-container/programs';
 import { DOCKER_COMMANDS } from '../commands/registry';
@@ -6,7 +6,7 @@ import { fileViewOf } from '../files/file-target';
 import { compareInCLocale, listNames, lookUp } from '../files/file-view';
 import { childPath, resolvePath } from '../files/paths';
 import { activeSessionOf, SessionShell } from '../shell/session-shell';
-import type { CommandDefinition, FileTarget } from '../types/command';
+import type { CommandDefinition, FileTarget, OptionDefinition } from '../types/command';
 import type { Machine } from '../types/machine';
 
 /*
@@ -78,7 +78,7 @@ function listCommandNames(machine: Machine): string[] {
   if (container === undefined) {
     return [];
   }
-  return [...listProgramNames(machine, container), ...CONTAINER_SHELL_BUILTINS];
+  return [...listProgramNames(container), ...CONTAINER_SHELL_BUILTINS];
 }
 
 /** After "docker": the next word of a command's path, an option, or an object's name. */
@@ -90,17 +90,22 @@ function listDockerWords(words: readonly string[], current: string, machine: Mac
   if (current.startsWith('-')) {
     return [...found.definition.options.map((option) => `--${option.name}`), '--help'];
   }
-  const argumentIndex = countArguments(words.slice(found.pathLength), found.definition);
+  const typed = readTypedArguments(words.slice(found.pathLength), found.definition);
+  if (typed.openOption !== null) {
+    return typed.openOption.completes === 'files' ? listPaths(current, machine, 'all') : [];
+  }
   const { completes } = found.definition;
-  if (argumentIndex === null || completes === undefined) {
+  if (completes === undefined) {
     return [];
   }
   const takesOnlyOneObject =
     found.definition.maxArguments !== null || found.definition.stopsAtFirstArgument === true;
-  if (takesOnlyOneObject && argumentIndex > 0) {
+  if (takesOnlyOneObject && typed.count > 0) {
     return [];
   }
-  return listObjects(completes, machine);
+  return completes === 'directories'
+    ? listPaths(current, machine, 'directories')
+    : listObjects(completes, machine);
 }
 
 /** The command with the longest path that the words start with, such as "image ls". */
@@ -133,44 +138,50 @@ function typedPathsAfterDocker(definition: CommandDefinition): (readonly string[
   return [definition.path, ...(definition.aliases ?? [])].map((path) => path.slice(1));
 }
 
-/**
- * How many arguments come before the word being completed, or null when that word is
- * the value of an option, such as the name after "--name".
- */
-function countArguments(words: readonly string[], definition: CommandDefinition): number | null {
+interface TypedArguments {
+  /** How many arguments come before the word being completed. */
+  count: number;
+  /** The option whose value that word is, such as "--name", or null. */
+  openOption: OptionDefinition | null;
+}
+
+function readTypedArguments(
+  words: readonly string[],
+  definition: CommandDefinition,
+): TypedArguments {
   let count = 0;
-  let expectsValue = false;
+  let openOption: OptionDefinition | null = null;
   for (const word of words) {
     const optionsHaveEnded = definition.stopsAtFirstArgument === true && count > 0;
-    if (expectsValue) {
-      expectsValue = false;
+    if (openOption !== null) {
+      openOption = null;
     } else if (word.startsWith('-') && word !== '-' && !optionsHaveEnded) {
-      expectsValue = takesValue(word, definition);
+      openOption = findOpenOption(word, definition);
     } else {
       count += 1;
     }
   }
-  return expectsValue ? null : count;
+  return { count, openOption };
 }
 
-/** True when the option's value is the next word, as in "-p 8080:80" or "--name web". */
-function takesValue(word: string, definition: CommandDefinition): boolean {
+/** The option whose value is the next word, as in "-p 8080:80" or "--name web", or null. */
+function findOpenOption(word: string, definition: CommandDefinition): OptionDefinition | null {
   if (word.startsWith('--')) {
     const option = definition.options.find((candidate) => `--${candidate.name}` === word);
-    return option !== undefined && option.kind !== 'flag';
+    return option === undefined || option.kind === 'flag' ? null : option;
   }
   // In "-dp 8080:80" only the last letter can take the next word.
   const letters = [...word.slice(1)];
   for (const [index, letter] of letters.entries()) {
     const option = definition.options.find((candidate) => candidate.shortName === letter);
     if (option === undefined) {
-      return false;
+      return null;
     }
     if (option.kind !== 'flag') {
-      return index === letters.length - 1;
+      return index === letters.length - 1 ? option : null;
     }
   }
-  return false;
+  return null;
 }
 
 function listObjects(kind: 'containers' | 'images' | 'catalogue', machine: Machine): string[] {
@@ -180,7 +191,10 @@ function listObjects(kind: 'containers' | 'images' | 'catalogue', machine: Machi
     case 'images':
       return Object.values(machine.images).flatMap((image) => image.tags);
     case 'catalogue':
-      return CATALOGUE.flatMap((entry) => [entry.repository, `${entry.repository}:${entry.tag}`]);
+      return CATALOGUE_INDEX.flatMap((entry) => [
+        entry.repository,
+        `${entry.repository}:${entry.tag}`,
+      ]);
   }
 }
 

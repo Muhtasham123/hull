@@ -1,5 +1,6 @@
 import { createLine, PlanBuilder } from '../../plan/plan-builder';
 import type { CommandContext, CommandDefinition, OptionDefinition } from '../../types/command';
+import type { Machine } from '../../types/machine';
 import type { CommandPlan } from '../../types/plan';
 import { readKnownFlags } from '../known-flags';
 import type { OptionParseResult } from '../option-parser';
@@ -49,6 +50,8 @@ const GROUP_NAMES = new Set(
 const PLUGIN_NAMES = new Set(
   ROOT_LISTING.filter((entry) => entry.isPlugin).map((entry) => entry.name),
 );
+/** Both belong to the same program, which builds images. */
+const BUILD_GROUPS = new Set(['docker buildx', 'docker builder']);
 /** Swarm groups that Docker hides from its help until the computer joins a swarm. */
 const HIDDEN_SWARM_GROUPS = new Set(['node', 'service', 'stack']);
 
@@ -65,14 +68,14 @@ export function planDockerCommand(
   const root = parseOptions({
     words: words.slice(1),
     options: ROOT_OPTIONS,
-    knownFlags: readKnownFlags(ROOT_HELP),
+    readKnownFlags: () => readKnownFlags(ROOT_HELP),
     stopsAtFirstArgument: true,
   });
   if (root.kind !== 'parsed') {
     return planOptionProblem(root, context, {
       commandPath: 'docker',
       usage: ROOT_USAGE,
-      helpText: ROOT_HELP,
+      readHelpText: () => ROOT_HELP,
     });
   }
   if (root.parsed.options['version'] === true) {
@@ -96,6 +99,8 @@ export function planDockerCommand(
       return planUnsupported(machine, resolution.typedPath);
     case 'unknown':
       return planUnknownCommand(machine, resolution.typedPath, resolution.groupPath);
+    case 'unknown-build-command':
+      return planUnknownBuildCommand(machine, resolution.groupPath, resolution.name);
   }
 }
 
@@ -104,7 +109,9 @@ type Resolution =
   /** A group such as "docker container" with no command after it. */
   | { kind: 'group'; groupPath: string; remainingWords: readonly string[] }
   | { kind: 'unsupported'; typedPath: string }
-  | { kind: 'unknown'; typedPath: string; groupPath: string };
+  | { kind: 'unknown'; typedPath: string; groupPath: string }
+  /** "docker buildx nope", which has an error of its own. */
+  | { kind: 'unknown-build-command'; groupPath: string; name: string };
 
 /** Works out which command the first words name. */
 function resolveCommand(
@@ -148,6 +155,9 @@ function resolveMissingSubcommand(groupName: string, name: string): Resolution {
   if (isListed) {
     return { kind: 'unsupported', typedPath };
   }
+  if (BUILD_GROUPS.has(groupPath)) {
+    return { kind: 'unknown-build-command', groupPath, name };
+  }
   // A plugin words its own "unknown command" error, so say only what we know.
   return PLUGIN_NAMES.has(groupName)
     ? { kind: 'unsupported', typedPath: groupPath }
@@ -165,18 +175,32 @@ function planGroup(
   if (groupHelp === null) {
     return planUnsupported(machine, groupPath);
   }
-  const result = parseOptions({ words, options: [], knownFlags: [], stopsAtFirstArgument: true });
+  const result = parseOptions({
+    words,
+    options: [],
+    readKnownFlags: () => [],
+    stopsAtFirstArgument: true,
+  });
   if (result.kind !== 'parsed') {
     return planOptionProblem(result, context, {
       commandPath: groupPath,
       usage: groupPath,
-      helpText: groupHelp,
+      readHelpText: () => groupHelp,
     });
+  }
+  if (BUILD_GROUPS.has(groupPath)) {
+    return planHelp(machine, groupHelp, AS_ASKED);
   }
   if (PLUGIN_NAMES.has(groupPath.replace('docker ', ''))) {
     return planUnsupported(machine, groupPath);
   }
   return planHelp(machine, groupHelp, WITHOUT_COMMAND);
+}
+
+/** As recorded in docs/real-output/26-built-images.md: the whole help, then the error. */
+function planUnknownBuildCommand(machine: Machine, groupPath: string, name: string): CommandPlan {
+  const help = requireHelpText([groupPath], groupPath);
+  return new PlanBuilder(machine).fail(`${help}\nERROR: unknown command: "${name}"`, 1);
 }
 
 /** Reads the options and arguments of a command the simulator has, then plans it. */
@@ -186,21 +210,23 @@ function planKnownCommand(
   context: DockerCallContext,
 ): CommandPlan {
   const { definition, commandPath } = entry;
-  const helpText = requireHelpText(listTypedPaths(definition), commandPath);
+  const readHelpText = (): string => requireHelpText(helpPathsOf(entry), commandPath);
   const usage = renameUsage(definition.usage, definition.path.join(' '), commandPath);
   const result = parseOptions({
     words,
     options: definition.options,
-    knownFlags: readKnownFlags(helpText),
+    readKnownFlags: () => readKnownFlags(readHelpText()),
     stopsAtFirstArgument: definition.stopsAtFirstArgument === true,
   });
   if (result.kind !== 'parsed') {
-    return planOptionProblem(result, context, { commandPath, usage, helpText });
+    return planOptionProblem(result, context, { commandPath, usage, readHelpText });
   }
   const argumentCount = result.parsed.arguments.length;
   const countError = describeArgumentCountError(definition, argumentCount, commandPath, usage);
   if (countError !== null) {
-    return new PlanBuilder(context.machine).fail(countError, 1);
+    // The program behind "docker build" marks its own errors.
+    const mark = definition.printsMainPath === true ? 'ERROR: ' : '';
+    return new PlanBuilder(context.machine).fail(`${mark}${countError}`, 1);
   }
   return definition.plan(result.parsed, { ...context, commandPath });
 }
@@ -208,7 +234,8 @@ function planKnownCommand(
 interface CommandText {
   commandPath: string;
   usage: string;
-  helpText: string;
+  /** The help texts are loaded on demand, so only a command that needs one asks for it. */
+  readHelpText: () => string;
 }
 
 /** Help, a flag error, or a real flag the simulator does not have. */
@@ -220,7 +247,7 @@ function planOptionProblem(
   const { machine } = context;
   switch (result.kind) {
     case 'help':
-      return planHelp(machine, command.helpText, {
+      return planHelp(machine, command.readHelpText(), {
         stream: 'stdout',
         deprecationNoteStream: describeNoteStream(result.isDeprecatedShorthand, command),
       });
@@ -258,6 +285,7 @@ function planHelpCommand(
     case 'group':
       return planHelpOfGroup(resolution.groupPath, resolution.remainingWords, context);
     case 'unsupported':
+    case 'unknown-build-command':
       return planUnsupported(machine, `docker help ${words.join(' ')}`);
     case 'unknown':
       // Docker names only the words it could not match to a command.
@@ -276,7 +304,7 @@ function planHelpOfCommand(
   if (extraWords.length > 0) {
     return planUnknownHelpTopic(context, extraWords);
   }
-  const helpText = requireHelpText(listTypedPaths(entry.definition), entry.commandPath);
+  const helpText = requireHelpText(helpPathsOf(entry), entry.commandPath);
   return planHelp(context.machine, helpText, AS_ASKED);
 }
 
@@ -303,6 +331,11 @@ function planPrint(context: DockerCallContext, text: string): CommandPlan {
   const builder = new PlanBuilder(context.machine);
   builder.addStep({ title: 'Print', output: [createLine(text)] });
   return builder.succeed();
+}
+
+/** The same help can be recorded under any of these. */
+function helpPathsOf({ definition, typedPath }: CommandEntry): string[] {
+  return [typedPath, ...listTypedPaths(definition)];
 }
 
 function requireHelpText(recordedPaths: readonly string[], commandPath: string): string {

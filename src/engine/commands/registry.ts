@@ -12,7 +12,6 @@ import { unpauseCommand } from './docker/container/unpause';
 import { waitCommand } from './docker/container/wait';
 import { logsCommand } from './docker/container/logs';
 import { execCommand } from './docker/container/exec';
-import { containerInspectCommand } from './docker/container/inspect';
 import { portCommand } from './docker/container/port';
 import { diffCommand } from './docker/container/diff';
 import { cpCommand } from './docker/container/cp';
@@ -21,6 +20,10 @@ import { topCommand } from './docker/container/top';
 import { statsCommand } from './docker/container/stats';
 
 import { pullCommand } from './docker/image/pull';
+import { buildCommand } from './docker/image/build';
+import { commitCommand } from './docker/image/commit';
+import { loadCommand, saveCommand } from './docker/image/save-load';
+import { builderPruneCommand } from './docker/system/builder-prune';
 import { imagesCommand } from './docker/image/images';
 import { tagCommand } from './docker/image/tag';
 import { rmiCommand } from './docker/image/rmi';
@@ -33,8 +36,7 @@ import {
   imagePruneCommand,
   systemPruneCommand,
 } from './docker/system/prune';
-import { imageInspectCommand } from './docker/image/inspect';
-import { inspectCommand } from './docker/inspect';
+import { containerInspectCommand, imageInspectCommand, inspectCommand } from './docker/inspect';
 
 /**
  * Every Docker command the simulator runs. A real Docker command that is missing here
@@ -62,6 +64,7 @@ export const DOCKER_COMMANDS: readonly CommandDefinition[] = [
   updateCommand,
   topCommand,
   statsCommand,
+  buildCommand,
   pullCommand,
   imagesCommand,
   tagCommand,
@@ -71,6 +74,10 @@ export const DOCKER_COMMANDS: readonly CommandDefinition[] = [
   imagePruneCommand,
   containerPruneCommand,
   systemPruneCommand,
+  builderPruneCommand,
+  commitCommand,
+  saveCommand,
+  loadCommand,
   systemDfCommand,
   versionCommand,
   infoCommand,
@@ -79,6 +86,8 @@ export const DOCKER_COMMANDS: readonly CommandDefinition[] = [
 
 export interface CommandEntry {
   definition: CommandDefinition;
+  /** As the student typed it, such as "docker container list". */
+  typedPath: string;
   /** The path Docker prints in messages for what was typed, such as "docker container ls". */
   commandPath: string;
 }
@@ -94,7 +103,11 @@ export function indexCommands(
       if (index.has(key)) {
         throw new Error(`Two commands are registered as "${key}".`);
       }
-      index.set(key, { definition, commandPath: printedPath(definition.path, typedPath) });
+      const isMain = definition.printsMainPath === true;
+      const commandPath = isMain
+        ? definition.path.join(' ')
+        : printedPath(definition.path, typedPath);
+      index.set(key, { definition, typedPath: key, commandPath });
     }
   }
   return index;

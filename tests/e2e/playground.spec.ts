@@ -112,6 +112,23 @@ test('can be left with the keyboard', async ({ page }) => {
   await expect(shell.input).not.toBeFocused();
 });
 
+test('builds an image from a Dockerfile, runs it, and builds it again from the cache', async () => {
+  await shell.run("echo 'FROM alpine' > Dockerfile");
+  await shell.run("echo 'RUN echo hello > /note.txt' >> Dockerfile");
+  await shell.run('echo \'CMD ["cat", "/note.txt"]\' >> Dockerfile');
+  await shell.clear();
+  const built = await shell.run('docker build -t note .');
+  expect(built.join('')).toMatch(/\[2\/2\] RUN echo hello/);
+  expect(built.join('')).not.toContain('CACHED');
+  await shell.clear();
+  expect(await shell.run('docker run --rm note')).toContain('hello');
+
+  await shell.clear();
+  expect((await shell.run('docker build -t note .')).join('')).toContain('CACHED [2/2] RUN');
+  await shell.clear();
+  expect((await shell.run('docker images')).join('')).toContain('note:latest');
+});
+
 test('asks no server for anything while the shell is used', async ({ page }) => {
   await page.waitForLoadState('networkidle');
   const requests: string[] = [];

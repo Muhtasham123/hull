@@ -1,18 +1,7 @@
-import { createLine, PlanBuilder } from '../../../plan/plan-builder';
-import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
-import type { CommandPlan } from '../../../types/plan';
-import { planUnsupported } from '../errors';
-import { askBeforePruning } from './prune-question';
-import type { PruneOutcome } from './prune-steps';
-import { addContainerRemoval, addImageRemoval, totalLine, unusedNetworkNames } from './prune-steps';
+import { needEngineData } from '../../../data/engine-data';
+import type { CommandDefinition } from '../../../types/command';
 
-/*
- * "docker container prune", "docker image prune" and "docker system prune". Texts from
- * docs/real-output/12-disk-usage.md, 01, 03, 04, 07 and 08.
- *
- * Without -f, Docker asks first. The questions are in 06-help-and-flags.md, and what each
- * answer does in 19-live-screens.md; plan/plan-answer.ts plans the answer.
- */
+/** The prune commands. Their plans are in plan-prune.ts, loaded when one is typed. */
 
 const FORCE_OPTION = {
   name: 'force',
@@ -28,8 +17,7 @@ export const containerPruneCommand: CommandDefinition = {
   options: [FORCE_OPTION],
   minArguments: 0,
   maxArguments: 0,
-  plan: (parsed, context) =>
-    planPrune(parsed, context, ['/containers/prune'], (builder) => [addContainerRemoval(builder)]),
+  plan: (parsed, context) => needEngineData('disk-commands').containerPrune(parsed, context),
 };
 
 export const imagePruneCommand: CommandDefinition = {
@@ -47,10 +35,7 @@ export const imagePruneCommand: CommandDefinition = {
   ],
   minArguments: 0,
   maxArguments: 0,
-  plan: (parsed, context) =>
-    planPrune(parsed, context, ['/images/prune'], (builder) => [
-      addImageRemoval(builder, parsed.options['all'] === true),
-    ]),
+  plan: (parsed, context) => needEngineData('disk-commands').imagePrune(parsed, context),
 };
 
 export const systemPruneCommand: CommandDefinition = {
@@ -69,58 +54,5 @@ export const systemPruneCommand: CommandDefinition = {
   ],
   minArguments: 0,
   maxArguments: 0,
-  plan: planSystemPrune,
+  plan: (parsed, context) => needEngineData('disk-commands').systemPrune(parsed, context),
 };
-
-type Removals = (builder: PlanBuilder) => PruneOutcome[];
-
-function planPrune(
-  parsed: ParsedCommand,
-  context: CommandContext,
-  apiPaths: readonly string[],
-  removals: Removals,
-): CommandPlan {
-  const builder = new PlanBuilder(context.machine);
-  let bytes = 0;
-  // Containers go first, so "docker system prune -a" also removes the images they used.
-  for (const outcome of removals(builder)) {
-    if (outcome.kind === 'unsupported') {
-      return planUnsupported(context.machine, outcome.what);
-    }
-    bytes += outcome.bytes;
-  }
-  builder.addStep({
-    title: 'Count the space',
-    narration: 'Docker adds up the disk space the removed containers and images took.',
-    events: apiPaths.map((path) => ({ type: 'trace.api-request' as const, method: 'POST', path })),
-    output: [createLine(totalLine(bytes))],
-  });
-  const pruning = builder.succeed();
-  return parsed.options['force'] === true ? pruning : askBeforePruning(parsed, context, pruning);
-}
-
-function planSystemPrune(parsed: ParsedCommand, context: CommandContext): CommandPlan {
-  const { machine } = context;
-  // Networks are made in a later phase, and build cache by builds.
-  if (unusedNetworkNames(machine).length > 0) {
-    return planUnsupported(machine, 'docker system prune with networks to remove');
-  }
-  if (Object.keys(machine.buildCache).length > 0) {
-    return planUnsupported(machine, 'docker system prune with build cache to remove');
-  }
-  if (parsed.options['volumes'] === true && Object.keys(machine.volumes).length > 0) {
-    return planUnsupported(machine, 'docker system prune --volumes with volumes');
-  }
-  return planPrune(
-    parsed,
-    context,
-    ['/containers/prune', '/networks/prune', '/images/prune', '/build/prune'],
-    (builder) => {
-      const containers = addContainerRemoval(builder);
-      if (containers.kind === 'unsupported') {
-        return [containers];
-      }
-      return [containers, addImageRemoval(builder, parsed.options['all'] === true)];
-    },
-  );
-}

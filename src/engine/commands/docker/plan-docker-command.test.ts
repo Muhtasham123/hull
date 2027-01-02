@@ -203,7 +203,6 @@ describe('planDockerCommand', () => {
       ['docker compose up', 'docker compose up'],
       ['docker compose nope', 'docker compose'],
       ['docker compose', 'docker compose'],
-      ['docker builder prune', 'docker builder prune'],
       ['docker network ls', 'docker network ls'],
     ])('%s says %s is not supported', (command, what) => {
       expect(readOutput(planWords(command))[0]).toBe(

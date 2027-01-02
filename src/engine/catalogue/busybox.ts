@@ -42,6 +42,7 @@ export const BUSYBOX_LATEST: CatalogueImage = {
     },
     behaviourId: 'interactive-shell',
     reusedLayerDigests: [],
+    built: null,
   },
   pullBlobs: [
     {

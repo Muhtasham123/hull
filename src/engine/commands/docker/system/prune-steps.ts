@@ -1,10 +1,19 @@
 import { findCatalogueImageById } from '../../../catalogue/catalogue';
+import {
+  cacheEntryBytes,
+  digestsHeldByCache,
+  isHeldByCache,
+  listBuildCache,
+  listUnsharedCache,
+  sumCacheBytes,
+} from '../../../behaviours/build-cache';
 import { bytesFreedByRemoving, containerSizeBytes } from '../../../behaviours/disk-usage';
 import { formatDecimalSize, TOTAL_SIZE_DIGITS } from '../../../format/size';
 import { createLine } from '../../../plan/plan-builder';
 import type { PlanBuilder } from '../../../plan/plan-builder';
 import { isContainerUp, listContainers } from '../../../state/selectors';
-import type { Container, Image, Machine } from '../../../types/machine';
+import type { MachineEvent } from '../../../types/events';
+import type { BuildCacheEntry, Container, Image, Machine } from '../../../types/machine';
 
 /*
  * The steps "docker container prune", "docker image prune" and "docker system prune"
@@ -73,18 +82,8 @@ export function addImageRemoval(builder: PlanBuilder, isAll: boolean): PruneOutc
     machine,
     images.map((image) => image.id),
   );
-  const lines: string[] = [];
-  for (const image of images) {
-    const imageLines = describeRemovedImage(image);
-    if (imageLines === null) {
-      return {
-        kind: 'unsupported',
-        what: `pruning the image ${image.tags.join(', ') || image.id}`,
-      };
-    }
-    lines.push(...imageLines);
-  }
-  if (bytes === null) {
+  const lines = describeRemovedImages(machine, images);
+  if (bytes === null || lines === null) {
     return { kind: 'unsupported', what: 'pruning an image the simulator cannot measure' };
   }
   builder.addStep({
@@ -105,32 +104,88 @@ export function addImageRemoval(builder: PlanBuilder, isAll: boolean): PruneOutc
   return { kind: 'removed', bytes };
 }
 
-/** Images without a container, sorted by the name they print. */
+/** What is removed of the build cache: what no image uses, or with "-a" everything. */
+export function planCacheRemoval(
+  machine: Machine,
+  isAll: boolean,
+): { entries: BuildCacheEntry[]; events: MachineEvent[]; narration: string } {
+  const entries = isAll ? listBuildCache(machine) : listUnsharedCache(machine);
+  return {
+    entries,
+    events: [{ type: 'build-cache.removed', keys: entries.map(({ key }) => key) }],
+    narration: isAll
+      ? 'Everything that earlier builds kept is removed, so the next build runs every step again.'
+      : 'Only what no image uses is removed from the build cache, such as the files that were sent for a build.',
+  };
+}
+
+/** "docker system prune" lists only the IDs. Adds nothing when there is nothing to remove. */
+export function addCacheRemoval(builder: PlanBuilder, isAll: boolean): PruneOutcome {
+  const { entries, events, narration } = planCacheRemoval(builder.machine, isAll);
+  if (entries.length === 0) {
+    return { kind: 'removed', bytes: 0 };
+  }
+  builder.addStep({
+    title: 'Remove the build cache',
+    narration,
+    events,
+    output: [
+      createLine('Deleted build cache objects:'),
+      ...entries.map(({ id }) => createLine(id)),
+      createLine(''),
+    ],
+  });
+  return { kind: 'removed', bytes: sumCacheBytes(entries) };
+}
+
+/** Images without a container. */
 function unusedImages(machine: Machine, isAll: boolean): Image[] {
   const usedIds = new Set(Object.values(machine.containers).map((container) => container.imageId));
-  return Object.values(machine.images)
-    .filter((image) => !usedIds.has(image.id) && (isAll || image.tags.length === 0))
-    .sort((first, second) => (removalName(first) < removalName(second) ? -1 : 1));
+  return Object.values(machine.images).filter(
+    (image) => !usedIds.has(image.id) && (isAll || image.tags.length === 0),
+  );
 }
 
-function removalName(image: Image): string {
-  return image.tags[0] ?? image.id;
-}
-
-/** "untagged:" then "deleted:" lines; null when they were not recorded for this image. */
-function describeRemovedImage(image: Image): string[] | null {
-  const entry = findCatalogueImageById(image.id);
-  // An image with several names would print each of them, which was not recorded.
-  if (entry === null || image.tags.length > 1) {
-    return null;
+/**
+ * "untagged:" for each name, and after the last name of an image its "deleted:" lines. Null
+ * for an image nobody recorded. Two builds with the same result share their manifest, which
+ * is deleted with the last of them.
+ */
+function describeRemovedImages(machine: Machine, images: readonly Image[]): string[] | null {
+  const remaining = new Set(Object.values(machine.images));
+  const held = digestsHeldByCache(machine);
+  const lines: string[] = [];
+  for (const { image, name, isLast } of listRemovedNames(images)) {
+    lines.push(`untagged: ${name}`);
+    if (!isLast || isHeldByCache(image, held)) {
+      continue;
+    }
+    const digests = manifestDigestsOf(image);
+    if (digests === null) {
+      return null;
+    }
+    remaining.delete(image);
+    const stillUsed = new Set([...remaining].flatMap((other) => manifestDigestsOf(other) ?? []));
+    const deleted = [image.id, ...digests.filter((digest) => !stillUsed.has(digest))];
+    lines.push(...deleted.map((digest) => `deleted: ${digest}`));
   }
-  const [manifest, attestation] = entry.removedManifestDigests;
-  return [
-    `untagged: ${removalName(image)}`,
-    `deleted: ${image.id}`,
-    `deleted: ${manifest}`,
-    `deleted: ${attestation}`,
-  ];
+  return lines;
+}
+
+function listRemovedNames(images: readonly Image[]) {
+  const names = images.flatMap((image) => {
+    const tags = image.tags.length === 0 ? [image.id] : [...image.tags].sort();
+    return tags.map((name, index) => ({ image, name, isLast: index === tags.length - 1 }));
+  });
+  return names.sort((first, second) => (first.name < second.name ? -1 : 1));
+}
+
+/** The image of "docker commit" has one manifest, which is the image itself. */
+function manifestDigestsOf({ id, built }: Image): readonly string[] | null {
+  if (built === null) {
+    return findCatalogueImageById(id)?.removedManifestDigests ?? null;
+  }
+  return built.commit === null ? [built.manifestDigest, built.attestationDigest] : [];
 }
 
 /** Networks a user made that no container is connected to. */
@@ -143,6 +198,13 @@ export function unusedNetworkNames(machine: Machine): string[] {
   return Object.values(machine.networks)
     .filter((network) => !BUILT_IN_NETWORKS.has(network.name) && !usedIds.has(network.id))
     .map((network) => network.name);
+}
+
+/** One line of "docker builder prune". Its own table has a tab more in front of the first size. */
+export function cacheRow(entry: BuildCacheEntry, lastAccessed: string, isFirst: boolean): string {
+  const id = `${entry.id}${entry.kind === 'source' ? '*' : ''}`;
+  const size = formatDecimalSize(cacheEntryBytes(entry), TOTAL_SIZE_DIGITS);
+  return `${id.padEnd(40)}\ttrue ${isFirst ? '\t\t' : '\t'}${size.padEnd(10)}\t${lastAccessed}`;
 }
 
 export function totalLine(bytes: number): string {

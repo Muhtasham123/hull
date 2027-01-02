@@ -66,7 +66,7 @@ Git for Windows and VS Code open a browser window to sign in the first time. If 
 
 ## 4. Protect `main`
 
-`main` is always in a working state, because every change to it goes live. Set this up **after phase 0**, when the automatic check in [12-deployment.md](12-deployment.md#4-automatic-checks) has run at least once.
+`main` is always in a working state, because every phase starts from it. Once the site is online, every change to it also goes live. Set this up **after phase 0**, when the automatic check in [12-deployment.md](12-deployment.md#4-automatic-checks) has run at least once.
 
 In the repository, open Settings, then Rules, then Rulesets, and create a branch ruleset for the default branch:
 

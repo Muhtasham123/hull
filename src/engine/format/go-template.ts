@@ -49,6 +49,9 @@ export const OMITTED_LIST = new GoValue(undefined, '[]', 'null');
 export const OMITTED_MAP = new GoValue(undefined, 'map[]', 'null');
 export const OMITTED_POINTER = new GoValue(undefined, '<nil>', 'null');
 
+/** What a template reads from a map that does not have the name. */
+const NO_VALUE = new GoValue(null, '<no value>', 'null');
+
 /**
  * A Go map, which {{.Field}} prints as map[key:value] with the keys sorted, and JSON
  * writes with sorted keys. Any other record is a Go struct, which this does not print.
@@ -272,8 +275,15 @@ function readPath(path: string, position: number, data: TemplateValue): Template
   const keys = path.slice(1).split('.');
   let value: TemplateValue = data;
   for (const [index, key] of keys.entries()) {
+    if (value === OMITTED_POINTER) {
+      // JSON leaves the field before this one out, and Docker then looks in the JSON.
+      throw missingKey(path, keys, index - 1, position);
+    }
     if (!isRecord(value) || value instanceof GoValue || value instanceof UnknownValue) {
       throw new TemplateStop();
+    }
+    if (!(key in value) && value instanceof GoMap) {
+      return NO_VALUE;
     }
     if (!(key in value)) {
       throw missingKey(path, keys, index, position);
@@ -283,15 +293,11 @@ function readPath(path: string, position: number, data: TemplateValue): Template
   return value;
 }
 
-/**
- * Go points at the last field of the chain. Only a missing last field was recorded, so
- * a missing field earlier in the chain says it is not supported.
- */
+/** Go names the place of the second field of the path, whichever is missing. */
 function missingKey(path: string, keys: readonly string[], index: number, position: number): Error {
-  if (index !== keys.length - 1) {
-    return new TemplateStop();
-  }
-  return new MissingKey(path, keys[index] ?? '', position + path.lastIndexOf('.'));
+  const [first = ''] = keys;
+  const offset = keys.length === 1 ? 0 : first.length + 1;
+  return new MissingKey(path, keys[index] ?? '', position + offset);
 }
 
 /** How Go prints a value with {{.}}: lists as [a b], maps as map[k:v], nothing as <nil>. */

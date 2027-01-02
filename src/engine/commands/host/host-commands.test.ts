@@ -18,7 +18,8 @@ import { dateCommand } from './date';
 import { echoCommand } from './echo';
 import { envCommand, printenvCommand } from './env';
 import { exportCommand } from './export';
-import { formatBashHelp, helpCommand } from './help';
+import { formatBashHelp } from './bash-help';
+import { helpCommand } from './help';
 import { hostnameCommand } from './hostname';
 import { whoamiCommand } from './whoami';
 

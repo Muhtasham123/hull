@@ -1,25 +1,40 @@
 import { findRecordedBlock, readRecordedBlocks } from '../../../tests/real-output';
 import { formatDecimalSize, IMAGE_SIZE_DIGITS } from '../format/size';
-import {
-  CATALOGUE,
-  findCatalogueImage,
-  findCatalogueImageById,
-  hasCatalogueRepository,
-} from './catalogue';
+import { findCatalogueImage, findCatalogueImageById } from './catalogue';
+import { CATALOGUE_INDEX, hasCatalogueRepository } from './catalogue-index';
 
 const IMAGES_CAPTURE = '07-images.md';
+const LANGUAGES_CAPTURE = '27-language-images.md';
 
+/** The name, ID and sizes of each image, from "docker images" and "docker images --tree". */
 function readImagesTable(): Map<string, string[]> {
-  const block = findRecordedBlock(IMAGES_CAPTURE, 'docker images');
-  const rows = block.lines.slice(2).map((line) => line.split(/\s+/));
-  return new Map(rows.map((row) => [row[0] ?? '', row.slice(1)]));
+  const treeRows = readRecordedBlocks(LANGUAGES_CAPTURE)
+    .filter(({ command }) => command.startsWith('docker images --tree '))
+    .map(({ lines }) => lines[2] ?? '');
+  const rows = [...findRecordedBlock(IMAGES_CAPTURE, 'docker images').lines.slice(2), ...treeRows];
+  return new Map(rows.map((row) => row.split(/\s+/)).map(([name = '', ...rest]) => [name, rest]));
 }
 
 function describe12(imageId: string): string {
   return imageId.slice('sha256:'.length, 'sha256:'.length + 12);
 }
 
+const CATALOGUE = CATALOGUE_INDEX.map(({ repository, tag }) => {
+  const entry = findCatalogueImage(repository, tag);
+  if (entry === null) {
+    throw new Error(`The catalogue has no ${repository}:${tag}.`);
+  }
+  return entry;
+});
+
 describe('the catalogue', () => {
+  it('has each image of the index under its own name and ID', () => {
+    const names = CATALOGUE.map(({ repository, tag, image }) => [repository, tag, image.id]);
+    expect(names).toEqual(
+      CATALOGUE_INDEX.map(({ repository, tag, imageId }) => [repository, tag, imageId]),
+    );
+  });
+
   const table = readImagesTable();
 
   it.each(CATALOGUE.map((entry) => [`${entry.repository}:${entry.tag}`, entry] as const))(
@@ -41,6 +56,7 @@ describe('the catalogue', () => {
       const pulls = [
         ...readRecordedBlocks('01-images-containers-volumes-networks.md'),
         ...readRecordedBlocks(IMAGES_CAPTURE),
+        ...readRecordedBlocks(LANGUAGES_CAPTURE),
       ].filter((block) =>
         [`docker pull ${reference}`, `docker pull ${entry.repository}`].includes(block.command),
       );

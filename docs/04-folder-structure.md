@@ -103,7 +103,7 @@ hull/
 │   │   ├── commands/
 │   │   │   ├── registry.ts
 │   │   │   ├── option-parser.ts
-│   │   │   ├── docker/
+│   │   │   ├── docker/              cp.ts says what "docker cp" accepts; plan-cp.ts plans it and is loaded on demand
 │   │   │   │   ├── container/       run.ts, ps.ts, stop.ts, logs.ts, exec.ts ...
 │   │   │   │   ├── image/           pull.ts, ls.ts, build.ts, history.ts ...
 │   │   │   │   ├── network/
@@ -115,10 +115,13 @@ hull/
 │   │   │   ├── host/                ls.ts, cat.ts, cd.ts, curl.ts, clear.ts ...
 │   │   │   ├── in-container/        ps.ts, ping.ts, apt-get.ts ...
 │   │   │   └── text-filters/        grep.ts, head.ts, tail.ts, wc.ts
-│   │   ├── dockerfile/              parse, build-graph, cache-key, run-recipes
+│   │   ├── dockerfile/              Reads a Dockerfile and .dockerignore
+│   │   ├── build/                   docker build: cache keys, stages, steps and the three screens
+│   │   ├── app-programs/            Runs small Node.js, Python and Go programs, npm and pip
 │   │   ├── compose/                 parse, validate, start-order
 │   │   ├── catalogue/               One file per simulated image; packages/ has what apk and apt-get install
 │   │   ├── behaviours/              web-server.ts, database.ts, one-shot.ts ...
+│   │   ├── data/                    Parts that the browser loads only when a command needs them
 │   │   ├── files/                   Simulated file system
 │   │   ├── format/                  table.ts, size.ts, age.ts, id.ts
 │   │   └── suggest/

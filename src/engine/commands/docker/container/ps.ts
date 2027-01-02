@@ -6,11 +6,18 @@ import { formatTable } from '../../../format/table';
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
 import { isContainerUp, listContainers } from '../../../state/selectors';
 import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
-import type { Container } from '../../../types/machine';
+import type { Container, HealthStatus } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
 import { planUnsupported } from '../errors';
 import { readImageReference, shortName } from '../image-reference';
-import { commandCell, goTime, portsText, stateText, statusText } from './container-format';
+import {
+  commandCell,
+  goTime,
+  imageCell,
+  portsText,
+  stateText,
+  statusText,
+} from './container-format';
 
 /*
  * "docker ps" and "docker container ls". Texts from docs/real-output/08-containers.md.
@@ -76,12 +83,22 @@ const FILTER_KEYS = new Set([
   'volume',
 ]);
 
+const HEALTH_STATUSES: readonly HealthStatus[] = ['none', 'starting', 'healthy', 'unhealthy'];
+
 function planPs(parsed: ParsedCommand, context: CommandContext): CommandPlan {
   const { options } = parsed;
   const unknownKey = readFilters(options).find((filter) => !FILTER_KEYS.has(filterKey(filter)));
   if (unknownKey !== undefined) {
     return new PlanBuilder(context.machine).fail(
       `Error response from daemon: invalid filter '${filterKey(unknownKey)}'`,
+      1,
+    );
+  }
+  const badHealth = readFilters(options).find(hasUnknownHealth);
+  if (badHealth !== undefined) {
+    const value = badHealth.slice('health='.length);
+    return new PlanBuilder(context.machine).fail(
+      `Error response from daemon: invalid filter '${badHealth}': invalid value for health (${value}): must be one of ${HEALTH_STATUSES.join(', ')}`,
       1,
     );
   }
@@ -135,6 +152,11 @@ function readFilters(options: ParsedCommand['options']): readonly string[] {
   return Array.isArray(options['filter']) ? (options['filter'] as readonly string[]) : [];
 }
 
+function hasUnknownHealth(filter: string): boolean {
+  const value = filter.slice(filter.indexOf('=') + 1);
+  return filterKey(filter) === 'health' && !HEALTH_STATUSES.some((status) => status === value);
+}
+
 function filterKey(filter: string): string {
   return filter.slice(0, filter.indexOf('='));
 }
@@ -161,6 +183,8 @@ function readFilter(
       return (container) => container.status === value;
     case 'label':
       return (container) => matchesLabel(container, value);
+    case 'health':
+      return (container) => container.health === value;
     case 'ancestor':
       return (container) => isAncestor(container, value, context);
     default:
@@ -214,7 +238,7 @@ function formatLines(
 function tableRow(container: Container, context: CommandContext, isTruncated: boolean): string[] {
   return [
     isTruncated ? shortenId(container.id) : container.id,
-    container.imageReference,
+    imageCell(container, context.machine, isTruncated),
     commandCell(container, isTruncated),
     formatAge(container.createdAtMs, context.nowMs),
     statusText(container, context.nowMs),
@@ -263,7 +287,7 @@ function templateData(
 ): TemplateValue {
   return {
     ID: isTruncated ? shortenId(container.id) : container.id,
-    Image: container.imageReference,
+    Image: imageCell(container, context.machine, isTruncated),
     Command: commandCell(container, isTruncated),
     CreatedAt: goTime(container.createdAtMs),
     RunningFor: formatAge(container.createdAtMs, context.nowMs),

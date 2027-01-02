@@ -4,6 +4,8 @@ import type { Speed } from '@/stores/settings-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { isMoving } from './playback-controls';
 
+const LOADING = 'Loading what this command needs.';
+
 /** Which step is shown, and one plain sentence about what it does. */
 export function NarrationLine() {
   const isLookingBack = useWorkspaceStore((state) => state.viewedStepIndex !== null);
@@ -12,6 +14,7 @@ export function NarrationLine() {
   const number = useWorkspaceStore((state) => findStepPosition(state)?.number ?? null);
   const total = useWorkspaceStore((state) => findStepPosition(state)?.total ?? null);
   const narration = useWorkspaceStore((state) => findStepPosition(state)?.step.narration ?? null);
+  const isLoading = useWorkspaceStore((state) => state.isLoading);
   const speed = useSettingsStore((settings) => settings.speed);
   const position = number === null ? null : `step ${String(number)} of ${String(total)}`;
 
@@ -32,10 +35,13 @@ export function NarrationLine() {
         </button>
       )}
       <p className="w-full px-4 text-small sm:w-auto sm:flex-1 sm:py-1.5">
-        {narration ?? 'Type a command in the shell to see what it does here.'}
+        {isLoading
+          ? LOADING
+          : (narration ?? 'Type a command in the shell to see what it does here.')}
       </p>
       <p aria-live="polite" className="sr-only">
-        {shouldAnnounce(isPlaying, speed) ? narration : null}
+        {isLoading && LOADING}
+        {!isLoading && shouldAnnounce(isPlaying, speed) && narration}
       </p>
     </div>
   );

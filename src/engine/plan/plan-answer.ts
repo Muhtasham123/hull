@@ -1,5 +1,5 @@
 import { planDockerCommand } from '../commands/docker/plan-docker-command';
-import { isYes } from '../commands/docker/system/prune-question';
+import { isYes } from './is-yes';
 import type { Machine } from '../types/machine';
 import type { CommandPlan, Question } from '../types/plan';
 import { addExitCodeStep } from './exit-code-step';

@@ -10,8 +10,11 @@ import type { KnownFlag } from './known-flags';
 export interface OptionParserInput {
   words: readonly string[];
   options: readonly OptionDefinition[];
-  /** Every flag the real command has, read from its help text. */
-  knownFlags: readonly KnownFlag[];
+  /**
+   * Every flag the real command has, read from its help text. Asked only about a flag that is
+   * not in "options", because the help texts are loaded on demand.
+   */
+  readKnownFlags: () => readonly KnownFlag[];
   /** "docker run" and "docker exec" stop reading options at the first argument. */
   stopsAtFirstArgument: boolean;
 }
@@ -136,7 +139,7 @@ class OptionParser {
     if (option !== undefined) {
       return option;
     }
-    const knownFlag = this.input.knownFlags.find(matches);
+    const knownFlag = this.input.readKnownFlags().find(matches);
     if (knownFlag !== undefined) {
       throw new OptionStop({ kind: 'unsupported-flag', flagName: knownFlag.name });
     }
@@ -148,7 +151,7 @@ class OptionParser {
 
   private hasShortName(letter: string): boolean {
     const isSupported = this.input.options.some((option) => option.shortName === letter);
-    return isSupported || this.input.knownFlags.some((flag) => flag.shortName === letter);
+    return isSupported || this.input.readKnownFlags().some((flag) => flag.shortName === letter);
   }
 
   private takeNextWord(description: string): string {

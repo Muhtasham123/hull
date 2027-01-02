@@ -1,4 +1,5 @@
 import { PlanBuilder } from '../../plan/plan-builder';
+import type { MachineEvent } from '../../types/events';
 import type { Container, PackageState, SimulatedPackage } from '../../types/machine';
 import { ShellOutput } from '../shell-output';
 import type { ProgramContext, ProgramPlan } from './programs';
@@ -16,6 +17,8 @@ export interface PackageStep {
   fetches?: string;
   /** What is different once the step is done. */
   packages?: PackageState;
+  /** Files it writes, for a package manager whose packages are not in the recordings. */
+  events?: readonly MachineEvent[];
 }
 
 export function planPackageSteps(
@@ -34,6 +37,7 @@ export function planPackageSteps(
         ...(packages === undefined
           ? []
           : [{ type: 'container.packages-changed' as const, containerId, packages }]),
+        ...(step.events ?? []),
       ],
       output: step.output.toLines(),
       durationMs: step.durationMs,

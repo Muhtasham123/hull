@@ -21,7 +21,15 @@ export type FileTree = Record<string, FileEntry>;
 
 /** "mode" is the text "ls -l" prints, such as "drwxr-xr-x". */
 export type FileEntry =
-  | { kind: 'directory'; mode: string; owner: string; group: string; modifiedAtMs: number }
+  | {
+      kind: 'directory';
+      mode: string;
+      owner: string;
+      group: string;
+      modifiedAtMs: number;
+      /** Set when it holds more than the simulator knows, such as an installed package. */
+      unknownBytes?: number;
+    }
   | {
       kind: 'file';
       mode: string;
@@ -30,6 +38,10 @@ export type FileEntry =
       /** Null when the recording did not keep the contents, such as for a program. */
       content: string | null;
       sizeBytes: number;
+      /** Set for a program that "go build" made: the lines it prints. */
+      prints?: string[];
+      /** Set for an archive that "docker save" wrote: each image, with the names it was saved by. */
+      savedImages?: Image[];
       modifiedAtMs: number;
     }
   /** A symbolic link, such as "/bin" pointing to "usr/bin" in Ubuntu. */
@@ -58,6 +70,39 @@ export interface Image {
    * is removed the next pull downloads the layer again.
    */
   reusedLayerDigests: string[];
+  /** Null for a pulled image, whose files are in the catalogue. */
+  built: BuiltImage | null;
+  /** Set when "docker load" brought it: the name in the archive, or '' without one. */
+  loadedAs?: string;
+}
+
+/** What a build or "docker commit" put on top of an image of the catalogue. */
+export interface BuiltFiles {
+  /** The ID of the catalogue image below. Empty for an image made "FROM scratch". */
+  baseImageId: string;
+  /** Files added or changed since that image. */
+  files: FileTree;
+  packages: PackageState;
+}
+
+/** The files, and what Docker prints about an image that no registry knows. */
+export interface BuiltImage extends BuiltFiles {
+  /** Empty when neither the Dockerfile nor the image below sets one. */
+  stopSignal: string;
+  /** What runs the RUN, CMD and ENTRYPOINT lines. Empty when SHELL never set it. */
+  shell: string[];
+  /** What "docker image prune" deletes after the image's own ID. */
+  manifestDigest: string;
+  attestationDigest: string;
+  /** Set when "docker commit" made the image, and not a build. */
+  commit: ImageCommit | null;
+}
+
+export interface ImageCommit {
+  author: string;
+  message: string;
+  /** The image that the container was made from. */
+  parentId: string;
 }
 
 export interface ImageLayer {
@@ -89,7 +134,9 @@ export interface ImageConfig {
   healthcheck: Healthcheck | null;
 }
 
+/** A time or a number of 0 was not set, so Docker uses its own. */
 export interface Healthcheck {
+  /** "CMD-SHELL" and a line, "CMD" and words, or only "NONE". */
   test: string[];
   intervalMs: number;
   timeoutMs: number;
@@ -106,6 +153,24 @@ export type BehaviourId =
   | 'node-app'
   | 'python-app'
   | 'crash-on-start';
+
+/** What the health check of a container found so far. */
+export interface HealthChecks {
+  /** How many checks failed one after the other. */
+  failingStreak: number;
+  /** The newest results, oldest first. */
+  log: HealthProbe[];
+  /** Null while nothing is checked. */
+  nextAtMs: number | null;
+}
+
+export interface HealthProbe {
+  startMs: number;
+  endMs: number;
+  /** -1 when the command did not start or took too long. */
+  exitCode: number;
+  output: string;
+}
 
 export type ContainerStatus = 'created' | 'running' | 'paused' | 'restarting' | 'exited' | 'dead';
 export type HealthStatus = 'none' | 'starting' | 'healthy' | 'unhealthy';
@@ -151,6 +216,21 @@ export interface PackageState {
 
 export type SimulatedPackage = 'curl' | 'iputils-ping';
 
+/** A small web server written by the student: src/engine/app-programs says which ones work. */
+export interface AppServer {
+  program: 'node' | 'python';
+  /** The program as it was when it started. Changing the file later does not change it. */
+  source: string;
+  /** Where the program was read, such as "/app/server.js". */
+  path: string;
+  port: number;
+  /** True for a server on 127.0.0.1, which nobody outside the container reaches. */
+  isOnlyLocal: boolean;
+  env: Record<string, string>;
+  /** The installed packages that the program can use, such as "express". */
+  packages: string[];
+}
+
 /** A main process that ends by itself, such as "sleep 5", ends at atMs with exitCode. */
 export interface PlannedExit {
   atMs: number;
@@ -167,10 +247,15 @@ export interface Container {
   imageReference: string;
   /** The whole command line of the main process: the entrypoint, then the command. */
   command: string[];
+  /** The first words of "command": the image's ENTRYPOINT, or what --entrypoint gave. */
+  entrypoint: string[];
   /** The first 12 characters of the ID, unless --hostname gave another. */
   hostname: string;
   status: ContainerStatus;
   health: HealthStatus;
+  healthChecks: HealthChecks;
+  /** The image's HEALTHCHECK, unless --no-healthcheck turned it off. */
+  healthcheck: Healthcheck | null;
   exitCode: number | null;
   /** Why Docker could not start the container the last time it tried. '' when it could. */
   startError: string;
@@ -183,6 +268,8 @@ export interface Container {
   plannedExit: PlannedExit | null;
   /** When an endless loop that is the main process starts its next round. Null without one. */
   nextRoundAtMs: number | null;
+  /** The student's own web server that runs in it. Null without one. */
+  server: AppServer | null;
   env: Record<string, string>;
   workingDir: string;
   user: string;
@@ -202,6 +289,8 @@ export interface Container {
   publishesAllPorts: boolean;
   labels: Record<string, string>;
   packages: PackageState;
+  /** What the image adds to one of the catalogue. Null for a container of a pulled image. */
+  built: BuiltFiles | null;
   /** Files added or changed since the image: the writable layer, without those of "packages". */
   writableLayer: FileTree;
   logs: LogLine[];
@@ -271,10 +360,25 @@ export interface Volume {
   labels: Record<string, string>;
 }
 
+/** One thing a build keeps, so that the next one does not have to do it again. */
 export interface BuildCacheEntry {
   key: string;
-  layer: ImageLayer;
+  /** 25 letters and digits, as "docker builder prune" prints it. */
+  id: string;
+  /** A step of a Dockerfile, a layer of a base image, or files sent by the docker command. */
+  kind: 'step' | 'base' | 'source';
+  description: string;
+  /** Null for sent files, which are not part of any image. */
+  layer: ImageLayer | null;
+  /** What the step added or changed, or the files that were sent. */
+  files: FileTree;
+  packages: PackageState;
+  sizeBytes: number;
+  /** An image was made from it, so its compressed copy is here too. */
+  isExported: boolean;
+  createdAtMs: number;
   lastUsedAtMs: number;
+  usageCount: number;
 }
 
 export interface Registry {

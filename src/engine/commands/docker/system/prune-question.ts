@@ -1,18 +1,15 @@
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
 import type { CommandContext, ParsedCommand } from '../../../types/command';
 import type { CommandPlan } from '../../../types/plan';
+import { isYes } from '../../../plan/is-yes';
 
 /*
  * What the prune commands ask without -f. The warnings are copied from
  * docs/real-output/06-help-and-flags.md, the answers from 19-live-screens.md.
  */
 
+export const BUILDER_PRUNE = 'docker buildx prune';
 const QUESTION = 'Are you sure you want to continue? [y/N] ';
-
-/** Only "y" and "Y" go on. "yes" does not. */
-export function isYes(answer: string): boolean {
-  return answer.trim().toLowerCase() === 'y';
-}
 
 /** Prints the warning and waits for the answer, or takes it from a pipe. */
 export function askBeforePruning(
@@ -28,7 +25,7 @@ export function askBeforePruning(
     narration: 'Docker cannot bring back what it removes, so it asks before it starts.',
     output: [
       ...warningOf(context.commandPath, isAll, hasVolumes).map((text) => createLine(text)),
-      { ...createLine(QUESTION), hasNewline: false },
+      { ...createLine(questionOf(context.commandPath, isAll)), hasNewline: false },
     ],
   });
   if (context.stdin === null) {
@@ -44,6 +41,13 @@ export function askBeforePruning(
   return builder.succeed();
 }
 
+/** The program behind "docker build" asks on the line of its warning. */
+function questionOf(commandPath: string, isAll: boolean): string {
+  return commandPath === BUILDER_PRUNE
+    ? `WARNING! This will remove all ${isAll ? '' : 'dangling '}build cache. ${QUESTION}`
+    : QUESTION;
+}
+
 function warningOf(commandPath: string, isAll: boolean, hasVolumes: boolean): string[] {
   switch (commandPath) {
     case 'docker container prune':
@@ -54,6 +58,8 @@ function warningOf(commandPath: string, isAll: boolean, hasVolumes: boolean): st
           ? 'WARNING! This will remove all images without at least one container associated to them.'
           : 'WARNING! This will remove all dangling images.',
       ];
+    case BUILDER_PRUNE:
+      return [];
     default:
       return systemWarning(isAll, hasVolumes);
   }

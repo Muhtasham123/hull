@@ -77,9 +77,9 @@ export class FileChanges {
 
   /**
    * False where the simulator cannot show what the real computer would do: in a
-   * directory it knows only in part, where the user may not write, which the real
-   * program refuses with a message that was not recorded, and on the files Docker
-   * itself writes into a container.
+   * directory it knows only in part, where the user may not write, and on the files
+   * Docker itself writes into a container. Ask "isForbidden" first where the message of
+   * the real program is known.
    */
   canChange(path: string): boolean {
     const parentPath = parentDirectory(path);
@@ -87,6 +87,30 @@ export class FileChanges {
     const isKnownPlace = this.context.files.kind !== 'host' || knowsAllOf(this.view, parentPath);
     const isWritable = parent === null || hasAccess(parent, this.context.user, 'write');
     return isKnownPlace && isWritable && !isDockerWritten(path, this.context);
+  }
+
+  /**
+   * True when the user may not add, replace or remove this path in its folder. The messages
+   * of each program are in docs/real-output/25-run-in-a-build.md. Only known for containers:
+   * on the student's own computer, a folder outside the home folder is known only in part.
+   */
+  isForbidden(path: string): boolean {
+    const parent = this.find(parentDirectory(path));
+    return (
+      this.context.files.kind === 'container' &&
+      parent?.kind === 'directory' &&
+      !hasAccess(parent, this.context.user, 'write')
+    );
+  }
+
+  /** True when the user may not change what is in this file. */
+  isReadOnly(path: string): boolean {
+    const entry = this.find(path);
+    return (
+      this.context.files.kind === 'container' &&
+      entry !== null &&
+      !hasAccess(entry, this.context.user, 'write')
+    );
   }
 
   /** Writes an entry. Its directory changes too, as in a real file system. */

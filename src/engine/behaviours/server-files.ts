@@ -1,4 +1,4 @@
-import { findCatalogueImageById } from '../catalogue/catalogue';
+import { findBaseImage } from '../catalogue/catalogue';
 import { containerFileView, findEntry } from '../files/file-view';
 import { parentDirectory } from '../files/paths';
 import type { MachineEvent } from '../types/events';
@@ -36,8 +36,27 @@ export function findSiteFileState(container: Container, image: Image): SiteFileS
   if (entry.content?.includes(IPV6_LISTEN_LINE.trim()) === true) {
     return 'has-ipv6';
   }
-  const stock = findCatalogueImageById(image.id)?.files[NGINX_CONFIG];
-  return stock?.kind === 'file' && stock.content === entry.content ? 'stock' : 'changed';
+  return entry.content === stockSiteText(image) ? 'stock' : 'changed';
+}
+
+/** True when default.conf is as the image brought it, with or without the line for IPv6. */
+export function isStockSiteFile(container: Container, image: Image): boolean {
+  const entry = findEntry(containerFileView(container), NGINX_CONFIG);
+  const stock = stockSiteText(image);
+  return (
+    entry?.kind === 'file' &&
+    stock !== null &&
+    (entry.content === stock || entry.content === addIpv6Line(stock))
+  );
+}
+
+function stockSiteText(image: Image): string | null {
+  const stock = findBaseImage(image)?.files[NGINX_CONFIG];
+  return stock?.kind === 'file' ? stock.content : null;
+}
+
+function addIpv6Line(siteText: string): string {
+  return siteText.replace(IPV4_LISTEN_LINE, IPV4_LISTEN_LINE + IPV6_LISTEN_LINE);
 }
 
 /**
@@ -128,7 +147,7 @@ function nginxStartFiles(container: Container, image: Image, logs: LogLine[]): F
   const config = findEntry(containerFileView(container), NGINX_CONFIG);
   const state = findSiteFileState(container, image);
   if (config?.kind === 'file' && config.content !== null && state === 'stock') {
-    const content = config.content.replace(IPV4_LISTEN_LINE, IPV4_LISTEN_LINE + IPV6_LISTEN_LINE);
+    const content = addIpv6Line(config.content);
     files[NGINX_CONFIG] = { ...config, content, sizeBytes: content.length, modifiedAtMs: startMs };
     files[parentDirectory(NGINX_CONFIG)] = rootDirectory(startMs);
   } else if (config?.kind === 'file' && state === 'has-ipv6') {
@@ -161,7 +180,7 @@ function nginxStartFiles(container: Container, image: Image, logs: LogLine[]): F
 function postgresStartFiles(image: Image, logs: LogLine[]): FileTree {
   const listening = logs.filter((line) => line.text.includes('listening on Unix socket')).at(-1);
   const atMs = listening?.atMs ?? logs[0]?.atMs ?? 0;
-  const isAlpine = findCatalogueImageById(image.id)?.tag.includes('alpine') === true;
+  const isAlpine = findBaseImage(image)?.tag.includes('alpine') === true;
   const dataFolder = isAlpine ? '/var/lib/postgresql/data' : '/var/lib/postgresql/19/docker';
   const socketFolder = isAlpine ? '/run/postgresql' : '/var/run/postgresql';
   const seconds = String(Math.floor(atMs / 1000));

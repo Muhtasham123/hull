@@ -199,7 +199,17 @@ const TABLE: [MachineEvent, string[]][] = [
   [{ type: 'network.removed', networkId: 'n1' }, ['disappear network:n1']],
   [{ type: 'registry.logged-in', host }, ['highlight registry:docker.io accent']],
   [{ type: 'registry.logged-out', host }, ['highlight registry:docker.io accent']],
-  [{ type: 'build-cache.cleared' }, []],
+  [
+    {
+      type: 'container.health-checked',
+      containerId: 'c1',
+      probe: null,
+      failingStreak: 0,
+      nextAtMs: null,
+    },
+    [],
+  ],
+  [{ type: 'build-cache.removed', keys: ['k1'] }, []],
   [{ type: 'session.closed' }, []],
   [{ type: 'host.file-deleted', path: '/a' }, []],
   [{ type: 'container.file-deleted', containerId, path: '/a' }, []],

@@ -1,3 +1,4 @@
+import { needEngineData } from '../../data/engine-data';
 import { findPeer, lookUpName } from '../../behaviours/container-network';
 import type { Peer } from '../../behaviours/container-network';
 import { findListener } from '../../behaviours/listening-ports';
@@ -8,7 +9,6 @@ import type { MachineEvent } from '../../types/events';
 import { readCurlUrl } from '../host/curl';
 import { planShellResult, ShellOutput } from '../shell-output';
 import { toolsOf } from './container-process';
-import { planIputilsPing } from './iputils-ping';
 import type { ProgramContext, ProgramPlan } from './programs';
 
 /*
@@ -28,8 +28,8 @@ const DOCKER_DNS = '127.0.0.11';
 const WGET_AGENT = 'Wget';
 
 export function planPing(words: readonly string[], context: ProgramContext): ProgramPlan {
-  if (toolsOf(context.machine, context.container) === 'gnu') {
-    return planIputilsPing(words, context);
+  if (toolsOf(context.container) === 'gnu') {
+    return needEngineData('network-tools').iputilsPing(words, context);
   }
   const [flag, countText, host] = words;
   const count = Number(countText);
@@ -144,7 +144,7 @@ export function planWget(words: readonly string[], context: ProgramContext): Pro
     return ran(context, output, 1, [], 0);
   }
   const { http, events } = answer;
-  if (http.status !== 200) {
+  if (http.status >= FIRST_ERROR_STATUS) {
     output.error(`wget: server returned error: ${http.headLines[0] ?? ''}`);
     return ran(context, output, 1, events, 0);
   }
@@ -154,6 +154,9 @@ export function planWget(words: readonly string[], context: ProgramContext): Pro
   output.out(http.body);
   return ran(context, output, 0, events, 0);
 }
+
+/** wget would follow a redirect, which the simulator's servers do not send. */
+const FIRST_ERROR_STATUS = 300;
 
 function readWgetWords(words: readonly string[]): { url: string; isQuiet: boolean } | null {
   const flags = words.filter((word) => word.startsWith('-'));
@@ -175,7 +178,7 @@ type ServerAnswer =
   | { kind: 'refused' }
   | { kind: 'unsupported'; what: string };
 
-/** Sends a request to a port of the peer. Only nginx on port 80 answers it. */
+/** Sends a request to a port of the peer. nginx and the student's own web servers answer it. */
 export function askServer(
   context: ProgramContext,
   peer: Extract<Peer, { kind: 'found' }>,
@@ -188,7 +191,9 @@ export function askServer(
   if (image === undefined) {
     return { kind: 'unsupported', what: `a request to ${container.imageReference}` };
   }
-  const listener = findListener(container, image, target.port);
+  const isLocal = target.host === 'localhost' || target.host.startsWith('127.');
+  const comesFrom = isLocal && container.id === context.container.id ? 'inside' : 'outside';
+  const listener = findListener(container, image, target.port, comesFrom);
   if (listener === 'nothing') {
     return { kind: 'refused' };
   }

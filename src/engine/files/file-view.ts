@@ -1,6 +1,6 @@
-import { findCatalogueImageById } from '../catalogue/catalogue';
-import { packageChanges } from '../catalogue/packages/packages';
-import { UBUNTU_24_04 } from '../catalogue/ubuntu';
+import { findBaseImage } from '../catalogue/catalogue';
+import { packageChanges, packagesIn } from '../catalogue/packages/packages';
+import { UBUNTU_24_04 } from '../catalogue/ubuntu-24-04';
 import type { Container, FileEntry, FileTree, Machine } from '../types/machine';
 import { childPath, isSameOrInside, normalisePath, parentDirectory, ROOT_DIRECTORY } from './paths';
 
@@ -14,6 +14,8 @@ export interface FileView {
   layers: readonly FileTree[];
   /** Directories known with everything below them, such as the student's home. */
   knownTrees: readonly string[];
+  /** Directories inside those that hold more than the simulator knows. */
+  unknownTrees?: readonly string[];
   /** Directories whose names are all known, but not what is inside their subdirectories. */
   listedDirectories: readonly string[];
   /** Link counts recorded for the directories of the lowest layer. */
@@ -50,21 +52,25 @@ export function hostFileView(machine: Machine): FileView {
   };
 }
 
-/** The image's files with the container's writable layer on top. */
+/** The image's files, what a build added to them, and the container's writable layer on top. */
 export function containerFileView(container: Container): FileView {
-  const catalogueImage = findCatalogueImageById(container.imageId);
+  const catalogueImage = findBaseImage(container);
   const imageFiles = catalogueImage?.files ?? {};
-  const createdDirectories = Object.keys(container.writableLayer).filter(
-    (path) => container.writableLayer[path]?.kind === 'directory' && imageFiles[path] === undefined,
+  const builtFiles = container.built?.files ?? {};
+  const addedFiles = { ...builtFiles, ...container.writableLayer };
+  const createdDirectories = Object.keys(addedFiles).filter(
+    (path) => addedFiles[path]?.kind === 'directory' && imageFiles[path] === undefined,
   );
   const packages = describePackageFiles(container);
   return {
     layers: [
       withoutPaths(imageFiles, packages.paths),
+      builtFiles,
       dockerWrittenFiles(container),
       container.writableLayer,
     ],
-    knownTrees: createdDirectories,
+    knownTrees: createdDirectories.filter((path) => !isPartlyKnown(addedFiles[path])),
+    unknownTrees: Object.keys(addedFiles).filter((path) => isPartlyKnown(addedFiles[path])),
     listedDirectories: (catalogueImage?.listedDirectories ?? []).filter(
       (directory) =>
         !DIRECTORIES_DOCKER_WRITES_TO.includes(directory) && !packages.folders.has(directory),
@@ -73,12 +79,16 @@ export function containerFileView(container: Container): FileView {
   };
 }
 
+function isPartlyKnown(entry: FileEntry | undefined): boolean {
+  return entry?.kind === 'directory' && entry.unknownBytes !== undefined;
+}
+
 /**
  * The paths an installed package wrote are known, but not their contents and sizes. So the
  * simulator no longer knows these files, nor how the folders that hold them look in a list.
  */
 function describePackageFiles(container: Container): { paths: Set<string>; folders: Set<string> } {
-  const changes = packageChanges(container);
+  const changes = packageChanges(container, packagesIn(container));
   const foldersWithChanges = new Set([...changes.keys()].map(parentDirectory));
   const paths = new Set<string>();
   const folders = new Set<string>();
@@ -162,9 +172,14 @@ export function listNames(view: FileView, directory: string): string[] {
 
 /** True when the simulator knows every file in the directory. */
 export function knowsAllOf(view: FileView, directory: string): boolean {
+  if (view.listedDirectories.includes(directory)) {
+    return true;
+  }
+  const holders = (trees: readonly string[]) =>
+    trees.filter((tree) => isSameOrInside(directory, tree)).map((tree) => tree.length);
+  // A folder made by hand inside an installed package is known again, so the nearest one counts.
   return (
-    view.listedDirectories.includes(directory) ||
-    view.knownTrees.some((known) => isSameOrInside(directory, known))
+    Math.max(0, ...holders(view.knownTrees)) > Math.max(0, ...holders(view.unknownTrees ?? []))
   );
 }
 

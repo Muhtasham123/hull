@@ -34,7 +34,7 @@ interface TopOptions {
 export function planTopProgram(words: readonly string[], context: ProgramContext): ProgramPlan {
   const typed = ['top', ...words];
   const options = readOptions(words);
-  const isGnu = toolsOf(context.machine, context.container) === 'gnu';
+  const isGnu = toolsOf(context.container) === 'gnu';
   const processes = listVisibleProcesses(context, typed);
   const hasTerminal = context.process.terminal !== '?';
   if (isGnu && options?.isBatch === false && !hasTerminal) {
@@ -94,7 +94,7 @@ export function drawTopFrame(
   const process = { pid, parentPid, terminal, isRemembered: false, listBeside: () => [] };
   const context = { machine, container, nowMs, user, process };
   const rows = topScreen(listVisibleProcesses(context, ['top']) ?? [], context, view.frameCount);
-  const isGnu = toolsOf(machine, container) === 'gnu';
+  const isGnu = toolsOf(container) === 'gnu';
   const intervalMs = isGnu ? GNU_INTERVAL_MS : BUSYBOX_INTERVAL_MS;
   return {
     output: [createFrame(rows.map((row) => fitRow(row, terminalColumns, isGnu)))],

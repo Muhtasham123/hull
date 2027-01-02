@@ -1,5 +1,7 @@
 import { formatAge, formatDuration } from '../../../format/age';
+import { shortenId } from '../../../format/id';
 import { shortenWithEllipsis } from '../../../format/table';
+import { lookUpImage } from '../../../state/selectors';
 import type { Container, Machine } from '../../../types/machine';
 
 /*
@@ -10,6 +12,15 @@ import type { Container, Machine } from '../../../types/machine';
 
 /** COMMAND is cut to 20 characters, including the "…". */
 const COMMAND_WIDTH = 20;
+
+/** The name it was started from, or the image's ID once that name is gone or moved. */
+export function imageCell(container: Container, machine: Machine, isTruncated: boolean): string {
+  const named = lookUpImage(machine, container.imageReference);
+  if (named.kind === 'found' && named.value.id === container.imageId) {
+    return container.imageReference;
+  }
+  return isTruncated ? shortenId(container.imageId) : container.imageId;
+}
 
 /** The command line, with a word that holds spaces in single quotes: sh -c 'exit 3'. */
 export function commandLine(container: Container): string {
@@ -26,7 +37,7 @@ export function statusText(container: Container, nowMs: number): string {
     case 'created':
       return 'Created';
     case 'running':
-      return `Up ${formatDuration(nowMs - (container.startedAtMs ?? nowMs))}`;
+      return `Up ${formatDuration(nowMs - (container.startedAtMs ?? nowMs))}${healthText(container)}`;
     case 'paused':
       return `Up ${formatDuration(nowMs - (container.startedAtMs ?? nowMs))} (Paused)`;
     case 'restarting':
@@ -35,6 +46,19 @@ export function statusText(container: Container, nowMs: number): string {
       return `Exited ${describeExit(container, nowMs)}`;
     case 'dead':
       return 'Dead';
+  }
+}
+
+/** " (healthy)", and nothing for a container without a health check. */
+function healthText({ health }: Container): string {
+  switch (health) {
+    case 'none':
+      return '';
+    case 'starting':
+      return ' (health: starting)';
+    case 'healthy':
+    case 'unhealthy':
+      return ` (${health})`;
   }
 }
 

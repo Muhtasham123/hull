@@ -1,7 +1,7 @@
-import { findCatalogueImageById } from '../catalogue/catalogue';
+import { findBaseImage } from '../catalogue/catalogue';
 import type { FileTarget } from '../types/command';
 import type { MachineEvent } from '../types/events';
-import type { FileEntry, Machine } from '../types/machine';
+import type { Container, FileEntry, Machine } from '../types/machine';
 import { containerFileView, hostFileView, type FileView } from './file-view';
 import { isSameOrInside } from './paths';
 
@@ -50,7 +50,7 @@ export function deleteFileEvents(
       path: removedPath,
     }),
   );
-  if (imageHasPathAtOrBelow(container.imageId, path)) {
+  if (imageHasPathAtOrBelow(container, path)) {
     events.push(writeFileEvent(target, path, { kind: 'deleted' }));
   }
   return events;
@@ -60,7 +60,7 @@ function pathsAtOrBelow(paths: readonly string[], directory: string): string[] {
   return paths.filter((path) => isSameOrInside(path, directory));
 }
 
-function imageHasPathAtOrBelow(imageId: string, path: string): boolean {
-  const imageFiles = findCatalogueImageById(imageId)?.files ?? {};
+function imageHasPathAtOrBelow(container: Container, path: string): boolean {
+  const imageFiles = { ...findBaseImage(container)?.files, ...container.built?.files };
   return Object.keys(imageFiles).some((imagePath) => isSameOrInside(imagePath, path));
 }

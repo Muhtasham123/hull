@@ -1,5 +1,5 @@
 import { z } from 'astro/zod';
-import type { Machine } from '@/engine';
+import type { Image, Machine } from '@/engine';
 
 /*
  * The shape of a machine that was saved in the browser. TypeScript compares it with the
@@ -12,13 +12,21 @@ const owned = { owner: z.string(), group: z.string(), modifiedAtMs: z.number() }
 const fileTree = z.record(
   z.string(),
   z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('directory'), mode: z.string(), ...owned }),
+    z.object({
+      kind: z.literal('directory'),
+      mode: z.string(),
+      ...owned,
+      unknownBytes: z.number().optional(),
+    }),
     z.object({
       kind: z.literal('file'),
       mode: z.string(),
       ...owned,
       content: z.string().nullable(),
       sizeBytes: z.number(),
+      prints: z.array(z.string()).optional(),
+      // An image holds files again, so this part is read only when it is needed.
+      savedImages: z.lazy((): z.ZodType<Image[]> => z.array(image)).optional(),
     }),
     z.object({ kind: z.literal('symlink'), ...owned, target: z.string() }),
     z.object({ kind: z.literal('deleted') }),
@@ -33,6 +41,21 @@ const layer = z.object({
   isMetadataOnly: z.boolean(),
   createdAtMs: z.number(),
   comment: z.string(),
+});
+
+const packages = z.object({
+  hasLists: z.boolean(),
+  installed: z.array(z.enum(['curl', 'iputils-ping'])),
+});
+
+const builtFiles = { baseImageId: z.string(), files: fileTree, packages };
+
+const healthcheck = z.object({
+  test: z.array(z.string()),
+  intervalMs: z.number(),
+  timeoutMs: z.number(),
+  retries: z.number(),
+  startPeriodMs: z.number(),
 });
 
 const image = z.object({
@@ -51,15 +74,7 @@ const image = z.object({
     exposedPorts: z.array(z.string()),
     volumePaths: z.array(z.string()),
     labels: texts,
-    healthcheck: z
-      .object({
-        test: z.array(z.string()),
-        intervalMs: z.number(),
-        timeoutMs: z.number(),
-        retries: z.number(),
-        startPeriodMs: z.number(),
-      })
-      .nullable(),
+    healthcheck: healthcheck.nullable(),
   }),
   behaviourId: z.enum([
     'one-shot',
@@ -72,6 +87,19 @@ const image = z.object({
     'crash-on-start',
   ]),
   reusedLayerDigests: z.array(z.string()),
+  built: z
+    .object({
+      ...builtFiles,
+      stopSignal: z.string(),
+      shell: z.array(z.string()),
+      manifestDigest: z.string(),
+      attestationDigest: z.string(),
+      commit: z
+        .object({ author: z.string(), message: z.string(), parentId: z.string() })
+        .nullable(),
+    })
+    .nullable(),
+  loadedAs: z.string().optional(),
 });
 
 const mount = z.discriminatedUnion('kind', [
@@ -113,9 +141,23 @@ const container = z.object({
   imageId: z.string(),
   imageReference: z.string(),
   command: z.array(z.string()),
+  entrypoint: z.array(z.string()),
   hostname: z.string(),
   status: z.enum(['created', 'running', 'paused', 'restarting', 'exited', 'dead']),
   health: z.enum(['none', 'starting', 'healthy', 'unhealthy']),
+  healthChecks: z.object({
+    failingStreak: z.number(),
+    log: z.array(
+      z.object({
+        startMs: z.number(),
+        endMs: z.number(),
+        exitCode: z.number(),
+        output: z.string(),
+      }),
+    ),
+    nextAtMs: z.number().nullable(),
+  }),
+  healthcheck: healthcheck.nullable(),
   exitCode: z.number().nullable(),
   startError: z.string(),
   createdAtMs: z.number(),
@@ -126,6 +168,17 @@ const container = z.object({
     .object({ atMs: z.number(), exitCode: z.number(), isOutOfMemory: z.boolean().optional() })
     .nullable(),
   nextRoundAtMs: z.number().nullable(),
+  server: z
+    .object({
+      program: z.enum(['node', 'python']),
+      source: z.string(),
+      path: z.string(),
+      port: z.number(),
+      isOnlyLocal: z.boolean(),
+      env: texts,
+      packages: z.array(z.string()),
+    })
+    .nullable(),
   env: texts,
   workingDir: z.string(),
   user: z.string(),
@@ -161,10 +214,8 @@ const container = z.object({
   hasTty: z.boolean(),
   publishesAllPorts: z.boolean(),
   labels: texts,
-  packages: z.object({
-    hasLists: z.boolean(),
-    installed: z.array(z.enum(['curl', 'iputils-ping'])),
-  }),
+  packages,
+  built: z.object(builtFiles).nullable(),
   writableLayer: fileTree,
   logs: z.array(
     z.object({ atMs: z.number(), stream: z.enum(['stdout', 'stderr']), text: z.string() }),
@@ -208,6 +259,21 @@ const containerSession = z.object({
   previousDirectory: z.string().nullable(),
 });
 
+const buildCacheEntry = z.object({
+  key: z.string(),
+  id: z.string(),
+  kind: z.enum(['step', 'base', 'source']),
+  description: z.string(),
+  layer: layer.nullable(),
+  files: fileTree,
+  packages,
+  sizeBytes: z.number(),
+  isExported: z.boolean(),
+  createdAtMs: z.number(),
+  lastUsedAtMs: z.number(),
+  usageCount: z.number(),
+});
+
 export const machineSchema: z.ZodType<Machine> = z.object({
   seed: z.string(),
   eventCount: z.number(),
@@ -218,7 +284,7 @@ export const machineSchema: z.ZodType<Machine> = z.object({
     z.string(),
     z.object({ name: z.string(), createdAtMs: z.number(), files: fileTree, labels: texts }),
   ),
-  buildCache: z.record(z.string(), z.object({ key: z.string(), layer, lastUsedAtMs: z.number() })),
+  buildCache: z.record(z.string(), buildCacheEntry),
   registries: z.record(
     z.string(),
     z.object({

@@ -1,8 +1,10 @@
-import { findCatalogueImageById } from '../catalogue/catalogue';
+import { findBaseImage } from '../catalogue/catalogue';
 import { mainProcessPid } from '../state/process-ids';
 import type { Container, Image, Machine, StartedProgram } from '../types/machine';
 import { NGINX_WORKER_PIDS, runsDefaultCommand } from './main-process';
+import { mainWordsOf } from './main-words';
 import { listPostgresHelpers } from './postgres';
+import { findUser } from './users';
 
 /*
  * The processes that run in a container, for "docker top" and for "ps" and "top" inside it. A server image
@@ -80,7 +82,7 @@ export function listProcesses(
     if (!isRunningAt(program, nowMs)) {
       continue;
     }
-    const uid = readUid(program.user, image);
+    const uid = readUid(program.user, container);
     if (uid === null) {
       return { kind: 'unknown-user', user: program.user };
     }
@@ -152,12 +154,11 @@ function listMainProcesses(container: Container, image: Image): ProcessList {
     }
   }
   const user = container.user === '' ? image.config.user : container.user;
-  const uid = readUid(user, image);
+  const uid = readUid(user, container);
   if (uid === null) {
     return { kind: 'unknown-user', user };
   }
-  const words = container.command.slice(image.config.entrypoint.length);
-  const command = (words.length > 0 ? words : container.command).join(' ');
+  const command = mainWordsOf(container).join(' ');
   return { kind: 'listed', processes: [mainRunProcess(container, 1, uid, command)] };
 }
 
@@ -197,7 +198,7 @@ function listServerProcesses(container: Container, image: Image): ContainerProce
 }
 
 function listPostgresProcesses(container: Container, image: Image): ContainerProcess[] {
-  const isAlpine = findCatalogueImageById(image.id)?.tag.includes('alpine') === true;
+  const isAlpine = findBaseImage(image)?.tag.includes('alpine') === true;
   const uid = isAlpine ? POSTGRES_ALPINE_UID : POSTGRES_DEBIAN_UID;
   return [
     mainRunProcess(container, 1, uid, 'postgres'),
@@ -207,29 +208,9 @@ function listPostgresProcesses(container: Container, image: Image): ContainerPro
   ];
 }
 
-/** A user name or number, read from the image's /etc/passwd as the kernel would. */
-export function readUid(user: string, image: Image): number | null {
-  const [name = ''] = user.split(':');
-  if (name === '' || name === 'root') {
-    return 0;
-  }
-  if (/^\d+$/.test(name)) {
-    return Number(name);
-  }
-  const passwd = findCatalogueImageById(image.id)?.files['/etc/passwd'];
-  const content = passwd?.kind === 'file' ? (passwd.content ?? '') : '';
-  return findUidIn(content, name);
-}
-
-/** The user ID of a name in the text of an /etc/passwd file, or null. */
-export function findUidIn(passwd: string, name: string): number | null {
-  for (const line of passwd.split('\n')) {
-    const [entryName, , uidText] = line.split(':');
-    if (entryName === name && uidText !== undefined && /^\d+$/.test(uidText)) {
-      return Number(uidText);
-    }
-  }
-  return null;
+/** A user name or number, read from the container's /etc/passwd as Docker does. */
+function readUid(user: string, container: Container): number | null {
+  return findUser(container, user)?.uid ?? null;
 }
 
 /** The name of a user ID in the text of an /etc/passwd file, or null. */

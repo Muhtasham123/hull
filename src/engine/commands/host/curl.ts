@@ -183,7 +183,7 @@ function planRequest(
   ) {
     return planUnsupported(machine, typed);
   }
-  const listener = findListener(holder, image, port.containerPort);
+  const listener = findListener(holder, image, port.containerPort, 'outside');
   if (listener === 'nothing') {
     return finish(context, options, refusedInside(holder, port));
   }
@@ -209,7 +209,7 @@ function planRequest(
     output,
     exitCode: 0,
     title: `${request.method} ${request.path}`,
-    narration: `The request goes to port ${String(target.port)} on this computer. Docker forwards it to port ${String(HTTP_PORT)} of ${holder.name}, and nginx answers.`,
+    narration: `The request goes to port ${String(target.port)} on this computer. Docker forwards it to port ${String(port.containerPort)} of ${holder.name}, and ${serverNameOf(holder)} answers.`,
     events: [
       {
         type: 'trace.packet',
@@ -223,7 +223,7 @@ function planRequest(
         type: 'trace.packet',
         from: { kind: 'container', containerId: holder.id },
         to: { kind: 'host' },
-        label: answer.headLines[0]?.replace('HTTP/1.1 ', '') ?? '',
+        label: answer.headLines[0]?.replace(/^HTTP\/1\.[01] /, '') ?? '',
         isDelivered: true,
         throughPort: target.port,
       },
@@ -231,6 +231,10 @@ function planRequest(
       { type: 'container.logged', containerId: holder.id, lines: answer.logs },
     ],
   });
+}
+
+function serverNameOf({ server }: Container): string {
+  return server === null ? 'nginx' : 'the program there';
 }
 
 /**
@@ -246,7 +250,11 @@ function refusedInside(holder: Container, port: PublishedPort) {
   return {
     error: 'curl: (56) Recv failure: Connection reset by peer',
     exitCode: 56,
-    narration: `Docker forwards the request to port ${inside} of ${holder.name}, but no program waits there.`,
+    narration: `Docker forwards the request to port ${inside} of ${holder.name}, but ${
+      holder.server?.port === port.containerPort
+        ? 'the program there takes requests only from inside its own container (127.0.0.1)'
+        : 'no program waits there'
+    }.`,
     events: [
       { ...packet, from: host, to: container, label: `port ${String(port.hostPort)}` },
       { ...packet, from: container, to: host, label: 'refused' },

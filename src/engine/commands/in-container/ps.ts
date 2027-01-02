@@ -50,7 +50,7 @@ function listLines(
   processes: readonly VisibleProcess[],
   context: ProgramContext,
 ): string[] | null {
-  return toolsOf(context.machine, context.container) === 'busybox'
+  return toolsOf(context.container) === 'busybox'
     ? busyBoxLines(words, processes, context)
     : gnuLines(words, processes, context);
 }

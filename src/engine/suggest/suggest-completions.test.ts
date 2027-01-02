@@ -34,14 +34,17 @@ describe('suggestCompletions', () => {
       sharedStart: 'image',
     });
     expect(candidatesFor(session, 'docker image ')).toEqual([
+      'build',
       'history',
       'inspect',
       'list',
+      'load',
       'ls',
       'prune',
       'pull',
       'remove',
       'rm',
+      'save',
       'tag',
     ]);
     expect(candidatesFor(session, 'docker container st')).toEqual(['start', 'stats', 'stop']);
@@ -69,6 +72,28 @@ describe('suggestCompletions', () => {
     expect(candidatesFor(session, 'docker pull redi')).toEqual(
       expect.arrayContaining(['redis', 'redis:alpine']),
     );
+  });
+
+  it('helps to type a build: folders, the Dockerfile and the options', () => {
+    const session = hostWithNginx();
+
+    expect(candidatesFor(session, 'docker bui')).toEqual(['build', 'builder', 'buildx']);
+    expect(candidatesFor(session, 'docker builder ')).toEqual(['build', 'prune']);
+    expect(candidatesFor(session, 'docker build -t app ')).toEqual(['notes/']);
+    expect(candidatesFor(session, 'docker build -t app -f notes/')).toEqual(['notes/todo.txt']);
+    expect(candidatesFor(session, 'docker build --no')).toEqual(['--no-cache']);
+    expect(candidatesFor(session, 'docker build -t ')).toEqual([]);
+  });
+
+  it('offers containers to commit, images to save and files to load', () => {
+    const session = hostWithNginx();
+
+    expect(candidatesFor(session, 'docker commit -m note ')).toEqual(['web']);
+    expect(candidatesFor(session, 'docker commit web ')).toEqual([]);
+    expect(candidatesFor(session, 'docker save -o notes/')).toEqual(['notes/todo.txt']);
+    expect(candidatesFor(session, 'docker save -o all.tar ')).toEqual(['nginx:alpine']);
+    expect(candidatesFor(session, 'docker load --input notes/')).toEqual(['notes/todo.txt']);
+    expect(candidatesFor(session, 'docker run --env-file notes/')).toEqual(['notes/todo.txt']);
   });
 
   it('offers nothing where a value or a command for the container goes', () => {

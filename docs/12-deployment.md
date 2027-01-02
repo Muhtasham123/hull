@@ -2,6 +2,8 @@
 
 How the site gets online for free and stays healthy.
 
+**When.** The site goes online only after all phases of [13-build-plan.md](13-build-plan.md) are finished. Until then nothing in sections 2 and 5 that needs Cloudflare is done. The automatic checks in section 4 run from the start.
+
 ## 1. Where it runs
 
 **Cloudflare Pages, free plan.** The build produces a folder of files, `dist/`, and Cloudflare serves it. There is no server of ours, no database and no secret key in the site.
@@ -12,7 +14,7 @@ Cloudflare also offers static hosting through [Workers static assets](https://de
 
 **No lock-in.** `dist/` works on any static host, such as GitHub Pages or Netlify. Only `_headers` is specific.
 
-## 2. Set up once
+## 2. Set up once, after the last phase
 
 1. Put the project in a GitHub repository, as described in [15-git-workflow.md](15-git-workflow.md).
 2. In the Cloudflare dashboard, create a Pages project and connect the repository.
@@ -127,9 +129,11 @@ Then require `verify` and `browser-tests` before merging to `main`: [15-git-work
 2. Run the checks by hand in [11-testing.md](11-testing.md).
 3. Raise the version in `package.json` and add a line to `CHANGELOG.md`.
 4. Tag it and push the tag: [15-git-workflow.md](15-git-workflow.md), section 10.
-5. Open the live site and run one lesson from start to finish.
+5. From version 1.0 on: open the live site and run one lesson from start to finish. Earlier versions are tags only, so open the site on your own computer instead.
 
-**If something is broken**, open the project in the Cloudflare dashboard and roll back to the previous deployment. Fix it calmly afterwards.
+**If something is broken on the live site**, open the project in the Cloudflare dashboard and roll back to the previous deployment. Fix it calmly afterwards.
+
+Only version 1.0 and later ones are online:
 
 | Version | Contains |
 |---|---|

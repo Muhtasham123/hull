@@ -124,12 +124,11 @@ function viewLines(
   parsed: ParsedCommand,
   context: CommandContext,
 ): Lines {
-  const result = formatImageView(rows, context.machine, {
+  return formatImageView(rows, context.machine, {
     isTerminal: context.isTerminal,
     terminalColumns: context.terminalColumns,
     isTree: parsed.options['tree'] === true,
   });
-  return result.kind === 'lines' ? result.lines : null;
 }
 
 function tableLines(

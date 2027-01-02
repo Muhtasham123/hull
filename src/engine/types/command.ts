@@ -14,6 +14,8 @@ export interface OptionDefinition {
   kind: 'flag' | 'text' | 'number' | 'list' | 'key-value' | 'size' | 'decimal' | 'filter';
   /** Shown in help, such as "string" or "list". */
   valueLabel?: string;
+  /** Set when the value is a file on the student's computer, so that Tab offers those. */
+  completes?: 'files';
   description: string;
 }
 
@@ -22,6 +24,8 @@ export interface CommandDefinition {
   path: readonly string[];
   /** Other paths that run the same command. */
   aliases?: readonly (readonly string[])[];
+  /** True for "docker build", whose messages say "docker buildx build" whatever was typed. */
+  printsMainPath?: true;
   summary: string;
   usage: string;
   options: readonly OptionDefinition[];
@@ -30,10 +34,11 @@ export interface CommandDefinition {
   /** True for "docker run", "docker create" and "docker exec": options end at the first argument. */
   stopsAtFirstArgument?: boolean;
   /**
-   * What Tab offers for the arguments: container names, local images, or the images of
-   * the simulated registry. Only the first argument when the command takes a fixed number.
+   * What Tab offers for the arguments: container names, local images, the images of the
+   * simulated registry, or folders. Only the first argument when the command takes a fixed
+   * number.
    */
-  completes?: 'containers' | 'images' | 'catalogue';
+  completes?: 'containers' | 'images' | 'catalogue' | 'directories';
   plan: (input: ParsedCommand, context: CommandContext) => CommandPlan;
 }
 

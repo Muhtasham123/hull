@@ -75,6 +75,29 @@ describe('docker pull', () => {
     expectRecorded(new DockerSession(), recording(IMAGES, command));
   });
 
+  it.each([
+    ['postgres:16', 'of postgres it has these tags: latest, 17-alpine.'],
+    ['postgres:16.4-alpine', 'of postgres it has these tags: latest, 17-alpine.'],
+    ['alpine:3', 'of alpine it has these tags: latest, 3.24.'],
+    ['nginx:1.27-alpine', 'of nginx it has these tags: latest, alpine.'],
+    ['mysql:latest', 'it has these images: alpine, busybox, '],
+  ])('does not deny that the real image %s exists', (name, hint) => {
+    for (const command of [`docker pull ${name}`, `docker run ${name}`]) {
+      const result = new DockerSession().run(command);
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr[0]).toBe(`This simulator does not have the image \`${name}\`.`);
+      expect(result.stderr[1]).toContain(`hint: ${hint}`);
+    }
+  });
+
+  it.each(['alpine:3.42', 'nginx:1.99', 'postgres:sixteen', 'alpne', 'me/postgres:16'])(
+    "keeps Docker's error for %s, which does not exist",
+    (name) => {
+      const result = new DockerSession().run(`docker pull ${name}`);
+      expect(result.stderr[0]).toMatch(/^Error response from daemon: .*(not found|docker login')$/);
+    },
+  );
+
   it('stores the image with its tag after the last step', () => {
     const session = new DockerSession();
     session.run('docker pull hello-world');

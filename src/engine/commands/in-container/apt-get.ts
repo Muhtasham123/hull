@@ -1,6 +1,6 @@
 import { DEBCONF_MARK } from '../../catalogue/packages/package-image';
 import type { AptImage, AptInstall, AptInstallName } from '../../catalogue/packages/package-image';
-import { aptImageOf, hasInstalled } from '../../catalogue/packages/packages';
+import { aptImageOf, hasInstalled, packagesIn } from '../../catalogue/packages/packages';
 import type { Container, SimulatedPackage } from '../../types/machine';
 import { ShellOutput } from '../shell-output';
 import { containerLacks } from '../../behaviours/program-presence';
@@ -100,7 +100,7 @@ function planInstall(
   const head = ['Reading package lists', 'Building dependency tree', 'Reading state information'];
   const output = outputOf(head.map((text) => progressLine(text, context)));
   const readStep: PackageStep = { title: 'Read the package lists', output, durationMs: READ_MS };
-  if (wanted.length > 0 && !container.packages.hasLists) {
+  if (wanted.length > 0 && !packagesIn(container).hasLists) {
     for (const name of wanted) {
       output.error(`E: Unable to locate package ${name}`);
     }

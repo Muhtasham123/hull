@@ -1,4 +1,4 @@
-import { UBUNTU_24_04 } from '../catalogue/ubuntu';
+import { UBUNTU_24_04 } from '../catalogue/ubuntu-24-04';
 import type { FileEntry, FileTree } from '../types/machine';
 
 const HOME = '/home/student';

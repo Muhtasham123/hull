@@ -1,6 +1,5 @@
-import { drawStatsFrame } from '../commands/docker/container/stats';
 import { logLineToOutput } from '../commands/docker/container/logs';
-import { drawTopFrame } from '../commands/in-container/top';
+import { needEngineData } from '../data/engine-data';
 import type { MachineEvent } from '../types/events';
 import type { LogLine, Machine } from '../types/machine';
 import type {
@@ -38,6 +37,7 @@ export interface PassedTime {
 export function planWhileAttached(attachment: Attachment, passed: PassedTime): CommandPlan | null {
   switch (attachment.kind) {
     case 'question':
+    case 'build':
       return null;
     case 'foreground-container':
       return planForeground(attachment, passed);
@@ -115,6 +115,8 @@ function planNextFrame(view: LiveView, passed: PassedTime): CommandPlan | null {
   if (passed.nowMs < view.nextFrameAtMs) {
     return null;
   }
+  // The command that opened the view has loaded this.
+  const { drawTopFrame, drawStatsFrame } = needEngineData('live-screens');
   const frame = view.program === 'top' ? drawTopFrame(view, passed) : drawStatsFrame(view, passed);
   return goOnWith(passed.machine, frame.output, frame.view);
 }

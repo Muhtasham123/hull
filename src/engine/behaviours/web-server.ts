@@ -1,3 +1,4 @@
+import { needEngineData } from '../data/engine-data';
 import { containerFileView, lookUp } from '../files/file-view';
 import type { Container, Image, LogLine } from '../types/machine';
 import { formatNginxTime, NGINX_WORKER_PIDS, runsDefaultCommand } from './main-process';
@@ -43,6 +44,12 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 /** The answer of the container's main process, or why the simulator cannot give it. */
 export function answerRequest(container: Container, image: Image, request: HttpRequest): Answer {
+  return container.server === null
+    ? answerAsNginx(container, image, request)
+    : needEngineData('app-programs').answer(container, container.server, request);
+}
+
+function answerAsNginx(container: Container, image: Image, request: HttpRequest): Answer {
   if (image.behaviourId !== 'web-server' || !runsDefaultCommand(container, image)) {
     return { kind: 'unsupported', what: `an HTTP request to ${container.imageReference}` };
   }

@@ -1,11 +1,13 @@
 import { createLine, PlanBuilder } from '../../plan/plan-builder';
 import type { Machine } from '../../types/machine';
 import type { CommandPlan } from '../../types/plan';
-import { DOCKER_HELP_TEXTS } from './help-texts';
+import { needEngineData } from '../../data/engine-data';
+import { ROOT_HELP_TEXT } from './root-help-text';
 
 /*
  * Reads the recorded help texts: what "--help" prints, which commands a group has, and
- * which flags a command takes. The texts themselves are in help-texts.ts.
+ * which flags a command takes. The texts themselves are in
+ * src/engine/data/help-texts.data.ts, which is loaded when a command needs one.
  */
 
 const USAGE_PREFIX = 'Usage:  ';
@@ -19,7 +21,12 @@ export const DEPRECATED_HELP_SHORTHAND = 'Flag shorthand -h has been deprecated,
  */
 export function findHelpText(recordedPaths: readonly string[], commandPath: string): string | null {
   for (const recordedPath of recordedPaths) {
-    const text = DOCKER_HELP_TEXTS[recordedPath];
+    const builderHelp = findBuilderHelp(recordedPath);
+    if (builderHelp !== null) {
+      return builderHelp;
+    }
+    const text =
+      recordedPath === 'docker' ? ROOT_HELP_TEXT : needEngineData('help-texts')[recordedPath];
     if (text !== undefined && text.startsWith(USAGE_PREFIX)) {
       const usage = text.slice(USAGE_PREFIX.length);
       return USAGE_PREFIX + renameUsage(usage, recordedPath, commandPath);
@@ -28,13 +35,31 @@ export function findHelpText(recordedPaths: readonly string[], commandPath: stri
   return null;
 }
 
+/** What these print is the help of "docker buildx", where one more default is named. */
+const BUILDX_PATHS: Readonly<Record<string, string>> = {
+  'docker build': 'docker buildx build',
+  'docker image build': 'docker buildx build',
+  'docker builder': 'docker buildx',
+  'docker builder build': 'docker buildx build',
+  'docker builder prune': 'docker buildx prune',
+};
+const BUILDER_OPTION = 'Override the configured builder instance';
+
+function findBuilderHelp(path: string): string | null {
+  const buildxPath = BUILDX_PATHS[path];
+  const text = buildxPath === undefined ? undefined : needEngineData('help-texts')[buildxPath];
+  return text?.replace(BUILDER_OPTION, `${BUILDER_OPTION} (default "default")`) ?? null;
+}
+
 /**
  * Puts another command path at the start of a usage text:
  * "docker container ls [OPTIONS]" becomes "docker ps [OPTIONS]".
  * Only the start changes; a second usage line keeps its own words, as in Docker.
  */
 export function renameUsage(usage: string, fromPath: string, toPath: string): string {
-  const startsWithPath = usage === fromPath || usage.startsWith(`${fromPath} `);
+  const hasPath = usage.startsWith(fromPath);
+  const startsWithPath =
+    usage === fromPath || (hasPath && /^[ \n]/.test(usage.slice(fromPath.length)));
   if (!startsWithPath) {
     throw new Error(`The usage "${usage}" does not start with "${fromPath}".`);
   }

@@ -72,7 +72,8 @@ export function ObjectList({ graph, selectedId, onSelect }: ObjectListProps) {
 }
 
 export function describeNode(node: SceneNode): string {
-  const parts = [`${KIND_NAMES[node.kind]} ${node.label}`, node.status, node.detail];
+  const owner = node.ownerName === null ? '' : ` of ${node.ownerName}`;
+  const parts = [`${KIND_NAMES[node.kind]} ${node.label}${owner}`, node.status, node.detail];
   return parts.filter((part) => part !== null).join(', ');
 }
 

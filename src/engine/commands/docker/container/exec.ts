@@ -5,17 +5,14 @@ import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../
 import type { Container, ContainerSession } from '../../../types/machine';
 import type { CommandPlan, OutputLine } from '../../../types/plan';
 import { hasBash } from '../../in-container/container-process';
-import {
-  describePathProblem,
-  exitCodeOfProblem,
-  findPathProblem,
-} from '../../in-container/program-path';
+import { exitCodeOfProblem, findPathProblem } from '../../in-container/program-path';
 import type { PathProblem } from '../../in-container/program-path';
 import { isInteractiveShell, planAsNewProcess } from '../../in-container/programs';
 import type { ProgramPlan } from '../../in-container/programs';
 import { planUnsupported } from '../errors';
 import { readEnvironmentList } from './container-options';
 import { requireImage } from './container-lifecycle';
+import { describeExecFailure, IDS_USED_BY_EXEC } from './exec-failure';
 import { isRestartingMessage, noSuchContainer } from './each-container';
 
 /*
@@ -46,8 +43,6 @@ export const execCommand: CommandDefinition = {
 /** A command longer than this would hold the prompt for longer than a lesson should. */
 const LONGEST_FOREGROUND_MS = 8000;
 const NOT_FOUND_EXIT_CODE = 127;
-/** Docker's own work for an exec uses about this many process IDs after the program's. */
-const IDS_USED_BY_EXEC = 5;
 
 interface ExecRequest {
   words: readonly string[];
@@ -163,7 +158,7 @@ function planOpenShell(
     return failBadPath(builder, path, problem);
   }
   const program = path.split('/').pop();
-  if (program === 'bash' && !hasBash(builder.machine, container)) {
+  if (program === 'bash' && !hasBash(container)) {
     return path.includes('/')
       ? failBadPath(builder, path, 'no-such-file')
       : failNotFound(builder, 'bash');
@@ -280,15 +275,12 @@ function addRunStep(
 }
 
 function failNotFound(builder: PlanBuilder, program: string): CommandPlan {
-  return builder.fail(
-    `OCI runtime exec failed: exec failed: unable to start container process: exec: "${program}": executable file not found in $PATH`,
-    NOT_FOUND_EXIT_CODE,
-  );
+  return builder.fail(describeExecFailure({ kind: 'not-found', program }), NOT_FOUND_EXIT_CODE);
 }
 
 function failBadPath(builder: PlanBuilder, path: string, problem: PathProblem): CommandPlan {
   return builder.fail(
-    `OCI runtime exec failed: exec failed: unable to start container process: ${describePathProblem(path, problem)}`,
+    describeExecFailure({ kind: 'bad-path', path, problem }),
     exitCodeOfProblem(problem),
   );
 }

@@ -6,8 +6,9 @@ import { LineSession } from '../../testing/line-session';
  * docs/real-output/22-memory-settings-and-paths.md.
  */
 
+// The "docker exec" ones prepare "nginx -t" and are played in nginx-program.test.ts.
 const RECORDED_LINES = readRecordedBlocks('22-memory-settings-and-paths.md').filter(({ command }) =>
-  / (sh|bash) -c '.*>/.test(command),
+  /^docker run .* (sh|bash) -c '.*>/.test(command),
 );
 /** Reading with "<" and "1>&2" are not simulated, in a typed line neither. */
 const NOT_SIMULATED = / < |1>&2/;

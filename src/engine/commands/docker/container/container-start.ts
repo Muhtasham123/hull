@@ -3,6 +3,8 @@ import {
   runsDefaultCommand,
   startServer,
 } from '../../../behaviours/main-process';
+import { findUnsupportedCheck } from '../../../behaviours/health-checks';
+import { mainWordsOf } from '../../../behaviours/main-words';
 import type { ServerStart } from '../../../behaviours/main-process';
 import { mainTerminalOf } from '../../../behaviours/processes';
 import { serverStartEvents } from '../../../behaviours/server-files';
@@ -98,7 +100,15 @@ export function addStartSteps(
   addIsolationSteps(builder, container, image);
   // The process starts after the steps before it, as on a real computer.
   const nowMs = options.nowMs + builder.elapsedMs;
-  return startMainProcess(builder, container, image, { ...options, nowMs, startedBy: 'student' });
+  const result = startMainProcess(builder, container, image, {
+    ...options,
+    nowMs,
+    startedBy: 'student',
+  });
+  const started = builder.machine.containers[containerId];
+  const unsupportedCheck =
+    started?.status === 'running' ? findUnsupportedCheck(builder.machine, started, nowMs) : null;
+  return unsupportedCheck === null ? result : { kind: 'unsupported', what: unsupportedCheck };
 }
 
 /** The restart policy starts the container again at atMs. Nobody asked, so only events come. */
@@ -130,11 +140,11 @@ function startMainProcess(
   if (runsDefaultCommand(container, image) && image.behaviourId !== 'interactive-shell') {
     return startDefaultProcess(builder, container, image, options);
   }
-  const [firstWord = ''] = container.command.slice(image.config.entrypoint.length);
-  if (firstWord.startsWith('-') && image.behaviourId !== 'web-server' && startScriptOf(image)) {
+  const [firstWord = ''] = mainWordsOf(container);
+  if (firstWord.startsWith('-') && startScriptOf(container)?.takesOptions === true) {
     return startServerWithOptions(builder, container, image, options);
   }
-  return startProgram(builder, container, image, options);
+  return startProgram(builder, container, options);
 }
 
 /**
@@ -337,10 +347,9 @@ export function foregroundOf(
 function startProgram(
   builder: PlanBuilder,
   container: Container,
-  image: Image,
   options: ProcessOptions,
 ): StartResult {
-  const words = container.command.slice(image.config.entrypoint.length);
+  const words = mainWordsOf(container);
   const started: MachineEvent = {
     type: 'container.started',
     containerId: container.id,
@@ -353,7 +362,7 @@ function startProgram(
   const result = failInScript(
     planMainProgram(machine, container.id, words, options),
     machine,
-    image,
+    container,
   );
   if (result.kind === 'unsupported') {
     return result;
@@ -402,8 +411,8 @@ function startProgram(
 }
 
 /** In an image with a start script, that script runs first, and says what it cannot start. */
-function failInScript(result: ProgramPlan, machine: Machine, image: Image): ProgramPlan {
-  const script = startScriptOf(image);
+function failInScript(result: ProgramPlan, machine: Machine, container: Container): ProgramPlan {
+  const script = startScriptOf(container);
   if (script === null || (result.kind !== 'not-found' && result.kind !== 'bad-path')) {
     return result;
   }
@@ -437,25 +446,40 @@ function planMainProgram(
   options: { nowMs: number; terminalColumns: number },
 ): ProgramPlan {
   const container = requireContainer(machine, containerId);
-  const script = startScriptOf(requireImage(machine, container));
-  return planProgram(words, {
-    machine,
-    container,
-    ...(script === null ? {} : { shell: shellOfScript(script) }),
-    nowMs: options.nowMs,
-    isTerminal: container.hasTty,
-    terminalColumns: options.terminalColumns,
-    user: container.user,
-    workingDir: container.workingDir,
-    extraEnv: {},
-    process: {
-      pid: 1,
-      parentPid: 0,
-      terminal: mainTerminalOf(container),
-      isRemembered: true,
-      listBeside: () => [],
-    },
-  });
+  const script = startScriptOf(container);
+  const planWords = (programWords: readonly string[]) =>
+    planProgram(programWords, {
+      machine,
+      container,
+      ...(script === null ? {} : { shell: shellOfScript(script) }),
+      nowMs: options.nowMs,
+      isTerminal: container.hasTty,
+      terminalColumns: options.terminalColumns,
+      user: container.user,
+      workingDir: container.workingDir,
+      extraEnv: {},
+      isMainProgram: true,
+      process: {
+        pid: 1,
+        parentPid: 0,
+        terminal: mainTerminalOf(container),
+        isRemembered: true,
+        listBeside: () => [],
+      },
+    });
+  if (script?.handsWordsTo === undefined) {
+    return planWords(words);
+  }
+  // The script of Node.js gives node everything that is not a program.
+  const withNode = [script.handsWordsTo, ...words];
+  if (words[0]?.startsWith('-') === true) {
+    return planWords(withNode);
+  }
+  const result = planWords(words);
+  const isProgram =
+    result.kind !== 'not-found' &&
+    (result.kind !== 'bad-path' || result.problem === 'is-directory');
+  return isProgram ? result : planWords(withNode);
 }
 
 type LoopingProgram = RunningProgram & { roundMs: number };
@@ -493,8 +517,7 @@ export function planLoopRound(
   atMs: number,
 ): { events: MachineEvent[]; roundMs: number } {
   const container = requireContainer(machine, containerId);
-  const image = requireImage(machine, container);
-  const words = container.command.slice(image.config.entrypoint.length);
+  const words = mainWordsOf(container);
   const options = { nowMs: atMs, terminalColumns: DEFAULT_TERMINAL_COLUMNS };
   const result = planMainProgram(machine, containerId, words, options);
   if (result.kind !== 'ran' || result.roundMs === undefined) {

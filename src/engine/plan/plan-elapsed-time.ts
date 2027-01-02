@@ -1,6 +1,8 @@
 import { ownEndEvents } from '../commands/docker/container/container-lifecycle';
 import { planLoopRound, restartEvents } from '../commands/docker/container/container-start';
+import { planHealthCheck } from '../behaviours/health-checks';
 import { applyEvents } from '../state/apply-event';
+import { healthcheckRulesOf } from '../state/health-events';
 import type { MachineEvent } from '../types/events';
 import type { Container, Machine } from '../types/machine';
 
@@ -12,7 +14,7 @@ import type { Container, Machine } from '../types/machine';
  */
 
 interface DueChange {
-  kind: 'exit' | 'restart' | 'round';
+  kind: 'exit' | 'restart' | 'round' | 'health-check';
   containerId: string;
   atMs: number;
 }
@@ -45,6 +47,8 @@ function eventsOf(due: DueChange, machine: Machine, nowMs: number): MachineEvent
       return exitEvents(machine, due.containerId);
     case 'restart':
       return restartEvents(machine, due.containerId, due.atMs);
+    case 'health-check':
+      return healthEvents(machine, due.containerId, due.atMs, nowMs);
     case 'round':
       return loopEvents(machine, due.containerId, due.atMs, nowMs);
   }
@@ -71,6 +75,30 @@ function loopEvents(
   return [{ type: 'container.round-planned', containerId, atMs, nextRoundAtMs }];
 }
 
+/** Enough for the log of "docker inspect" and for any usual number of retries. */
+const MOST_CHECKS_AT_ONCE = 20;
+
+/** After a long absence only the last checks are made, as for the rounds of a loop. */
+function healthEvents(
+  machine: Machine,
+  containerId: string,
+  atMs: number,
+  nowMs: number,
+): MachineEvent[] {
+  const container = machine.containers[containerId];
+  const intervalMs = container === undefined ? null : healthcheckRulesOf(container)?.intervalMs;
+  if (container === undefined || intervalMs === undefined || intervalMs === null) {
+    return [];
+  }
+  const checksBehind = Math.floor((nowMs - atMs) / intervalMs);
+  if (checksBehind <= MOST_CHECKS_AT_ONCE) {
+    return planHealthCheck(machine, containerId, atMs);
+  }
+  const { failingStreak } = container.healthChecks;
+  const nextAtMs = atMs + (checksBehind - MOST_CHECKS_AT_ONCE) * intervalMs;
+  return [{ type: 'container.health-checked', containerId, probe: null, failingStreak, nextAtMs }];
+}
+
 function findNextChange(machine: Machine): DueChange | null {
   const changes = Object.values(machine.containers).flatMap(changesOf);
   changes.sort(
@@ -81,6 +109,17 @@ function findNextChange(machine: Machine): DueChange | null {
 }
 
 function changesOf(container: Container): DueChange[] {
+  const { nextAtMs } = container.healthChecks;
+  const isChecked = container.status === 'running' && nextAtMs !== null;
+  return [
+    ...mainProcessChangesOf(container),
+    ...(isChecked
+      ? [{ kind: 'health-check' as const, containerId: container.id, atMs: nextAtMs }]
+      : []),
+  ];
+}
+
+function mainProcessChangesOf(container: Container): DueChange[] {
   const { id: containerId, plannedExit, restarts } = container;
   // A paused process is frozen, so its time does not run out until it is unpaused.
   if (container.status === 'running' && plannedExit !== null) {

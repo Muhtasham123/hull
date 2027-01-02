@@ -4,10 +4,18 @@ import { serverShutdownEvents } from '../../../behaviours/server-files';
 import { planNextStart } from '../../../behaviours/restart-policy';
 import { createContainerName, describeBadName } from '../../../format/container-name';
 import { createId } from '../../../format/id';
+import { needEngineData } from '../../../data/engine-data';
 import type { PlanBuilder } from '../../../plan/plan-builder';
 import { isContainerUp, listContainers } from '../../../state/selectors';
 import type { MachineEvent, SignalName } from '../../../types/events';
-import type { Container, Image, LogLine, Machine } from '../../../types/machine';
+import type {
+  BuiltFiles,
+  Container,
+  Healthcheck,
+  Image,
+  LogLine,
+  Machine,
+} from '../../../types/machine';
 import type { OutputLine } from '../../../types/plan';
 import type { ContainerRequest } from './container-options';
 import { choosePorts } from './container-options';
@@ -28,6 +36,7 @@ export function nameConflictMessage(name: string, holder: Container): string {
 export type BuiltContainer =
   | { kind: 'built'; container: Container }
   | { kind: 'name-taken'; holder: Container }
+  | { kind: 'no-command' }
   | { kind: 'bad-name'; message: string };
 
 /** A new container in the Created state, or the container already using the name. */
@@ -52,22 +61,22 @@ export function buildContainer(
       containers.some((container) => container.name === candidate),
     );
   const id = createId(machine.seed, machine.eventCount, `container:${name}`);
-  const command = [
-    ...image.config.entrypoint,
-    ...(request.commandWords.length > 0 ? request.commandWords : image.config.cmd),
-  ];
-  const takenPorts = new Set(
-    containers.flatMap((container) => container.ports.map((port) => port.hostPort)),
-  );
+  const { entrypoint, command } = readCommand(request, image);
+  if (command.length === 0) {
+    return { kind: 'no-command' };
+  }
   const container: Container = {
     id,
     name,
     imageId: image.id,
     imageReference: request.imageText,
     command,
+    entrypoint,
     hostname: request.hostname ?? id.slice(0, 12),
     status: 'created',
     health: 'none',
+    healthChecks: { failingStreak: 0, log: [], nextAtMs: null },
+    healthcheck: request.hasHealthcheck ? image.config.healthcheck : NO_HEALTHCHECK,
     exitCode: null,
     startError: '',
     createdAtMs: nowMs,
@@ -76,10 +85,11 @@ export function buildContainer(
     isOomKilled: false,
     plannedExit: null,
     nextRoundAtMs: null,
+    server: null,
     env: mergeEnvironment(request.env, image.config.env),
     workingDir: request.workingDir ?? image.config.workingDir,
     user: request.user ?? image.config.user,
-    ports: choosePorts(request.ports, image.config.exposedPorts, request.publishesAll, takenPorts),
+    ports: choosePorts(request.ports, image.config.exposedPorts, request.publishesAll, containers),
     mounts: [],
     endpoints: [],
     limits: {
@@ -92,6 +102,7 @@ export function buildContainer(
     restarts: { count: 0, waitMs: 0, nextStartAtMs: null },
     programs: { lastPid: 0, started: [] },
     packages: { hasLists: false, installed: [] },
+    built: image.built === null ? null : builtFilesOf(image.built),
     isAutoRemoved: request.isAutoRemoved,
     isDetached: request.isDetached,
     isInteractive: request.isInteractive,
@@ -102,6 +113,28 @@ export function buildContainer(
     logs: [],
   };
   return { kind: 'built', container };
+}
+
+/** What --no-healthcheck leaves in the container. */
+const NO_HEALTHCHECK: Healthcheck = {
+  test: ['NONE'],
+  intervalMs: 0,
+  timeoutMs: 0,
+  retries: 0,
+  startPeriodMs: 0,
+};
+
+/** --entrypoint replaces ENTRYPOINT, and with it the image's own CMD, which belonged to it. */
+function readCommand(
+  { entrypoint: given, commandWords }: ContainerRequest,
+  { config }: Image,
+): { entrypoint: string[]; command: string[] } {
+  if (given === null) {
+    const words = commandWords.length > 0 ? commandWords : config.cmd;
+    return { entrypoint: config.entrypoint, command: [...config.entrypoint, ...words] };
+  }
+  const entrypoint = given === '' ? [] : [given];
+  return { entrypoint, command: [...entrypoint, ...commandWords] };
 }
 
 /**
@@ -117,6 +150,11 @@ function mergeEnvironment(
     environment[name] ??= value;
   }
   return environment;
+}
+
+/** A container keeps what its image brought, so that its files can be read without the image. */
+function builtFilesOf({ baseImageId, files, packages }: BuiltFiles): BuiltFiles {
+  return { baseImageId, files, packages };
 }
 
 export function addCreateStep(builder: PlanBuilder, container: Container): void {
@@ -183,8 +221,12 @@ export function addStopSteps(
     addEndOfRestartsStep(builder, container);
     return;
   }
-  const endsOnSignal = how === 'stop' && endsWhenAsked(container, image, nowMs);
   const signal = how === 'kill' ? 'SIGKILL' : stopSignalOf(image);
+  if (container.server !== null && signal !== 'SIGKILL') {
+    addServerStopSteps(builder, container, signal, nowMs);
+    return;
+  }
+  const endsOnSignal = how === 'stop' && endsWhenAsked(container, image, nowMs);
   const signalledForMs = addSignalSteps(builder, containerId, signal, endsOnSignal);
   const atMs = nowMs + signalledForMs;
   const shutdown =
@@ -196,6 +238,29 @@ export function addStopSteps(
     title: 'The container stops',
     narration: describeEnd(container, end),
     events: [...shutdown.events, ...end],
+    durationMs: 300,
+  });
+}
+
+/** A web server of the student: most of them ignore the signal. */
+function addServerStopSteps(
+  builder: PlanBuilder,
+  container: Container,
+  signal: StopSignal,
+  nowMs: number,
+): void {
+  const ask = (atMs: number) =>
+    needEngineData('app-programs').end(container, { name: signal, target: 'main-process' }, atMs);
+  const endsOnSignal = typeof ask(nowMs) !== 'string';
+  const atMs = nowMs + addSignalSteps(builder, container.id, signal, endsOnSignal);
+  const answer = ask(atMs);
+  const { exitCode, logs } =
+    typeof answer === 'string' ? { exitCode: KILLED_EXIT_CODE, logs: [] } : answer;
+  const end = exitEvents(container, atMs, exitCode);
+  builder.addStep({
+    title: 'The container stops',
+    narration: describeEnd(container, end),
+    events: [{ type: 'container.logged', containerId: container.id, lines: logs }, ...end],
     durationMs: 300,
   });
 }

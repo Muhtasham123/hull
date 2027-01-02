@@ -1,14 +1,18 @@
-import { isAlpineImage } from '../../behaviours/main-process';
+import { runsStartScript } from '../../behaviours/main-words';
+import { findBaseImage } from '../../catalogue/catalogue';
 import type { ShellKind } from '../../types/command';
-import type { Image } from '../../types/machine';
+import type { Container } from '../../types/machine';
 import type { PathProblem } from './program-path';
 import type { ContainerShell } from './shell-environment';
 
 /*
- * nginx, redis and postgres start with a script of their own, which then turns into the
+ * nginx, redis, postgres and Node.js start with a script of their own, which then turns into the
  * program. So a program that cannot run fails inside the script: the container did start, and
  * the script says why. Recorded in docs/real-output/22-memory-settings-and-paths.md.
  */
+
+/** "exec "$@"", the last line of the script of Node.js. */
+const NODE_SCRIPT_LINE = 11;
 
 export interface StartScript {
   path: string;
@@ -17,26 +21,43 @@ export interface StartScript {
   shellKind: ShellKind;
   /** The newer bash of Debian says twice that it cannot run a folder. */
   isNewBash?: boolean;
+  /** It hands words that start with "-" to the server as its options. */
+  takesOptions?: boolean;
+  /** It hands everything that is not a program to this one. */
+  handsWordsTo?: string;
 }
 
-export function startScriptOf(image: Image): StartScript | null {
-  const isAlpine = isAlpineImage(image);
-  switch (image.behaviourId) {
-    case 'web-server':
+export function startScriptOf(container: Container): StartScript | null {
+  const image = findBaseImage(container);
+  if (image === null || !runsStartScript(container)) {
+    return null;
+  }
+  const isAlpine = image.tag.includes('alpine');
+  switch (image.repository) {
+    case 'nginx':
       return { path: '/docker-entrypoint.sh', line: 47, shellKind: isAlpine ? 'ash' : 'dash' };
-    case 'cache':
+    case 'redis':
       return {
         path: '/usr/local/bin/docker-entrypoint.sh',
+        takesOptions: true,
         line: 188,
         shellKind: isAlpine ? 'ash' : 'bash',
         isNewBash: !isAlpine,
       };
-    case 'database':
+    case 'postgres':
       return {
         path: '/usr/local/bin/docker-entrypoint.sh',
+        takesOptions: true,
         line: 389,
         shellKind: 'bash',
         isNewBash: !isAlpine,
+      };
+    case 'node':
+      return {
+        path: '/usr/local/bin/docker-entrypoint.sh',
+        line: NODE_SCRIPT_LINE,
+        shellKind: isAlpine ? 'ash' : 'dash',
+        handsWordsTo: 'node',
       };
     default:
       return null;

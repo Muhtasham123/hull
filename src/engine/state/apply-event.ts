@@ -1,4 +1,5 @@
 import { produce } from 'immer';
+import { endHealthChecks, noteHealthCheck, startHealthChecks } from './health-events';
 import { LAST_PID_OF_START } from './process-ids';
 import type { MachineEvent } from '../types/events';
 import type { Container, Machine } from '../types/machine';
@@ -40,8 +41,10 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
     case 'build-cache.stored':
       draft.buildCache[event.entry.key] = event.entry;
       return;
-    case 'build-cache.cleared':
-      draft.buildCache = {};
+    case 'build-cache.removed':
+      for (const key of event.keys) {
+        removeEntry(draft.buildCache, key);
+      }
       return;
 
     // Registries
@@ -72,11 +75,13 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       container.isOomKilled = false;
       container.plannedExit = event.plannedExit;
       container.nextRoundAtMs = null;
+      container.server = null;
       container.programs = { lastPid: LAST_PID_OF_START, started: [] };
       container.restarts.nextStartAtMs = null;
       if (event.startedBy === 'student') {
         container.restarts = { count: 0, waitMs: 0, nextStartAtMs: null };
       }
+      startHealthChecks(container, event.atMs);
       return;
     }
     case 'container.paused':
@@ -118,6 +123,9 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       programs.started.push(...event.programs);
       return;
     }
+    case 'container.server-started':
+      requireContainer(draft, event.containerId).server = event.server;
+      return;
     case 'container.packages-changed':
       requireContainer(draft, event.containerId).packages = event.packages;
       return;
@@ -135,6 +143,9 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       return;
     case 'container.health-changed':
       requireContainer(draft, event.containerId).health = event.health;
+      return;
+    case 'container.health-checked':
+      noteHealthCheck(requireContainer(draft, event.containerId), event);
       return;
     case 'container.logged':
       requireContainer(draft, event.containerId).logs.push(...event.lines);
@@ -259,11 +270,12 @@ function goOnWithLoop(container: Container, round: { atMs: number; nextRoundAtMs
 }
 
 function endMainProcess(container: Container, end: { atMs: number; exitCode: number }): void {
-  container.health = 'none';
+  endHealthChecks(container);
   container.exitCode = end.exitCode;
   container.finishedAtMs = end.atMs;
   container.plannedExit = null;
   container.nextRoundAtMs = null;
+  container.server = null;
   // Lines a server would have written later are never written. They are the last ones, and
   // looking only at those keeps a long log quick.
   while ((container.logs.at(-1)?.atMs ?? 0) > end.atMs) {

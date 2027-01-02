@@ -106,6 +106,29 @@ describe.each(BUILT_SCENES)('the %s scene', async (sceneId) => {
     expect(findOverlaps(listTexts(graph))).toEqual([]);
   });
 
+  it('draws every moment of a build, and a container of what it made', () => {
+    const player = new LinePlayer();
+    const lines = [
+      'docker run -d --name old -p 8080:80 nginx',
+      "echo 'FROM alpine AS one' > Dockerfile; echo 'RUN echo hi > /hi' >> Dockerfile",
+      "echo 'FROM nginx' >> Dockerfile; echo 'COPY --from=one /hi /hi' >> Dockerfile",
+      'docker build -t app .',
+      'docker build -t app --no-cache .',
+      'docker run -d --name new -p 8081:80 app',
+      'docker commit new copy',
+      'docker builder prune -af',
+    ];
+    for (const line of lines) {
+      const { plan, snapshots } = player.play(line);
+      expect(plan.exitCode).toBe(0);
+      for (const [index, machine] of snapshots.entries()) {
+        const incoming = findIncomingImage(plan.steps, index);
+        const graph = buildScene(machine, scene, { ...NO_FOCUS, incoming });
+        expect(findOverlaps(listTexts(graph))).toEqual([]);
+      }
+    }
+  });
+
   it('keeps every text inside its object and every object inside the picture', () => {
     const graph = buildScene(crowdedMachine(), scene);
     for (const node of graph.nodes) {
@@ -321,6 +344,26 @@ describe('the layers scene', () => {
     );
   });
 
+  it('draws the layers of a base once for the image built on it', () => {
+    const graph = buildScene(
+      machineAfter(
+        'docker pull alpine',
+        "echo 'FROM alpine' > Dockerfile; echo 'RUN echo hi > /hi' >> Dockerfile",
+        'docker build -t app .',
+      ),
+      LAYERS_SCENE,
+    );
+
+    expect(
+      graph.nodes
+        .filter(({ kind }) => kind === 'layer')
+        .map(({ label, detail }) => [label.slice(0, 20), detail]),
+    ).toEqual([
+      ['ADD alpine-minirootfs', 'shared, 9.12MB'].map((text) => text.slice(0, 20)),
+      ['RUN /bin/sh -c echo ', '8.19kB'],
+    ]);
+  });
+
   it('draws no line between images that only have similar names', () => {
     const machine = machineAfter('docker pull alpine', 'docker pull nginx:alpine');
     const graph = buildScene(machine, LAYERS_SCENE);
@@ -403,6 +446,18 @@ describe('findIncomingImage', () => {
     expect(layers.map(({ row }) => digests[row]?.digest)).toEqual(
       layers.map(({ digest }) => digest),
     );
+  });
+
+  it('shows the base image that a build downloads, without the layers the build makes', () => {
+    const player = new LinePlayer();
+    player.play("echo 'FROM alpine' > Dockerfile; echo 'RUN echo hi > /hi' >> Dockerfile");
+    const { plan, snapshots } = player.play('docker build -t app .');
+    const counts = plan.steps.map((_, index) => findIncomingImage(plan.steps, index + 1));
+
+    expect(counts.find((incoming) => incoming !== null)).toMatchObject({ totalLayers: 1 });
+    expect(counts.at(-1)).toBeNull();
+    const image = Object.values(snapshots.at(-1)?.images ?? {})[0];
+    expect(image?.layers.filter(({ isMetadataOnly }) => !isMetadataOnly)).toHaveLength(2);
   });
 
   it('counts no layer twice when one line pulls two images', () => {

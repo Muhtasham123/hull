@@ -1,3 +1,4 @@
+import { mainWordsOf } from '../../../behaviours/main-words';
 import { createLine, PlanBuilder } from '../../../plan/plan-builder';
 import { lookUpImage } from '../../../state/selectors';
 import type { CommandContext, CommandDefinition, ParsedCommand } from '../../../types/command';
@@ -5,6 +6,7 @@ import type { Container, Image } from '../../../types/machine';
 import type { CommandPlan } from '../../../types/plan';
 import { planUnsupported } from '../errors';
 import { readImageReference, shortName } from '../image-reference';
+import { planImageNotSimulated } from '../image/missing-image';
 import { addPullSteps } from '../image/pull-steps';
 import {
   addCreateStep,
@@ -113,8 +115,11 @@ function planRunOrCreate(parsed: ParsedCommand, context: CommandContext, mode: M
   if (built.kind === 'bad-name') {
     return errors.daemon(built.message);
   }
+  if (built.kind === 'no-command') {
+    return errors.daemon('no command specified');
+  }
   const { container } = built;
-  if (readsOpenInput(container, image, request)) {
+  if (readsOpenInput(container, request)) {
     return planUnsupported(context.machine, `${mode} -i with ${container.command.join(' ')}`);
   }
   return createThenStart(builder, container, { request, context, errors, mode });
@@ -151,10 +156,9 @@ function findUnsupportedCombination(request: ContainerRequest, mode: Mode): stri
 }
 
 /** A program other than a shell would read the open input, which is not simulated. */
-function readsOpenInput(container: Container, image: Image, request: ContainerRequest): boolean {
+function readsOpenInput(container: Container, request: ContainerRequest): boolean {
   const isInBackground = request.isDetached || !request.hasTty;
-  const words = container.command.slice(image.config.entrypoint.length);
-  return request.isInteractive && isInBackground && !isInteractiveShell(words);
+  return request.isInteractive && isInBackground && !isInteractiveShell(mainWordsOf(container));
 }
 
 /** The image, after a pull when needed, or the plan that ends the command. */
@@ -194,6 +198,8 @@ function findOrPullImage(
   switch (pulled.kind) {
     case 'unsupported':
       return planUnsupported(context.machine, pulled.what);
+    case 'not-simulated':
+      return planImageNotSimulated(context.machine, reference);
     case 'failed':
       return errors.daemon(pulled.daemonMessage);
     case 'pulled':
@@ -229,8 +235,7 @@ function planStart(
     return { ...plan, exitCode: result.exitCode };
   }
   const container = requireContainer(builder.machine, containerId);
-  const image = builder.machine.images[container.imageId];
-  const words = container.command.slice(image?.config.entrypoint.length ?? 0);
+  const words = mainWordsOf(container);
   if (request.hasTty && isInteractiveShell(words)) {
     return openShell(builder, containerId, words);
   }
