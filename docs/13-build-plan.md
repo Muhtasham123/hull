@@ -120,7 +120,8 @@ Every phase starts on a new branch from an up-to-date `main` and ends with a mer
 - [x] Build cache in `system df` and `system prune`
 - [x] Build scene
 - [x] Catalogue: `node`, `python`, `golang`
-- [ ] 8 lessons of module 4, journey 8
+- [x] Lessons 1 to 4 of module 4: first-dockerfile, instructions, cache, cmd-and-entrypoint
+- [ ] Lessons 5 to 8 of module 4, journey 8
 
 **Finished when** changing one source file gives the same pattern of `CACHED` lines as the capture in `real-output/03-build-and-advanced.md`.
 
