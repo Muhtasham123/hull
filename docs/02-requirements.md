@@ -12,6 +12,8 @@ Everything to install, at exact versions. These versions were current on 27 Dece
 | VS Code | Any recent version | Extensions are listed in section 6 |
 | Real Docker | Optional | Only for recording new output, see [real-output](real-output/README.md) |
 
+**Or install nothing.** GitHub Codespaces runs the project on a computer at GitHub, with everything above already there. On the repository page choose Code, then Codespaces, then "New with options", and pick 4 cores. The settings are in `.devcontainer/devcontainer.json`. Only Chromium is installed for the browser tests, so name it: `npm run test:e2e -- --project=chromium`. Push often, because work that was never pushed is lost when a codespace is deleted.
+
 ## 2. Install commands
 
 Run these in order in an empty project folder. `--save-exact` keeps everyone on the same versions.

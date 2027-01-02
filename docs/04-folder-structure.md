@@ -12,6 +12,7 @@ hull/
 ├── .gitignore
 ├── .gitattributes                   Same line endings on every computer
 ├── .github/workflows/verify.yml     Automatic checks
+├── .devcontainer/devcontainer.json  The computer that GitHub Codespaces starts
 ├── package.json
 ├── astro.config.mjs
 ├── eslint.config.js

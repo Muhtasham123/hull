@@ -1,0 +1,28 @@
+{
+  "name": "HULL",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:24-bookworm",
+  "hostRequirements": { "cpus": 4, "memory": "16gb", "storage": "32gb" },
+  "features": {
+    // The Docker version that docs/real-output was recorded with. Change both together.
+    "ghcr.io/devcontainers/features/docker-in-docker:4": { "version": "29.10.2", "moby": false },
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1.0": {}
+  },
+  "postCreateCommand": "npm ci && npx playwright install --with-deps chromium",
+  "forwardPorts": [4321],
+  "portsAttributes": { "4321": { "label": "HULL site" } },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "anthropic.claude-code",
+        "astro-build.astro-vscode",
+        "unifiedjs.vscode-mdx",
+        "bradlc.vscode-tailwindcss",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "vitest.explorer",
+        "ms-playwright.playwright",
+        "bierner.markdown-mermaid"
+      ]
+    }
+  }
+}

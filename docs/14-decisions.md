@@ -72,6 +72,12 @@ Why things are the way they are. Add an entry when you make a choice that would 
 **Instead of.** Random values: they look more real, but break tests, saved labs and looking back.
 **Cost.** A student who compares closely sees other numbers on their own computer. That is also true between two real computers.
 
+## 12. GitHub Codespaces for development
+
+**Why.** On a computer with two cores and 7 GB of memory, installing the packages took about 30 minutes. GitHub's own computers need about 10 seconds. A codespace with 4 cores also has the same Docker version as most recordings, 29.10.2.
+**Instead of.** Working only on one's own computer, which still works and needs nothing from `.devcontainer`.
+**Cost.** The free hours per month are limited, and larger machines use them faster. Stop a codespace when the work is done.
+
 ## Template
 
 ```text
