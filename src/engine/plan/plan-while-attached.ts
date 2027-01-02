@@ -38,6 +38,7 @@ export interface PassedTime {
 export function planWhileAttached(attachment: Attachment, passed: PassedTime): CommandPlan | null {
   switch (attachment.kind) {
     case 'question':
+    case 'build':
       return null;
     case 'foreground-container':
       return planForeground(attachment, passed);

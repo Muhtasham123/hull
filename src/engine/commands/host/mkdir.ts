@@ -27,6 +27,13 @@ function planMakeDirectories(
   let exitCode = 0;
   for (const typed of typedPaths) {
     const path = changes.resolve(typed);
+    const forbidden = findForbidden(typed, path, makesParents, changes);
+    if (forbidden !== null) {
+      const name = context.tools === 'busybox' ? forbidden : forbidden.replace(/\/+$/, '');
+      output.error(describeProblem(name, 'Permission denied', context));
+      exitCode = 1;
+      continue;
+    }
     if (!changes.canChange(path)) {
       return planUnsupported(context.machine, `mkdir ${typed}`);
     }
@@ -37,8 +44,7 @@ function planMakeDirectories(
       return planUnsupported(context.machine, `mkdir ${typed}`);
     }
     if (problem !== null) {
-      const cannot = context.tools === 'busybox' ? "can't" : 'cannot';
-      output.error(`mkdir: ${cannot} create directory '${typed}': ${problem}`);
+      output.error(describeProblem(typed, problem, context));
       exitCode = 1;
     }
   }
@@ -48,6 +54,31 @@ function planMakeDirectories(
     events: changes.events,
     title: 'Make directories',
   });
+}
+
+function describeProblem(name: string, problem: string, context: ShellCommandContext): string {
+  const cannot = context.tools === 'busybox' ? "can't" : 'cannot';
+  return `mkdir: ${cannot} create directory '${name}': ${problem}`;
+}
+
+/**
+ * The folder that the user may not make, as the program names it. BusyBox leaves a "/" behind
+ * the name of a parent folder.
+ */
+function findForbidden(
+  typed: string,
+  path: string,
+  makesParents: boolean,
+  changes: FileChanges,
+): string | null {
+  if (changes.find(path) !== null) {
+    return null;
+  }
+  if (!makesParents || changes.find(parentDirectory(path)) !== null) {
+    return changes.isForbidden(path) ? typed : null;
+  }
+  const typedParent = typed.replace(/[^/]*\/*$/, '');
+  return findForbidden(typedParent, parentDirectory(path), true, changes);
 }
 
 type Problem = 'File exists' | 'No such file or directory' | 'unsupported' | null;

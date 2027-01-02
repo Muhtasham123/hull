@@ -20,11 +20,9 @@ function readUsagePath(usageLine: string): string {
 }
 
 describe('findHelpText', () => {
-  // "docker builder" prints a help of "docker buildx" with one changed default. The
-  // simulator does not have "docker builder" yet, so that text is not kept.
-  const helpBlocks = readRecordedBlocks(HELP_CAPTURE).filter(
-    (block) => block.command.endsWith(' --help') && block.command !== 'docker builder --help',
-  );
+  const helpBlocks = [HELP_CAPTURE, '26-built-images.md']
+    .flatMap(readRecordedBlocks)
+    .filter((block) => block.command.endsWith(' --help'));
 
   it('has recordings to check', () => {
     expect(helpBlocks.length).toBeGreaterThan(40);

@@ -7,8 +7,8 @@ import type { MachineEvent } from '../types/events';
  * The file after ">" or ">>". bash creates or empties it before the command runs, then
  * the command's output is added to it. When bash cannot open the file, it says so and does
  * not run the command. The shell of "sh -c" uses its own words for that, recorded in
- * docs/real-output/22-memory-settings-and-paths.md. Cases whose messages were not recorded,
- * such as a file the user may not write, say the simulator lacks them.
+ * docs/real-output/22-memory-settings-and-paths.md and 25-run-in-a-build.md. Cases whose
+ * messages were not recorded say the simulator lacks them.
  */
 
 export interface RedirectedWrite {
@@ -68,7 +68,8 @@ function writeInto(
   return { kind: 'written', events: changes.events };
 }
 
-type OpenProblem = 'Not a directory' | 'No such file or directory' | 'Is a directory';
+type OpenProblem =
+  'Not a directory' | 'No such file or directory' | 'Is a directory' | 'Permission denied';
 
 /** Null when the words of this shell were not recorded. */
 function describeProblem(
@@ -83,10 +84,10 @@ function describeProblem(
   if (!isLine || problem === 'Not a directory') {
     return null;
   }
-  const isFolder = problem === 'Is a directory';
+  const isMissingFolder = problem === 'No such file or directory';
   return context.shellKind === 'ash'
-    ? `sh: line 0: can't create ${typedPath}: ${isFolder ? problem : 'nonexistent directory'}`
-    : `sh: 1: cannot create ${typedPath}: ${isFolder ? problem : 'Directory nonexistent'}`;
+    ? `sh: line 0: can't create ${typedPath}: ${isMissingFolder ? 'nonexistent directory' : problem}`
+    : `sh: 1: cannot create ${typedPath}: ${isMissingFolder ? 'Directory nonexistent' : problem}`;
 }
 
 /** Why no file can be opened there. Null when it can, or when the simulator cannot tell. */
@@ -98,6 +99,9 @@ function findProblem(changes: FileChanges, path: string): OpenProblem | null {
   if (changes.find(parentDirectory(firstMissing))?.kind === 'file') {
     return 'Not a directory';
   }
+  if (firstMissing === path && isDenied(changes, path)) {
+    return 'Permission denied';
+  }
   if (!changes.canChange(firstMissing)) {
     return null;
   }
@@ -105,4 +109,12 @@ function findProblem(changes: FileChanges, path: string): OpenProblem | null {
     return 'No such file or directory';
   }
   return changes.find(path)?.kind === 'directory' ? 'Is a directory' : null;
+}
+
+function isDenied(changes: FileChanges, path: string): boolean {
+  const existing = changes.find(path);
+  if (existing === null) {
+    return changes.isForbidden(path);
+  }
+  return existing.kind !== 'directory' && changes.isReadOnly(path);
 }

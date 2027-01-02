@@ -18,7 +18,10 @@ interface Filling {
 type ReadVariable = (name: string) => string | undefined;
 
 interface Options {
-  /** False for the name of a step, which shows the quotes as they were written. */
+  /**
+   * False for the name of a step, which shows quotes and variables without a value as they
+   * were written.
+   */
   removesQuotes: boolean;
 }
 
@@ -43,7 +46,7 @@ export function fillVariables(
     } else if (character === '$' && quote !== "'") {
       const rest = text.slice(index);
       filling.problem ??= findProblem(rest, text);
-      index += fillOne(rest, readVariable, filling);
+      index += fillOne(rest, readVariable, filling, !options.removesQuotes);
     } else {
       filling.text += character;
       index += 1;
@@ -94,7 +97,12 @@ function findProblem(rest: string, text: string): Filling['problem'] {
 }
 
 /** Adds the value of the variable at the start of "rest". Returns how much text it took. */
-function fillOne(rest: string, readVariable: ReadVariable, filling: Filling): number {
+function fillOne(
+  rest: string,
+  readVariable: ReadVariable,
+  filling: Filling,
+  keepsUnset: boolean,
+): number {
   const match = VARIABLE.exec(rest);
   if (match === null) {
     filling.text += '$';
@@ -103,6 +111,10 @@ function fillOne(rest: string, readVariable: ReadVariable, filling: Filling): nu
   const [whole, plainName, nameInBraces, operator, word = ''] = match;
   const name = plainName ?? nameInBraces ?? '';
   const value = readVariable(name);
+  if (keepsUnset && value === undefined) {
+    filling.text += whole;
+    return whole.length;
+  }
   if (operator !== undefined) {
     filling.text += applyOperator(operator, value, word);
     return whole.length;

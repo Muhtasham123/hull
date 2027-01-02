@@ -1,8 +1,11 @@
-import type { ShellCommand } from '../../types/command';
+import type { ExistingFileEntry } from '../../files/file-view';
+import type { ShellCommand, ShellCommandContext } from '../../types/command';
 import { planUnsupported } from '../docker/errors';
 import { planShellResult, ShellOutput } from '../shell-output';
 import { readShortFlags } from '../short-flags';
 import { FileChanges } from './file-changes';
+
+type Problem = 'Permission denied' | 'No such file or directory' | 'Is a directory';
 
 export const rmCommand: ShellCommand = {
   name: 'rm',
@@ -15,32 +18,24 @@ export const rmCommand: ShellCommand = {
     const isForced = flags.has('f');
     const changes = new FileChanges(context);
     const output = new ShellOutput();
-    const isBusyBox = context.tools === 'busybox';
     let exitCode = 0;
     for (const typed of operands) {
       const path = changes.resolve(typed);
-      if (!changes.canChange(path)) {
+      const entry = changes.find(path);
+      const isRefused = isFileForbidden(entry, path, changes);
+      if (!isRefused && !changes.canChange(path)) {
         return planUnsupported(context.machine, `rm ${typed}`);
       }
-      const entry = changes.find(path);
-      if (entry === null) {
-        if (!isForced) {
-          const cannot = isBusyBox ? "can't" : 'cannot';
-          output.error(`rm: ${cannot} remove '${typed}': No such file or directory`);
-          exitCode = 1;
-        }
+      if (entry === null && isForced) {
         continue;
       }
-      if (entry.kind === 'directory' && !isRecursive) {
-        output.error(
-          isBusyBox
-            ? `rm: '${typed}' is a directory`
-            : `rm: cannot remove '${typed}': Is a directory`,
-        );
-        exitCode = 1;
+      const problem = isRefused ? 'Permission denied' : findProblem(entry, isRecursive);
+      if (problem === null) {
+        changes.remove(path);
         continue;
       }
-      changes.remove(path);
+      output.error(describeProblem(typed, problem, context.tools));
+      exitCode = 1;
     }
     return planShellResult(context.machine, {
       output,
@@ -50,3 +45,32 @@ export const rmCommand: ShellCommand = {
     });
   },
 };
+
+function findProblem(entry: ExistingFileEntry | null, isRecursive: boolean): Problem | null {
+  if (entry === null) {
+    return 'No such file or directory';
+  }
+  return entry.kind === 'directory' && !isRecursive ? 'Is a directory' : null;
+}
+
+function describeProblem(
+  typed: string,
+  problem: Problem,
+  tools: ShellCommandContext['tools'],
+): string {
+  if (tools !== 'busybox') {
+    return `rm: cannot remove '${typed}': ${problem}`;
+  }
+  return problem === 'Is a directory'
+    ? `rm: '${typed}' is a directory`
+    : `rm: can't remove '${typed}': ${problem}`;
+}
+
+/** A folder is emptied first, and the real program then names every file in it. */
+function isFileForbidden(
+  entry: ExistingFileEntry | null,
+  path: string,
+  changes: FileChanges,
+): boolean {
+  return entry?.kind === 'file' && changes.isForbidden(path);
+}

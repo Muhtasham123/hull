@@ -89,6 +89,7 @@ const image = z.object({
     .object({
       ...builtFiles,
       stopSignal: z.string(),
+      shell: z.array(z.string()),
       manifestDigest: z.string(),
       attestationDigest: z.string(),
     })
@@ -239,6 +240,21 @@ const containerSession = z.object({
   previousDirectory: z.string().nullable(),
 });
 
+const buildCacheEntry = z.object({
+  key: z.string(),
+  id: z.string(),
+  kind: z.enum(['step', 'base', 'source']),
+  description: z.string(),
+  layer: layer.nullable(),
+  files: fileTree,
+  packages,
+  sizeBytes: z.number(),
+  isExported: z.boolean(),
+  createdAtMs: z.number(),
+  lastUsedAtMs: z.number(),
+  usageCount: z.number(),
+});
+
 export const machineSchema: z.ZodType<Machine> = z.object({
   seed: z.string(),
   eventCount: z.number(),
@@ -249,7 +265,7 @@ export const machineSchema: z.ZodType<Machine> = z.object({
     z.string(),
     z.object({ name: z.string(), createdAtMs: z.number(), files: fileTree, labels: texts }),
   ),
-  buildCache: z.record(z.string(), z.object({ key: z.string(), layer, lastUsedAtMs: z.number() })),
+  buildCache: z.record(z.string(), buildCacheEntry),
   registries: z.record(
     z.string(),
     z.object({

@@ -21,6 +21,7 @@ import { topCommand } from './docker/container/top';
 import { statsCommand } from './docker/container/stats';
 
 import { pullCommand } from './docker/image/pull';
+import { buildCommand } from './docker/image/build';
 import { imagesCommand } from './docker/image/images';
 import { tagCommand } from './docker/image/tag';
 import { rmiCommand } from './docker/image/rmi';
@@ -62,6 +63,7 @@ export const DOCKER_COMMANDS: readonly CommandDefinition[] = [
   updateCommand,
   topCommand,
   statsCommand,
+  buildCommand,
   pullCommand,
   imagesCommand,
   tagCommand,
@@ -79,6 +81,8 @@ export const DOCKER_COMMANDS: readonly CommandDefinition[] = [
 
 export interface CommandEntry {
   definition: CommandDefinition;
+  /** As the student typed it, such as "docker container list". */
+  typedPath: string;
   /** The path Docker prints in messages for what was typed, such as "docker container ls". */
   commandPath: string;
 }
@@ -94,7 +98,11 @@ export function indexCommands(
       if (index.has(key)) {
         throw new Error(`Two commands are registered as "${key}".`);
       }
-      index.set(key, { definition, commandPath: printedPath(definition.path, typedPath) });
+      const isMain = definition.printsMainPath === true;
+      const commandPath = isMain
+        ? definition.path.join(' ')
+        : printedPath(definition.path, typedPath);
+      index.set(key, { definition, typedPath: key, commandPath });
     }
   }
   return index;

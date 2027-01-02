@@ -116,7 +116,7 @@ hull/
 │   │   │   ├── in-container/        ps.ts, ping.ts, apt-get.ts ...
 │   │   │   └── text-filters/        grep.ts, head.ts, tail.ts, wc.ts
 │   │   ├── dockerfile/              Reads a Dockerfile and .dockerignore
-│   │   ├── build/                   Cache keys, and the steps of docker build
+│   │   ├── build/                   docker build: cache keys, stages, steps and the three screens
 │   │   ├── app-programs/            Runs small Node.js, Python and Go programs, npm and pip
 │   │   ├── compose/                 parse, validate, start-order
 │   │   ├── catalogue/               One file per simulated image; packages/ has what apk and apt-get install

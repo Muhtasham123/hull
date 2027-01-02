@@ -3,7 +3,7 @@ import { planAsNewProcess } from '../commands/in-container/programs';
 import { describePackageProblem } from '../commands/in-container/package-manager';
 import { childPath } from '../files/paths';
 import { PlanBuilder } from '../plan/plan-builder';
-import { planInstall } from './npm-install';
+import { findMissingLock, planInstall } from './npm-install';
 import { missingScriptLines, noPackageFileLines, npmLogNote } from './npm-messages';
 import { readPackageFile } from './package-file';
 import type { PackageFile } from './package-file';
@@ -30,33 +30,45 @@ export function planNpm(words: readonly string[], context: ProgramContext): Prog
     case '-v':
       return planPrinted(context, [{ stream: 'stdout', text: NPM_VERSION }], 0, 'Show the version');
     case 'start':
-      return rest.length === 0
-        ? planScript('start', context)
-        : { kind: 'unsupported', what: typed };
     case 'run': {
-      const [name] = rest;
-      return name !== undefined && !name.startsWith('-') && rest.length === 1
+      const names = action === 'run' ? rest : ['start', ...rest];
+      const [name = '-'] = names;
+      return names.length === 1 && !name.startsWith('-')
         ? planScript(name, context)
         : { kind: 'unsupported', what: typed };
     }
     case 'ci':
+      return planAnyInstall('ci', rest, typed, context);
     case 'install':
     case 'i':
-      return withPackageFile(context, (file) => {
-        const problem = describePackageProblem(context);
-        return problem === null
-          ? planInstall({
-              action: action === 'ci' ? 'ci' : 'install',
-              flags: rest,
-              typed,
-              file,
-              context,
-            })
-          : { kind: 'unsupported', what: problem };
-      });
+      return planAnyInstall('install', rest, typed, context);
     default:
       return { kind: 'unsupported', what: typed };
   }
+}
+
+function planAnyInstall(
+  action: 'ci' | 'install',
+  flags: readonly string[],
+  typed: string,
+  context: ProgramContext,
+): ProgramPlan {
+  const missingLock = action === 'ci' ? findMissingLock(context) : null;
+  if (missingLock !== null) {
+    return missingLock;
+  }
+  return withPackageFile(context, (file) => {
+    const problem = describePackageProblem(context);
+    return problem === null
+      ? planInstall({
+          action,
+          flags,
+          typed,
+          file,
+          context,
+        })
+      : { kind: 'unsupported', what: problem };
+  });
 }
 
 /** Reads package.json first, as npm does. */

@@ -28,7 +28,8 @@ export type InstructionContent =
       chown: string | null;
     }
   | { kind: 'env' | 'arg' | 'label'; pairs: NameAndValue[] }
-  | { kind: 'workdir' | 'user' | 'stopsignal'; value: string }
+  | { kind: 'workdir'; value: string }
+  | { kind: 'user' | 'stopsignal'; value: string }
   | { kind: 'expose' | 'volume'; values: string[] }
   | { kind: 'shell'; words: string[] }
   /** The command is null for "HEALTHCHECK NONE". */

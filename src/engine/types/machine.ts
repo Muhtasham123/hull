@@ -85,6 +85,8 @@ export interface BuiltFiles {
 export interface BuiltImage extends BuiltFiles {
   /** Empty when neither the Dockerfile nor the image below sets one. */
   stopSignal: string;
+  /** What runs the RUN, CMD and ENTRYPOINT lines. Empty when SHELL never set it. */
+  shell: string[];
   /** What "docker image prune" deletes after the image's own ID. */
   manifestDigest: string;
   attestationDigest: string;
@@ -322,10 +324,25 @@ export interface Volume {
   labels: Record<string, string>;
 }
 
+/** One thing a build keeps, so that the next one does not have to do it again. */
 export interface BuildCacheEntry {
   key: string;
-  layer: ImageLayer;
+  /** 25 letters and digits, as "docker builder prune" prints it. */
+  id: string;
+  /** A step of a Dockerfile, a layer of a base image, or files sent by the docker command. */
+  kind: 'step' | 'base' | 'source';
+  description: string;
+  /** Null for sent files, which are not part of any image. */
+  layer: ImageLayer | null;
+  /** What the step added or changed, or the files that were sent. */
+  files: FileTree;
+  packages: PackageState;
+  sizeBytes: number;
+  /** An image was made from it, so its compressed copy is here too. */
+  isExported: boolean;
+  createdAtMs: number;
   lastUsedAtMs: number;
+  usageCount: number;
 }
 
 export interface Registry {

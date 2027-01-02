@@ -22,6 +22,8 @@ export interface CommandDefinition {
   path: readonly string[];
   /** Other paths that run the same command. */
   aliases?: readonly (readonly string[])[];
+  /** True for "docker build", whose messages say "docker buildx build" whatever was typed. */
+  printsMainPath?: true;
   summary: string;
   usage: string;
   options: readonly OptionDefinition[];

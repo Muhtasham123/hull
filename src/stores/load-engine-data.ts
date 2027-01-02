@@ -13,6 +13,10 @@ const LOADERS: Readonly<Record<EngineDataName, () => Promise<void>>> = {
     const { APP_PROGRAMS_DATA } = await import('@/engine/data/app-programs.data');
     provideEngineData('app-programs', APP_PROGRAMS_DATA);
   },
+  build: async () => {
+    const { BUILD_DATA } = await import('@/engine/data/build.data');
+    provideEngineData('build', BUILD_DATA);
+  },
   'help-texts': async () => {
     const { HELP_TEXTS } = await import('@/engine/data/help-texts.data');
     provideEngineData('help-texts', HELP_TEXTS);

@@ -26,6 +26,11 @@ export function createStepKey(parentKey: string, { text, inputs }: CacheStep): s
   return createKey(['step', parentKey, text, ...inputs]);
 }
 
+/** The files that the docker command sent, kept so that the next build sends only changes. */
+export function createSourceKey(what: 'dockerfile' | 'dockerignore' | 'context', folder: string) {
+  return createKey(['source', what, folder]);
+}
+
 /** One text for each file, from its path, permissions and contents. Its time does not count. */
 export function describeFiles(
   files: readonly (readonly [path: string, entry: FileEntry | undefined])[],
@@ -38,7 +43,7 @@ export function describeFiles(
 function describeEntry(entry: FileEntry): (string | number)[] {
   switch (entry.kind) {
     case 'file':
-      return ['file', entry.mode, entry.content ?? entry.sizeBytes];
+      return ['file', entry.mode, entry.content ?? entry.sizeBytes, ...(entry.prints ?? [])];
     case 'directory':
       return ['directory', entry.mode];
     case 'symlink':

@@ -1,4 +1,5 @@
 import { APP_PROGRAMS_DATA } from './app-programs.data';
+import { BUILD_DATA } from './build.data';
 import { provideEngineData } from './engine-data';
 import { IMAGE_DATA as NODE_24_ALPINE } from './node-24-alpine.data';
 import { IMAGE_DATA as NODE_24_SLIM } from './node-24-slim.data';
@@ -21,6 +22,7 @@ import { PACKAGE_DATA } from './packages.data';
  */
 export function provideAllEngineData(): void {
   provideEngineData('app-programs', APP_PROGRAMS_DATA);
+  provideEngineData('build', BUILD_DATA);
   provideEngineData('help-texts', HELP_TEXTS);
   provideEngineData('nginx-config', NGINX_CONFIG_DATA);
   provideEngineData('packages', PACKAGE_DATA);

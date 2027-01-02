@@ -1,3 +1,4 @@
+import { goTimeNano } from '../../../format/go-time';
 import { macAddressOf, prefixLengthOf } from '../../../behaviours/container-network';
 import { stopSignalTextOf } from '../../../behaviours/main-process';
 import {
@@ -388,10 +389,4 @@ function addressData(
 
 function portKey(port: number, protocol: string): string {
   return `${String(port)}/${protocol}`;
-}
-
-/** Go's RFC 3339 time with nanoseconds, which drops the zeros at the end of the fraction. */
-export function goTimeNano(atMs: number): string {
-  const iso = new Date(atMs).toISOString();
-  return iso.replace(/\.?0+Z$/, 'Z');
 }

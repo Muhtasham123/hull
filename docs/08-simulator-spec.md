@@ -36,7 +36,7 @@ export type FileEntry =
       owner: string;
       group: string;
       modifiedAtMs: number;
-      /** It also holds files the simulator cannot name, of this size together. */
+      /** Set when it holds more than the simulator knows, such as an installed package. */
       unknownBytes?: number;
     }
   | {
@@ -47,6 +47,8 @@ export type FileEntry =
       /** Null when the recording did not keep the contents, such as for a program. */
       content: string | null;
       sizeBytes: number;
+      /** Set for a program that "go build" made: the lines it prints. */
+      prints?: string[];
       modifiedAtMs: number;
     }
   /** A symbolic link, such as "/bin" pointing to "usr/bin" in Ubuntu. */
@@ -92,6 +94,8 @@ export interface BuiltFiles {
 export interface BuiltImage extends BuiltFiles {
   /** Empty when neither the Dockerfile nor the image below sets one. */
   stopSignal: string;
+  /** What runs the RUN, CMD and ENTRYPOINT lines. Empty when SHELL never set it. */
+  shell: string[];
   /** What "docker image prune" deletes after the image's own ID. */
   manifestDigest: string;
   attestationDigest: string;
@@ -314,10 +318,25 @@ export interface Volume {
   labels: Record<string, string>;
 }
 
+/** One thing a build keeps, so that the next one does not have to do it again. */
 export interface BuildCacheEntry {
   key: string;
-  layer: ImageLayer;
+  /** 25 letters and digits, as "docker builder prune" prints it. */
+  id: string;
+  /** A step of a Dockerfile, a layer of a base image, or files sent by the docker command. */
+  kind: 'step' | 'base' | 'source';
+  description: string;
+  /** Null for sent files, which are not part of any image. */
+  layer: ImageLayer | null;
+  /** What the step added or changed, or the files that were sent. */
+  files: FileTree;
+  packages: PackageState;
+  sizeBytes: number;
+  /** An image was made from it, so its compressed copy is here too. */
+  isExported: boolean;
+  createdAtMs: number;
   lastUsedAtMs: number;
+  usageCount: number;
 }
 
 export interface Registry {
@@ -573,7 +592,7 @@ export interface ExecutionStep {
   attachment: Attachment | null;
 }
 
-export type Attachment = ForegroundContainer | FollowingLogs | Question | LiveView;
+export type Attachment = ForegroundContainer | FollowingLogs | Question | LiveView | RunningBuild;
 
 /** "docker logs -f": new lines of the container's log are printed as they come. */
 export interface FollowingLogs {
@@ -583,6 +602,13 @@ export interface FollowingLogs {
   hasTimestamps: boolean;
   /** Lines written up to this time are on the screen already. */
   shownUntilMs: number;
+}
+
+/** "docker build". Ctrl+C stops it, and the steps that are finished stay in the build cache. */
+export interface RunningBuild {
+  kind: 'build';
+  /** How the list of steps looks when it is stopped here, with the error below it. */
+  canceledOutput: OutputLine[];
 }
 
 /** "Are you sure you want to continue? [y/N]". The next typed line is the answer. */
@@ -1126,6 +1152,8 @@ export interface CommandDefinition {
   path: readonly string[];
   /** Other paths that run the same command. */
   aliases?: readonly (readonly string[])[];
+  /** True for "docker build", whose messages say "docker buildx build" whatever was typed. */
+  printsMainPath?: true;
   summary: string;
   usage: string;
   options: readonly OptionDefinition[];
@@ -1395,7 +1423,7 @@ Failure points: name in use before step 4 (exit 125); port in use after step 4, 
 
 ### `docker build -t app .`
 
-1. `trace.api-request`. 2. `trace.build-context-sent`, minus files matched by `.dockerignore`. 3. Per instruction: `trace.build-step`, then `build-cache.stored` when not cached. 4. `image.added` and `image.tagged`. If the tag was on another image, that one becomes dangling.
+1. `trace.api-request`. 2. The Dockerfile, the base images and `.dockerignore` are read. 3. `trace.build-context-sent`, minus files matched by `.dockerignore`. 4. Per instruction: `trace.build-step`, then `build-cache.stored`. A base image that is not here is downloaded for the build alone, with the events of a pull. 5. `image.added` and `image.tagged`. If the tag was on another image, that one becomes dangling.
 
 ### `docker stop web`
 
@@ -1492,7 +1520,8 @@ The commands above are built, but these parts of them are not. Each one gives th
 | `update` | Options other than `--memory --memory-swap --cpus --restart`, and swap limits without a memory limit |
 | `pull` | `-a`, `-q`, `--platform`, and registries other than Docker Hub |
 | `images` | Filters other than `reference` and `dangling` |
-| `rmi` | `-f` on an image that a container uses |
+| `rmi` | `-f` with an ID, when a stopped container needs the image |
+| `build` | `--secret`, `--platform` and `--push`, which come in later phases, and every other option that is not in the table above. A build folder that is a web address, a Git repository or `-`. `-f -`, `--progress=rawjson`, a file named `Dockerfile.dockerignore`, a `RUN` that never ends, and `RUN` in a stage `FROM scratch` |
 | `system df` | Paused containers |
 | In a Dockerfile | `MAINTAINER`, `ONBUILD`, "here" documents (`<<EOF`), `# escape=`, `FROM --platform`, every option of `RUN`, options of `COPY` and `ADD` other than `--from` and `--chown`, `ADD` of a web address or an archive, `HEALTHCHECK --start-interval`, and variable forms such as `${NAME#word}` |
 | Every command | An ID prefix that fits more than one container or image |
@@ -1596,9 +1625,19 @@ Copy real layer counts and sizes when adding an image, using `docker history` an
 
 **Cache rule.** The key for a step is a hash of: the parent step's key, the instruction text after variables are filled in, and, for `COPY` and `ADD`, the paths and contents of the copied files. One miss means every later step in that stage misses too.
 
-**`RUN` recipes.** The simulator cannot really run commands, so `engine/dockerfile/run-recipes.ts` recognises common ones and gives believable output, files and size: `npm ci`, `npm install`, `pip install`, `apt-get update && apt-get install`, `apk add`, `go build`, `mkdir`, `echo ... > file`, `rm`, `chown`, `adduser`, `useradd`. Anything else succeeds with a small layer and the note `simulated: this RUN command was not really executed`. `RUN false` and `RUN exit N` fail.
+**What the key of a step depends on.** For `COPY --from`, the files of the other stage. For `RUN`, its variables, user, folder and shell, and the build arguments declared above it with `ARG`. For a base image, its digest. The time of a file does not count. The keys are pure functions in `src/engine/build/cache-key.ts`.
 
-**Checks.** Produce the parser's real error for unknown instructions, including "did you mean". Also warn about `JSONArgsRecommended`, `FromAsCasing` and `SecretsUsedInArgOrEnv`.
+**Order of a build.** `src/engine/build/build-run.ts`: the Dockerfile, the base images, `.dockerignore`, the files of the folder, then the steps stage by stage, then the image. A stage the result does not need is not built. The whole build is planned first and then told step by step by one of three screens: the list of a terminal, `--progress=plain`, or `-q`. Finished steps go into the build cache one by one, so the machine is valid after each step and Ctrl+C keeps them. What is printed then was recorded with a real terminal, in [29-more-builds.md](real-output/29-more-builds.md). A build takes at most 8 seconds at 1x, and the times in its output are those the steps take here.
+
+**`RUN`** really runs in the simulator: `run-step.ts` starts a container of its own for the line, and what it changed becomes the layer. So a program that is missing in the image, a missing `package.json`, a user without permission and `exit 3` fail as they do with `docker run`, with the texts of [25-run-in-a-build.md](real-output/25-run-in-a-build.md). It works for the shell commands of section 8, `npm ci`, `npm install`, `pip install`, `apt-get`, `apk add`, `go build`, `adduser`, `useradd`, `chown`, `chmod` and the small programs of section 9. A command that the simulator cannot do gets a small layer and the line `simulated: this RUN command was not really executed`. That is also so for real packages it does not know, for names of packages that do not exist, and for `apt`. It never prints that they were installed.
+
+**Warnings.** Docker checks the Dockerfile while it builds. The simulator knows `ConsistentInstructionCasing`, `NoEmptyContinuation`, `LegacyKeyValueFormat`, `SecretsUsedInArgOrEnv`, `FromAsCasing`, `StageNameCasing`, `DuplicateStageName`, `InvalidDefaultArgInFrom`, `UndefinedArgInFrom`, `UndefinedVar`, `WorkdirRelativePath`, `JSONArgsRecommended` and `MultipleInstructionsDisallowed`.
+
+**Sizes.** A layer takes whole blocks of 4 KiB for each file and folder. The size of its compressed copy is worked out from the recordings by kind of file, in `layer-size.ts`, so it is near the real one and not exact.
+
+**Building again with the same tag.** The old image stays on the computer without a name, `<untagged>`, until `docker image prune` removes it. This is what nearly every guide describes. Docker 29.10.2 with its new image store removed the old image at once in our recording ([26-built-images.md](real-output/26-built-images.md)). We keep the older behaviour on purpose, because other versions do it and the lessons explain it.
+
+**Images that were built** work in every command like pulled ones. `Image.built` holds what was put on top of an image of the catalogue: files, packages, shell and stop signal. `docker ps` shows the short ID of an image whose name is gone or belongs to another image now. Layers that two images share are counted once. `docker rmi -f` on an image that a container uses takes away only the name.
 
 ## 11. Output rules
 

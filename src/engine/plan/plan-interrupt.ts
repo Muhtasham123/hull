@@ -6,7 +6,13 @@ import { planUnsupported } from '../commands/docker/errors';
 import { toolsOf } from '../commands/in-container/container-process';
 import { activeSessionOf } from '../shell/session-shell';
 import type { Machine } from '../types/machine';
-import type { CommandPlan, ForegroundContainer, InterruptTarget, LiveView } from '../types/plan';
+import type {
+  CommandPlan,
+  ForegroundContainer,
+  InterruptTarget,
+  LiveView,
+  RunningBuild,
+} from '../types/plan';
 import { addExitCodeStep } from './exit-code-step';
 import { createLine, PlanBuilder } from './plan-builder';
 
@@ -34,6 +40,8 @@ export function planInterrupt(
       return finish(new PlanBuilder(machine), INTERRUPTED_EXIT_CODE);
     case 'following-logs':
       return planStopFollowing(machine);
+    case 'build':
+      return planCancelBuild(target, machine);
     case 'question':
       return finish(new PlanBuilder(machine), ENDED_AS_ASKED_EXIT_CODE);
     case 'live-view':
@@ -68,6 +76,17 @@ function planStopFollowing(machine: Machine): CommandPlan {
     narration: 'Ctrl+C ends docker logs. The container goes on running.',
   });
   return finish(builder, ENDED_AS_ASKED_EXIT_CODE);
+}
+
+/** As recorded in docs/real-output/29-more-builds.md. */
+function planCancelBuild({ canceledOutput }: RunningBuild, machine: Machine): CommandPlan {
+  const builder = new PlanBuilder(machine);
+  builder.addStep({
+    title: 'Cancel the build',
+    narration: 'Ctrl+C stops the step that runs now. Finished steps stay in the build cache.',
+    output: canceledOutput,
+  });
+  return finish(builder, INTERRUPTED_EXIT_CODE);
 }
 
 /** The prompt comes back below the screen that was drawn. "top" goes to a new line first. */

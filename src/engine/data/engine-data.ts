@@ -6,6 +6,8 @@ import type { PostgresLogs } from '../behaviours/postgres-logs';
 import type { AskedEnd, SignalToServer } from '../app-programs/server-end';
 import type { Answer, HttpRequest } from '../behaviours/web-server';
 import type { ProgramContext, ProgramPlan } from '../commands/in-container/programs';
+import type { CommandContext, ParsedCommand } from '../types/command';
+import type { CommandPlan } from '../types/plan';
 import type { AppServer, Container } from '../types/machine';
 
 /*
@@ -61,6 +63,8 @@ export interface EngineData extends Record<ImageDataName, ImageData> {
     answer: (container: Container, server: AppServer, request: HttpRequest) => Answer;
     end: (container: Container, signal: SignalToServer, atMs: number) => AskedEnd;
   };
+  /** Reads Dockerfiles and builds images. */
+  build: { plan: (parsed: ParsedCommand, context: CommandContext) => CommandPlan };
   /** What "--help" prints for each command, by its path. */
   'help-texts': Readonly<Record<string, string>>;
 }

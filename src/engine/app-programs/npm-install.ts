@@ -30,7 +30,7 @@ interface InstallRequest {
 
 const DURATION_MS = { nothing: 1500, express: 3000 };
 /** What npm keeps in its cache, so that the layer is as large as the recorded one. */
-const CACHE_BYTES = { nothing: 2_713_000, express: 6_050_000 };
+const CACHE_BYTES = { nothing: 2_717_000, express: 6_050_000 };
 const EXPRESS_BYTES = 3_440_000;
 const LOCK_BYTES = 31_250;
 const INNER_LOCK_BYTES = 31_124;
@@ -51,11 +51,24 @@ export function planInstall(request: InstallRequest): ProgramPlan {
   return lockProblem ?? planFiles(request, isExpress ? 'express' : 'nothing', context);
 }
 
+function readLock(context: ProgramContext) {
+  return readSource(context, childPath(directoryOf(context), 'package-lock.json'));
+}
+
+/** "npm ci" looks for the lock file first, so a missing package.json gives this error as well. */
+export function findMissingLock(context: ProgramContext): ProgramPlan | null {
+  return readLock(context).kind === 'missing' ? planMissingLock(context) : null;
+}
+
+function planMissingLock(context: ProgramContext): ProgramPlan {
+  return planFailure(context, [...noLockLines(), npmLogNote(context.nowMs)].join('\n'), 1);
+}
+
 /** "npm ci" wants a package-lock.json that fits package.json. */
 function findLockProblem({ file, context, typed }: InstallRequest): ProgramPlan | null {
-  const lock = readSource(context, childPath(directoryOf(context), 'package-lock.json'));
+  const lock = readLock(context);
   if (lock.kind === 'missing') {
-    return planFailure(context, [...noLockLines(), npmLogNote(context.nowMs)].join('\n'), 1);
+    return planMissingLock(context);
   }
   // npm wrote the file itself, and the simulator kept only its size.
   if (lock.kind === 'unsupported') {

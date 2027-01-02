@@ -27,6 +27,8 @@ import {
 interface ListingOptions {
   showsHidden: boolean;
   isLong: boolean;
+  /** "-d": a folder is listed like a file, without what is in it. */
+  listsFoldersThemselves: boolean;
   isRecursive: boolean;
 }
 
@@ -40,13 +42,14 @@ interface Operand {
 export const lsCommand: ShellCommand = {
   name: 'ls',
   plan: (words, context) => {
-    const { flags, operands, unknownOption } = readShortFlags(words, 'alR');
+    const { flags, operands, unknownOption } = readShortFlags(words, 'adlR');
     if (unknownOption !== null) {
       return planUnsupported(context.machine, `ls ${unknownOption}`);
     }
     const options: ListingOptions = {
       showsHidden: flags.has('a'),
       isLong: flags.has('l'),
+      listsFoldersThemselves: flags.has('d'),
       isRecursive: flags.has('R'),
     };
     return planListing(operands.length === 0 ? ['.'] : operands, options, context);
@@ -77,7 +80,14 @@ function planListing(
       continue;
     }
     const operand = { typed, path, entry: found.entry };
-    (found.entry.kind === 'directory' ? directories : files).push(operand);
+    const isOpened = found.entry.kind === 'directory' && !options.listsFoldersThemselves;
+    if (isOpened && context.files.kind === 'container' && !isReadable(found.entry, context)) {
+      const message = describeForbidden(typed, context);
+      output.error(message.text);
+      exitCode = message.exitCode;
+      continue;
+    }
+    (isOpened ? directories : files).push(operand);
   }
 
   const unknownDirectory = directories.find(
@@ -104,6 +114,16 @@ function planListing(
   });
 
   return planShellResult(context.machine, { output, exitCode, title: 'List files' });
+}
+
+function isReadable(entry: ExistingFileEntry, context: ShellCommandContext): boolean {
+  return hasAccess(entry, context.user, 'read');
+}
+
+function describeForbidden(typed: string, { tools }: ShellCommandContext) {
+  return tools === 'busybox'
+    ? { text: `ls: can't open '${typed}': Permission denied`, exitCode: 1 }
+    : { text: `ls: cannot open directory '${typed}': Permission denied`, exitCode: 2 };
 }
 
 /** What each kind of ls says about a name that does not exist. */

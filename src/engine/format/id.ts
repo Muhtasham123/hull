@@ -1,6 +1,8 @@
 const ID_LENGTH = 64;
 const SHORT_ID_LENGTH = 12;
 const HEX_DIGITS_PER_ROUND = 8;
+const BUILD_ID_LENGTH = 25;
+const BUILD_ID_LETTERS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
 /**
  * Creates a 64-character hexadecimal ID, like the ones Docker prints.
@@ -14,6 +16,15 @@ export function createId(seed: string, eventCount: number, purpose: string): str
     id += hash.toString(16).padStart(HEX_DIGITS_PER_ROUND, '0');
   }
   return id;
+}
+
+/** The form of the IDs of builds and of the build cache: 25 letters and digits. */
+export function createBuildId(seed: string, eventCount: number, purpose: string): string {
+  const digits = createId(seed, eventCount, `build-id:${purpose}`);
+  return Array.from({ length: BUILD_ID_LENGTH }, (_, index) => {
+    const number = Number.parseInt(digits.slice(index * 2, index * 2 + 2), 16);
+    return BUILD_ID_LETTERS[number % BUILD_ID_LETTERS.length] ?? 'a';
+  }).join('');
 }
 
 export function shortenId(id: string): string {

@@ -36,7 +36,7 @@ export interface ExecutionStep {
   attachment: Attachment | null;
 }
 
-export type Attachment = ForegroundContainer | FollowingLogs | Question | LiveView;
+export type Attachment = ForegroundContainer | FollowingLogs | Question | LiveView | RunningBuild;
 
 /** "docker logs -f": new lines of the container's log are printed as they come. */
 export interface FollowingLogs {
@@ -46,6 +46,13 @@ export interface FollowingLogs {
   hasTimestamps: boolean;
   /** Lines written up to this time are on the screen already. */
   shownUntilMs: number;
+}
+
+/** "docker build". Ctrl+C stops it, and the steps that are finished stay in the build cache. */
+export interface RunningBuild {
+  kind: 'build';
+  /** How the list of steps looks when it is stopped here, with the error below it. */
+  canceledOutput: OutputLine[];
 }
 
 /** "Are you sure you want to continue? [y/N]". The next typed line is the answer. */

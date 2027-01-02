@@ -1,10 +1,14 @@
 import { findCatalogueImageById } from '../../../catalogue/catalogue';
-import { goMap, goSet, OMITTED_LIST, OMITTED_MAP, OMITTED_TEXT } from '../../../format/go-template';
+import { createBuildId, createId } from '../../../format/id';
+import { goTimeNano } from '../../../format/go-time';
+import { OMITTED_TEXT } from '../../../format/go-template';
 import type { TemplateValue } from '../../../format/go-template';
 import { lookUpImage } from '../../../state/selectors';
 import type { CommandDefinition } from '../../../types/command';
-import type { Image, ImageConfig, Machine } from '../../../types/machine';
+import type { BuiltImage, Image, Machine } from '../../../types/machine';
 import { readImageReference, shortName } from '../image-reference';
+import { builtConfigData, imageConfigData } from './image-config-data';
+import { BUILT_INDEX_BYTES } from '../../../behaviours/disk-usage';
 import { FORMAT_OPTION, planInspect } from '../inspect-output';
 import type { InspectLookup } from '../inspect-output';
 
@@ -63,20 +67,19 @@ export function findImageObject(
   };
 }
 
-/** Null for an image that is not from the catalogue, whose details were never recorded. */
+/** Null for a pulled image without a name, whose details were never recorded. */
 export function imageInspectData(image: Image): TemplateValue | null {
+  if (image.built !== null) {
+    return builtInspectData(image, image.built);
+  }
   const entry = findCatalogueImageById(image.id);
   if (entry === null || image.tags.length === 0) {
     return null;
   }
   const { inspect } = entry;
-  const tags = [...image.tags].sort();
   return {
     Id: image.id,
-    RepoTags: tags,
-    RepoDigests: [...new Set(tags.map(repositoryOfTag))].map(
-      (repository) => `${repository}@${image.id}`,
-    ),
+    ...namesData(image),
     Comment: inspect.comment === '' ? OMITTED_TEXT : inspect.comment,
     Created: inspect.createdText,
     Config: imageConfigData(image.config, inspect.stopSignal),
@@ -84,29 +87,57 @@ export function imageInspectData(image: Image): TemplateValue | null {
     Os: 'linux',
     Size: inspect.sizeBytes,
     RootFS: { Type: 'layers', Layers: [...inspect.rootFsLayers] },
-    Descriptor: {
-      mediaType: 'application/vnd.oci.image.index.v1+json',
-      digest: image.id,
-      size: inspect.descriptorSizeBytes,
-    },
+    Descriptor: indexData(image, inspect.descriptorSizeBytes),
     Identity: { Pull: [{ Repository: `${OFFICIAL_REGISTRY}/${entry.repository}` }] },
   };
 }
 
-/** Docker leaves out what the image does not set, though a template can still read it. */
-function imageConfigData(config: ImageConfig, stopSignal: string): TemplateValue {
-  const env = Object.entries(config.env).map(([name, value]) => `${name}=${value}`);
+/** Recorded in docs/real-output/23-builds.md and 26-built-images.md. */
+function builtInspectData(image: Image, built: BuiltImage): TemplateValue {
+  const createdText = goTimeNano(image.createdAtMs);
   return {
-    User: config.user === '' ? OMITTED_TEXT : config.user,
-    ExposedPorts: config.exposedPorts.length === 0 ? OMITTED_MAP : goSet(config.exposedPorts),
-    Env: env.length === 0 ? OMITTED_LIST : env,
-    Entrypoint: config.entrypoint.length === 0 ? OMITTED_LIST : [...config.entrypoint],
-    Cmd: config.cmd.length === 0 ? OMITTED_LIST : [...config.cmd],
-    Volumes: config.volumePaths.length === 0 ? OMITTED_MAP : goSet(config.volumePaths),
-    WorkingDir: config.workingDir === '' ? OMITTED_TEXT : config.workingDir,
-    Labels: Object.keys(config.labels).length === 0 ? OMITTED_MAP : goMap(config.labels),
-    StopSignal: stopSignal === '' ? OMITTED_TEXT : stopSignal,
+    Id: image.id,
+    ...namesData(image),
+    Comment: image.layers.at(-1)?.comment ?? '',
+    Created: createdText,
+    Config: builtConfigData(image.config, built),
+    Architecture: 'amd64',
+    Os: 'linux',
+    Size: image.diskUsageBytes,
+    RootFS: { Type: 'layers', Layers: unpackedDigests(image, built) },
+    Descriptor: indexData(image, BUILT_INDEX_BYTES),
+    Identity: { Build: [{ Ref: createBuildId(image.id, 0, 'build'), CreatedAt: createdText }] },
   };
+}
+
+function namesData(image: Image) {
+  const tags = [...image.tags].sort();
+  return {
+    RepoTags: tags,
+    RepoDigests: [...new Set(tags.map(repositoryOfTag))].map(
+      (repository) => `${repository}@${image.id}`,
+    ),
+  };
+}
+
+function indexData(image: Image, sizeBytes: number): TemplateValue {
+  return {
+    mediaType: 'application/vnd.oci.image.index.v1+json',
+    digest: image.id,
+    size: sizeBytes,
+  };
+}
+
+/** The digests here are those of the unpacked layers, which differ from the downloaded ones. */
+function unpackedDigests(image: Image, built: BuiltImage): string[] {
+  const base = findCatalogueImageById(built.baseImageId);
+  const ownLayers = image.layers.slice(base?.image.layers.length ?? 0);
+  return [
+    ...(base?.inspect.rootFsLayers ?? []),
+    ...ownLayers
+      .filter((layer) => !layer.isMetadataOnly)
+      .map((layer) => `sha256:${createId('unpacked', 0, layer.digest)}`),
+  ];
 }
 
 /** "localhost:5000/app:v1" gives "localhost:5000/app": the tag is after the last colon. */
