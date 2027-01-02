@@ -48,6 +48,14 @@ const packages = z.object({
 
 const builtFiles = { baseImageId: z.string(), files: fileTree, packages };
 
+const healthcheck = z.object({
+  test: z.array(z.string()),
+  intervalMs: z.number(),
+  timeoutMs: z.number(),
+  retries: z.number(),
+  startPeriodMs: z.number(),
+});
+
 const image = z.object({
   id: z.string(),
   tags: z.array(z.string()),
@@ -64,15 +72,7 @@ const image = z.object({
     exposedPorts: z.array(z.string()),
     volumePaths: z.array(z.string()),
     labels: texts,
-    healthcheck: z
-      .object({
-        test: z.array(z.string()),
-        intervalMs: z.number(),
-        timeoutMs: z.number(),
-        retries: z.number(),
-        startPeriodMs: z.number(),
-      })
-      .nullable(),
+    healthcheck: healthcheck.nullable(),
   }),
   behaviourId: z.enum([
     'one-shot',
@@ -139,6 +139,19 @@ const container = z.object({
   hostname: z.string(),
   status: z.enum(['created', 'running', 'paused', 'restarting', 'exited', 'dead']),
   health: z.enum(['none', 'starting', 'healthy', 'unhealthy']),
+  healthChecks: z.object({
+    failingStreak: z.number(),
+    log: z.array(
+      z.object({
+        startMs: z.number(),
+        endMs: z.number(),
+        exitCode: z.number(),
+        output: z.string(),
+      }),
+    ),
+    nextAtMs: z.number().nullable(),
+  }),
+  healthcheck: healthcheck.nullable(),
   exitCode: z.number().nullable(),
   startError: z.string(),
   createdAtMs: z.number(),

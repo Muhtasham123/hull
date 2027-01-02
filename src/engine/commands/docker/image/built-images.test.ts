@@ -50,9 +50,12 @@ function withoutTagTime(lines: readonly string[]): string[] {
   return text.replace(/ +"Metadata": \{[^}]*\},\n/, '').split('\n');
 }
 
+/** The part of the recording that run-built-images.test.ts plays. */
+const FIRST_OF_HEALTH_CHECKS = 'docker build -q -t hdef -f Default .';
+
 describe('images that lose their name', () => {
   const session = createSession();
-  const blocks = blocksBetween('docker build -q -t one -t one:y -f One .', null);
+  const blocks = blocksBetween('docker build -q -t one -t one:y -f One .', FIRST_OF_HEALTH_CHECKS);
   // Build cache in "system df" has tests of its own, and the container keeps its image here.
   const LEFT_OUT = /system df/;
   let hasForcedRemoval = false;

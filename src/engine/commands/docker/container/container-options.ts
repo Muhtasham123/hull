@@ -1,7 +1,13 @@
 import { hostFileView, lookUp } from '../../../files/file-view';
 import { resolvePath } from '../../../files/paths';
 import type { OptionDefinition, ParsedCommand } from '../../../types/command';
-import type { Machine, PortBinding, PublishedPort, RestartPolicy } from '../../../types/machine';
+import type {
+  Container,
+  Machine,
+  PortBinding,
+  PublishedPort,
+  RestartPolicy,
+} from '../../../types/machine';
 
 /*
  * The options of "docker run" and "docker create", read into the container the
@@ -27,6 +33,8 @@ export const CONTAINER_OPTIONS: readonly OptionDefinition[] = [
   { name: 'pids-limit', kind: 'number', description: 'Tune container pids limit' },
   { name: 'restart', kind: 'text', description: 'Restart policy' },
   { name: 'pull', kind: 'text', description: 'Pull image before running' },
+  { name: 'entrypoint', kind: 'text', description: 'Overwrite the default ENTRYPOINT' },
+  { name: 'no-healthcheck', kind: 'flag', description: 'Disable any HEALTHCHECK' },
 ];
 
 export const RUN_OPTIONS: readonly OptionDefinition[] = [
@@ -74,6 +82,9 @@ export interface ContainerRequest {
   pidsLimit: number | null;
   restartPolicy: RestartPolicy;
   pull: PullPolicy;
+  /** Null without --entrypoint. Empty text takes the image's own away. */
+  entrypoint: string | null;
+  hasHealthcheck: boolean;
 }
 
 export type RequestReading =
@@ -131,6 +142,8 @@ function buildRequest(parsed: ParsedCommand, machine: Machine): ContainerRequest
     pidsLimit: typeof options['pids-limit'] === 'number' ? options['pids-limit'] : null,
     restartPolicy,
     pull: readPullPolicy(textOption(options['pull'])),
+    entrypoint: textOption(options['entrypoint']),
+    hasHealthcheck: options['no-healthcheck'] !== true,
   };
 }
 
@@ -345,17 +358,19 @@ export function choosePorts(
   requests: readonly PortRequest[],
   exposedPorts: readonly string[],
   publishesAll: boolean,
-  takenPorts: ReadonlySet<number>,
+  containers: readonly Container[],
 ): PublishedPort[] {
   const wanted: PortRequest[] = [...requests];
   if (publishesAll) {
     wanted.push(...portsOfPublishAll(requests, exposedPorts));
   }
-  const used = new Set(takenPorts);
+  // TCP and UDP have port numbers of their own.
+  const used = new Set(containers.flatMap(({ ports }) => ports.map(portAndProtocol)));
   return wanted.map((request) => {
-    const hostPort = request.hostPort ?? firstFreePort(used);
-    used.add(hostPort);
-    return { ...request, hostPort };
+    const hostPort = request.hostPort ?? firstFreePort(used, request.protocol);
+    const port = { ...request, hostPort };
+    used.add(portAndProtocol(port));
+    return port;
   });
 }
 
@@ -382,9 +397,13 @@ function portsOfPublishAll(
 /** Docker hands out free ports from 32768 up, as "docker port pub" shows. */
 const FIRST_EPHEMERAL_PORT = 32768;
 
-function firstFreePort(used: ReadonlySet<number>): number {
+function portAndProtocol(port: Pick<PublishedPort, 'hostPort' | 'protocol'>): string {
+  return `${String(port.hostPort)}/${port.protocol}`;
+}
+
+function firstFreePort(used: ReadonlySet<string>, protocol: PublishedPort['protocol']): number {
   let port = FIRST_EPHEMERAL_PORT;
-  while (used.has(port)) {
+  while (used.has(portAndProtocol({ hostPort: port, protocol }))) {
     port += 1;
   }
   return port;

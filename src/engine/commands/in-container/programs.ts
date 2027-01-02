@@ -64,6 +64,7 @@ import { planPs } from './ps';
 import { planPsql, planRedisCli } from './service-clients';
 import { canSetVariable, environmentOf, KEPT_BY_SHELL, shellKindOf } from './shell-environment';
 import type { ContainerShell } from './shell-environment';
+import { answerTest } from './test-command';
 import { planTopProgram } from './top';
 
 /*
@@ -195,6 +196,9 @@ export function planProgram(words: readonly string[], context: ProgramContext): 
     output.out(compiled.map((line) => `${line}\n`).join(''));
     return ranWith(createShellContext(context), output, 0);
   }
+  if (isFromScratch(context.container)) {
+    return { kind: 'not-found', program };
+  }
   const result = planKnownProgram(words, context);
   if (result.kind !== 'not-found' || !program.includes('/')) {
     return result;
@@ -203,6 +207,11 @@ export function planProgram(words: readonly string[], context: ProgramContext): 
   return isMissingFromImage(result.program, context)
     ? { kind: 'bad-path', path: program, problem: 'no-such-file' }
     : { kind: 'unsupported', what: `running ${program}` };
+}
+
+/** An image made "FROM scratch" has only what was copied into it: no shell, and no "ls". */
+function isFromScratch({ built }: Container): boolean {
+  return built?.baseImageId === '';
 }
 
 type PlanOwnProgram = (
@@ -220,6 +229,14 @@ const OWN_PROGRAMS: ReadonlyMap<string, PlanOwnProgram> = new Map<string, PlanOw
   ],
   ['id', planId],
   ['sleep', planSleep],
+  ['test', planTest],
+  [
+    '[',
+    (words, shellContext) =>
+      words.at(-1) === ']'
+        ? planTest(words.slice(0, -1), shellContext)
+        : { kind: 'unsupported', what: ['[', ...words].join(' ') },
+  ],
   ['true', (_words, shellContext) => ranWith(shellContext, new ShellOutput(), 0)],
   ['false', (_words, shellContext) => ranWith(shellContext, new ShellOutput(), 1)],
   // Only a shell knows this command that does nothing.
@@ -289,7 +306,18 @@ function planEndlessTail(context: ShellCommandContext): ProgramPlan {
 const SHELL_CHANGES: readonly ShellCommand[] = [cdCommand, exportCommand];
 
 /** Commands that are part of the shell, so they run without a process of their own. */
-const SHELL_BUILTINS = new Set([':', 'cd', 'echo', 'exit', 'export', 'false', 'pwd', 'true']);
+const SHELL_BUILTINS = new Set([
+  ':',
+  '[',
+  'cd',
+  'echo',
+  'exit',
+  'export',
+  'false',
+  'pwd',
+  'test',
+  'true',
+]);
 
 export function isShellBuiltin(name: string): boolean {
   return SHELL_BUILTINS.has(name);
@@ -566,6 +594,13 @@ function describeIds(user: User, groups: readonly Group[], tools: ToolSet): stri
   return `uid=${withName(user.uid, name)} gid=${own} groups=${all.join(',')}`;
 }
 
+function planTest(words: readonly string[], context: ShellCommandContext): ProgramPlan {
+  const answer = answerTest(words, context);
+  return answer === null
+    ? { kind: 'unsupported', what: ['test', ...words].join(' ') }
+    : ranWith(context, new ShellOutput(), answer ? 0 : 1);
+}
+
 function planSleep(words: readonly string[], context: ShellCommandContext): ProgramPlan {
   const [duration] = words;
   if (words.length !== 1 || duration === undefined || !/^\d+$/.test(duration)) {
@@ -576,6 +611,9 @@ function planSleep(words: readonly string[], context: ShellCommandContext): Prog
   builder.addStep({ title: 'Sleep', durationMs: runsForMs });
   return { kind: 'ran', plan: builder.succeed(), runsForMs };
 }
+
+/** "sh -ec" also ends the line at the first command that fails. */
+const LINE_ENDS_AT_FAILURE = '-ec';
 
 /**
  * "sh -c '...'" runs a short line of commands joined by &&, || and ;, with > and >>. Pipes
@@ -591,10 +629,13 @@ function planShell(
     // With no terminal attached, the shell reads an empty input and ends at once.
     return ranWith(createShellContext(context), new ShellOutput(), 0);
   }
-  if (flag !== '-c' || line === undefined || rest.length > 0) {
+  // The words after the line are its $0, $1 and so on, which the simulator cannot fill in.
+  const needsWords = rest.length > 0 && /\$\{?[\d@*#]/.test(line ?? '');
+  const isLine = flag === '-c' || flag === LINE_ENDS_AT_FAILURE;
+  if (!isLine || line === undefined || needsWords) {
     return { kind: 'unsupported', what: [name, ...words].join(' ') };
   }
-  return runShellLine(name, line, context);
+  return runShellLine(name, line, context, flag);
 }
 
 interface ShellRun {
@@ -620,14 +661,20 @@ interface ShellRun {
 
 const TO_TERMINAL: Routing = { stdout: { kind: 'terminal' }, stderr: { kind: 'terminal' } };
 
-function runShellLine(name: 'sh' | 'bash', line: string, context: ProgramContext): ProgramPlan {
+function runShellLine(
+  name: 'sh' | 'bash',
+  line: string,
+  context: ProgramContext,
+  flag: string,
+): ProgramPlan {
+  const unsupported: ProgramPlan = { kind: 'unsupported', what: `${name} ${flag} '${line}'` };
   const parsed = parseLine(line);
   if (parsed.kind !== 'parsed') {
-    return { kind: 'unsupported', what: `${name} -c '${line}'` };
+    return unsupported;
   }
   const loopBody = readEndlessLoop(parsed.items);
   if (loopBody === null && usesKeywords(parsed.items)) {
-    return { kind: 'unsupported', what: `${name} -c '${line}'` };
+    return unsupported;
   }
   const run: ShellRun = {
     builder: new PlanBuilder(context.machine),
@@ -635,7 +682,7 @@ function runShellLine(name: 'sh' | 'bash', line: string, context: ProgramContext
     runsForMs: 0,
     stepCount: 0,
     lastCommandStep: Number.POSITIVE_INFINITY,
-    shellCommand: `${name} -c ${line}`,
+    shellCommand: `${name} ${flag} ${line}`,
     directory: context.workingDir === '' ? '/' : context.workingDir,
     exported: exportedToShell(context),
     shell: createLineShell(name, context),
@@ -644,26 +691,39 @@ function runShellLine(name: 'sh' | 'bash', line: string, context: ProgramContext
     caughtOutput: new Map(),
   };
   if (loopBody !== null) {
-    return (
-      runLoopRound(name, loopBody, context, run) ?? {
-        kind: 'unsupported',
-        what: `${name} -c '${line}'`,
-      }
-    );
+    return runLoopRound(name, loopBody, context, run) ?? unsupported;
   }
-  for (const item of parsed.items) {
+  if (runItems(name, parsed.items, context, run, flag === LINE_ENDS_AT_FAILURE) === 'unsupported') {
+    return run.unsupportedPart === null
+      ? unsupported
+      : { kind: 'unsupported', what: run.unsupportedPart };
+  }
+  return finishShell(name, run, run.exitCode, context);
+}
+
+/** Runs the commands of the line until its end, "exit", or a failure that ends it. */
+function runItems(
+  name: 'sh' | 'bash',
+  items: readonly ListItem[],
+  context: ProgramContext,
+  run: ShellRun,
+  endsAtFailure: boolean,
+): 'done' | 'unsupported' {
+  for (const [index, item] of items.entries()) {
     if (!shouldRun(item.runsWhen, run.exitCode)) {
       continue;
     }
-    const next = runItem(name, item, context, run, item === parsed.items.at(-1));
+    const next = runItem(name, item, context, run, item === items.at(-1));
     if (next === 'unsupported') {
-      return { kind: 'unsupported', what: run.unsupportedPart ?? `${name} -c '${line}'` };
+      return 'unsupported';
     }
-    if (next === 'end') {
-      break;
+    // The result of a command before "&&" or "||" is only a question to the shell.
+    const isQuestion = (items[index + 1]?.runsWhen ?? 'always') !== 'always';
+    if (next === 'end' || (endsAtFailure && run.exitCode !== 0 && !isQuestion)) {
+      return 'done';
     }
   }
-  return finishShell(name, run, run.exitCode, context);
+  return 'done';
 }
 
 /**

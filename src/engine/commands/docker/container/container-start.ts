@@ -3,6 +3,7 @@ import {
   runsDefaultCommand,
   startServer,
 } from '../../../behaviours/main-process';
+import { findUnsupportedCheck } from '../../../behaviours/health-checks';
 import { mainWordsOf } from '../../../behaviours/main-words';
 import type { ServerStart } from '../../../behaviours/main-process';
 import { mainTerminalOf } from '../../../behaviours/processes';
@@ -99,7 +100,15 @@ export function addStartSteps(
   addIsolationSteps(builder, container, image);
   // The process starts after the steps before it, as on a real computer.
   const nowMs = options.nowMs + builder.elapsedMs;
-  return startMainProcess(builder, container, image, { ...options, nowMs, startedBy: 'student' });
+  const result = startMainProcess(builder, container, image, {
+    ...options,
+    nowMs,
+    startedBy: 'student',
+  });
+  const started = builder.machine.containers[containerId];
+  const unsupportedCheck =
+    started?.status === 'running' ? findUnsupportedCheck(builder.machine, started, nowMs) : null;
+  return unsupportedCheck === null ? result : { kind: 'unsupported', what: unsupportedCheck };
 }
 
 /** The restart policy starts the container again at atMs. Nobody asked, so only events come. */

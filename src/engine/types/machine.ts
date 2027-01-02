@@ -121,7 +121,9 @@ export interface ImageConfig {
   healthcheck: Healthcheck | null;
 }
 
+/** A time or a number of 0 was not set, so Docker uses its own. */
 export interface Healthcheck {
+  /** "CMD-SHELL" and a line, "CMD" and words, or only "NONE". */
   test: string[];
   intervalMs: number;
   timeoutMs: number;
@@ -138,6 +140,24 @@ export type BehaviourId =
   | 'node-app'
   | 'python-app'
   | 'crash-on-start';
+
+/** What the health check of a container found so far. */
+export interface HealthChecks {
+  /** How many checks failed one after the other. */
+  failingStreak: number;
+  /** The newest results, oldest first. */
+  log: HealthProbe[];
+  /** Null while nothing is checked. */
+  nextAtMs: number | null;
+}
+
+export interface HealthProbe {
+  startMs: number;
+  endMs: number;
+  /** -1 when the command did not start or took too long. */
+  exitCode: number;
+  output: string;
+}
 
 export type ContainerStatus = 'created' | 'running' | 'paused' | 'restarting' | 'exited' | 'dead';
 export type HealthStatus = 'none' | 'starting' | 'healthy' | 'unhealthy';
@@ -220,6 +240,9 @@ export interface Container {
   hostname: string;
   status: ContainerStatus;
   health: HealthStatus;
+  healthChecks: HealthChecks;
+  /** The image's HEALTHCHECK, unless --no-healthcheck turned it off. */
+  healthcheck: Healthcheck | null;
   exitCode: number | null;
   /** Why Docker could not start the container the last time it tried. '' when it could. */
   startError: string;

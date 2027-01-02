@@ -402,6 +402,19 @@ describe('docker inspect errors', () => {
     recording.expectSame('docker inspect', FLAGS);
   });
 
+  it.each([
+    '{{.Nope.Deeper}}',
+    '{{.HostConfig.LogConfig.Nope}}',
+    '{{.Config.Labels.Nope}}',
+    '{{.NetworkSettings.Networks.foo.IPAddress}}',
+    '{{json .Config.Labels.Nope}}',
+  ])('says what is missing for %s', (template) => {
+    const recording = new Recording();
+    recording.run('docker pull alpine');
+    recording.run('docker create --name tpl alpine sleep 1');
+    recording.expectSame(`docker inspect --format '${template}' tpl`, INSPECT);
+  });
+
   it('says what it does not support yet', () => {
     const recording = startedRecording();
     for (const line of [
@@ -409,7 +422,6 @@ describe('docker inspect errors', () => {
       'docker inspect --type volume web',
       'docker inspect bridge',
       "docker inspect --format '{{.Nope}}' web plain",
-      "docker inspect --format '{{.Nope.Deeper}}' web",
       "docker inspect --format '{{.Config}}' web",
       'docker image inspect --platform linux/arm64 alpine',
     ]) {

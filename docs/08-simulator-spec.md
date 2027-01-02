@@ -130,7 +130,9 @@ export interface ImageConfig {
   healthcheck: Healthcheck | null;
 }
 
+/** A time or a number of 0 was not set, so Docker uses its own. */
 export interface Healthcheck {
+  /** "CMD-SHELL" and a line, "CMD" and words, or only "NONE". */
   test: string[];
   intervalMs: number;
   timeoutMs: number;
@@ -147,6 +149,24 @@ export type BehaviourId =
   | 'node-app'
   | 'python-app'
   | 'crash-on-start';
+
+/** What the health check of a container found so far. */
+export interface HealthChecks {
+  /** How many checks failed one after the other. */
+  failingStreak: number;
+  /** The newest results, oldest first. */
+  log: HealthProbe[];
+  /** Null while nothing is checked. */
+  nextAtMs: number | null;
+}
+
+export interface HealthProbe {
+  startMs: number;
+  endMs: number;
+  /** -1 when the command did not start or took too long. */
+  exitCode: number;
+  output: string;
+}
 
 export type ContainerStatus = 'created' | 'running' | 'paused' | 'restarting' | 'exited' | 'dead';
 export type HealthStatus = 'none' | 'starting' | 'healthy' | 'unhealthy';
@@ -208,12 +228,15 @@ export interface Container {
   imageReference: string;
   /** The whole command line of the main process: the entrypoint, then the command. */
   command: string[];
-  /** The part of "command" that comes from ENTRYPOINT or --entrypoint. */
+  /** The first words of "command": the image's ENTRYPOINT, or what --entrypoint gave. */
   entrypoint: string[];
   /** The first 12 characters of the ID, unless --hostname gave another. */
   hostname: string;
   status: ContainerStatus;
   health: HealthStatus;
+  healthChecks: HealthChecks;
+  /** The image's HEALTHCHECK, unless --no-healthcheck turned it off. */
+  healthcheck: Healthcheck | null;
   exitCode: number | null;
   /** Why Docker could not start the container the last time it tried. '' when it could. */
   startError: string;
@@ -493,6 +516,14 @@ export type StateEvent =
     }
   | { type: 'container.removed'; containerId: string }
   | { type: 'container.health-changed'; containerId: string; health: HealthStatus }
+  | {
+      type: 'container.health-checked';
+      containerId: string;
+      /** Null when checks were left out after a long absence, or none can follow. */
+      probe: HealthProbe | null;
+      failingStreak: number;
+      nextAtMs: number | null;
+    }
   | { type: 'container.logged'; containerId: string; lines: LogLine[] }
   | { type: 'container.file-written'; containerId: string; path: string; entry: FileEntry }
   | { type: 'container.file-deleted'; containerId: string; path: string }
@@ -757,6 +788,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       if (event.startedBy === 'student') {
         container.restarts = { count: 0, waitMs: 0, nextStartAtMs: null };
       }
+      startHealthChecks(container, event.atMs);
       return;
     }
     case 'container.paused':
@@ -812,6 +844,9 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       return;
     case 'container.health-changed':
       requireContainer(draft, event.containerId).health = event.health;
+      return;
+    case 'container.health-checked':
+      noteHealthCheck(requireContainer(draft, event.containerId), event);
       return;
     case 'container.logged':
       requireContainer(draft, event.containerId).logs.push(...event.lines);
@@ -1451,7 +1486,7 @@ Everything the curriculum uses. **Phase** says when it is built. Anything not li
 
 | Command | Options | Phase |
 |---|---|---|
-| `run` | `-d -i -t --name --rm -p -P -e --env-file -v --mount --tmpfs --network --network-alias -w -u --entrypoint -m --memory --cpus --pids-limit --restart --read-only --cap-add --cap-drop --security-opt --health-cmd --health-interval -l --hostname --init --pull` | 1, rest as lessons need |
+| `run` | `-d -i -t --name --rm -p -P -e --env-file -v --mount --tmpfs --network --network-alias -w -u --entrypoint -m --memory --cpus --pids-limit --restart --read-only --cap-add --cap-drop --security-opt --health-cmd --health-interval --no-healthcheck -l --hostname --init --pull` | 1, `--entrypoint` and `--no-healthcheck` 5, rest as lessons need |
 | `create` | Same as `run`, without `-d` | 1 |
 | `ps`, `container ls` | `-a -q -n -l -s --no-trunc --filter --format` | 1 |
 | `start`, `stop`, `restart`, `kill` | `-a -i`, `-t`, `-s` | 1 |
@@ -1480,14 +1515,14 @@ The commands above are built, but these parts of them are not. Each one gives th
 
 | Command | Not supported |
 |---|---|
-| `run`, `create` | Options in the table above that no phase has built yet: `-v --mount --tmpfs --network --network-alias --entrypoint --read-only --cap-add --cap-drop --security-opt --health-cmd --health-interval --init`. Port ranges such as `-p 8000-8010:80`. In the foreground: `-t` without `-i`, `-i` without `-t`, and `-i` with a program other than a shell |
-| `ps` | `-s`. Filters other than `name`, `status`, `label` and `ancestor` |
+| `run`, `create` | Options in the table above that no phase has built yet: `-v --mount --tmpfs --network --network-alias --read-only --cap-add --cap-drop --security-opt --health-cmd --health-interval --init`. Port ranges such as `-p 8000-8010:80`. In the foreground: `-t` without `-i`, `-i` without `-t`, and `-i` with a program other than a shell. An image whose `HEALTHCHECK` runs something that the simulator does not |
+| `ps` | `-s`. Filters other than `name`, `status`, `health`, `label` and `ancestor` |
 | `start` | `-i` |
 | `kill` | Signals other than `KILL` |
 | `wait` | A container that has not stopped |
 | `logs` | `--until`. `--since` with anything other than a number of seconds, minutes or hours |
 | `exec` | `-i` without `-t` when nothing is piped in, `-t` without `-i` for a shell, `-d` together with `-i` or `-t` |
-| `inspect` | Health checks. Of a container with a volume, as every postgres and redis has: all of it at once and `.Mounts`, which come in phase 6. A `--format` for any other field works |
+| `inspect` | Of a container with a volume, as every postgres and redis has: all of it at once and `.Mounts`, which come in phase 6. A `--format` for any other field works |
 | `top` | Options for `ps` |
 | `stats` | Without `--no-stream` into a pipe or a file |
 | The question of `prune` | More commands after it on the same line |
@@ -1503,7 +1538,8 @@ The commands above are built, but these parts of them are not. Each one gives th
 | `ping` inside a container | A run without `-c`, a count other than 1 or 2, and addresses that no container has |
 | `which` inside a container | All of it |
 | `uname` | `-p`, `-i`, long options such as `--all`, and wrong options |
-| `sh -c` and `bash -c` | Pipes, `<` and `$(...)` inside the quotes, `>` after a command that prints and never ends, and a path through a file, as in `> /etc/passwd/x` |
+| `test` and `[` | More than one question, and questions other than `-e -f -d -s -n -z = !=`, with `!` before them |
+| `sh -c` and `bash -c` | Options other than `-ec`. `$0`, `$1` and the like, which the words after the line fill in. Pipes, `<` and `$(...)` inside the quotes, `>` after a command that prints and never ends, and a path through a file, as in `> /etc/passwd/x` |
 | Any shell | The shell's own language: `for`, `while`, `until`, `if`, `case`, `time`, `{ }` and the like. The one exception is an endless loop as the main process of a container, described below |
 | `>` and `>>` | A file the user may not write. A missing folder, or a folder in place of the file, gives the recorded error in bash and inside `sh -c`, and is not supported in a typed `sh` |
 | A program given as a path | A path in a folder the simulator knows only in part, such as `/etc/nosuch`, and one through a file, such as `/etc/passwd/x`. In a typed shell, a path that leads to no program |
@@ -1542,7 +1578,7 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 
 ### Inside a container
 
-`ls cd pwd cat echo mkdir touch rm env printenv export whoami hostname uname id ps top ping curl wget nslookup ip apt-get apk sleep exit`, plus `nginx -t` (also with `-q`) and `nginx -v`, `psql` and `redis-cli` with a few fixed answers, `chown` and `chmod` (with `-R`), `adduser`, `addgroup`, `useradd` and `groupadd` for the root user with the options that Dockerfiles use, and `node`, `npm`, `python`, `pip` and `go` for the small programs of section 9, in images that have them. A command missing from the image fails, because `curl: not found` in a slim image is a lesson in itself.
+`ls cd pwd cat echo mkdir touch rm env printenv export whoami hostname uname id ps top ping curl wget nslookup ip apt-get apk sleep test [ exit`, plus `nginx -t` (also with `-q`) and `nginx -v`, `psql` and `redis-cli` with a few fixed answers, `chown` and `chmod` (with `-R`), `adduser`, `addgroup`, `useradd` and `groupadd` for the root user with the options that Dockerfiles use, and `node`, `npm`, `python`, `pip` and `go` for the small programs of section 9, in images that have them. A command missing from the image fails, because `curl: not found` in a slim image is a lesson in itself.
 
 **Variables.** A shell adds `PWD`, `SHLVL` and, after the first `cd`, `OLDPWD` to the variables Docker gave it, and prints them in the order of its own table. `NAME=value`, `export` and `cd` work in a typed shell and inside `sh -c`. They last as long as that shell. The texts are in `docs/real-output/18-container-shells.md`.
 
@@ -1555,6 +1591,10 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 **An endless loop.** `docker run alpine sh -c "while true; do echo tick; sleep 1; done"` works, also with `while :` and with `bash -c`, so that `docker logs -f` has something to follow. The loop must be the whole line and the main process of its container. Its body is a list of plain commands that wait at least a second together, without `break`, `continue`, `exit`, pipes or anything that changes the shell, such as `cd`. The other loop that works is a busy one, `while true; do :; done`, which never waits. It writes nothing and keeps one CPU busy, so `docker stats` shows 99.82% for it, and that share of `--cpus` when the limit is below 1. Any other loop says that it is not supported. The engine plans one round at a time: `Container.nextRoundAtMs` says when the next one starts, and `planElapsedTime` plans it then. A round lasts as long as its `sleep` commands; the recorded ones took up to half a second longer. Only the newest 1000 log lines of a loop are kept, and after a long absence only the last 300 rounds are played. The recording is in `docs/real-output/21-starts-loops-and-ports.md`.
 
 **A program given as a path.** Linux does not search for it, so the path must lead to a file that may be run. `docker run alpine /etc` gives exit code 126 and `docker run alpine /nosuch` gives 127, and the container stays `Created`. Images with a start script, which are nginx, redis and postgres, differ: the script runs first, so the container did start, and the script prints the message. `src/engine/commands/in-container/start-scripts.ts` holds the words of each script. The variables of a program in such an image also pass through the script, which adds `PWD` and changes their order.
+
+**Health checks.** `Container.healthcheck` holds the `HEALTHCHECK` of the image, and `Container.healthChecks` its last five results. Docker runs the command like `docker exec` does: the first time one interval after the start, then again one interval after each check has ended. `planElapsedTime` plans each check when it is due, in `src/engine/behaviours/health-checks.ts`. Exit code 0 makes the container `healthy`. After `--retries` failures in a row it is `unhealthy`. During `--start-period` Docker looks every 5 seconds, and a failure does not count until one check has succeeded. A command that is not in the image, or takes longer than `--timeout`, gives the exit code -1. A time that the Dockerfile does not set is stored as 0, and then counts as 30 seconds, or 3 retries. Starting again sets the status back to `starting` and keeps the results, a stopped container is `unhealthy`, and a paused one is not checked. After a long absence only the last 20 checks are made. When the check runs something that the simulator cannot do, `docker run` and `docker start` say so before the container starts. The recording is in `docs/real-output/26-built-images.md`.
+
+**An image made `FROM scratch`** has only the files its Dockerfile copied. There is no shell and no `ls` in it, so every other program gives Docker's `executable file not found in $PATH`.
 
 **Redirection in `sh -c`.** `>`, `>>`, `2>` and `2>&1` work as in a typed line. The text is written when the command ends.
 

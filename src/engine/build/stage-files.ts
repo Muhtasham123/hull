@@ -71,6 +71,8 @@ export function createBuildContainer(input: BuildContainerInput): Container {
     hostname: BUILD_HOSTNAME,
     status: 'created',
     health: 'none',
+    healthChecks: { failingStreak: 0, log: [], nextAtMs: null },
+    healthcheck: null,
     exitCode: null,
     startError: '',
     createdAtMs: nowMs,

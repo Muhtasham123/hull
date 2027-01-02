@@ -115,6 +115,9 @@ function planRunOrCreate(parsed: ParsedCommand, context: CommandContext, mode: M
   if (built.kind === 'bad-name') {
     return errors.daemon(built.message);
   }
+  if (built.kind === 'no-command') {
+    return errors.daemon('no command specified');
+  }
   const { container } = built;
   if (readsOpenInput(container, request)) {
     return planUnsupported(context.machine, `${mode} -i with ${container.command.join(' ')}`);

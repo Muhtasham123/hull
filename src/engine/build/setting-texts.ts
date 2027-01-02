@@ -1,3 +1,4 @@
+import { goDuration } from '../format/go-time';
 import type { Instruction } from '../dockerfile/instruction';
 import type { Healthcheck } from '../types/machine';
 import { BuildProblem } from './build-problem';
@@ -62,18 +63,4 @@ export function toHealthcheckText(check: Healthcheck): string {
     'StartInterval:0s',
     `Retries:${String(check.retries)}}`,
   ].join(' ');
-}
-
-/** "1m30s", "3s" or "500ms". */
-export function goDuration(durationMs: number): string {
-  if (durationMs > 0 && durationMs < 1000) {
-    return `${String(durationMs)}ms`;
-  }
-  const seconds = (durationMs % 60_000) / 1000;
-  const minutes = Math.floor(durationMs / 60_000);
-  const hours = Math.floor(minutes / 60);
-  if (hours > 0) {
-    return `${String(hours)}h${String(minutes % 60)}m${String(seconds)}s`;
-  }
-  return minutes > 0 ? `${String(minutes)}m${String(seconds)}s` : `${String(seconds)}s`;
 }

@@ -129,6 +129,7 @@ const CUE_TABLE: CueTable = {
   'container.paused': (event) => [changeStatus(event.containerId)],
   'container.unpaused': (event) => [changeStatus(event.containerId)],
   'container.health-changed': (event) => [changeStatus(event.containerId)],
+  'container.health-checked': noMotion,
   'container.memory-exhausted': (event) => [
     { kind: 'fill', nodeId: memoryNodeId(event.containerId) },
     highlight(memoryNodeId(event.containerId), 'error'),

@@ -3,6 +3,7 @@ import type {
   BuildCacheEntry,
   Container,
   FileEntry,
+  HealthProbe,
   HealthStatus,
   Image,
   LogLine,
@@ -88,6 +89,14 @@ export type StateEvent =
     }
   | { type: 'container.removed'; containerId: string }
   | { type: 'container.health-changed'; containerId: string; health: HealthStatus }
+  | {
+      type: 'container.health-checked';
+      containerId: string;
+      /** Null when checks were left out after a long absence, or none can follow. */
+      probe: HealthProbe | null;
+      failingStreak: number;
+      nextAtMs: number | null;
+    }
   | { type: 'container.logged'; containerId: string; lines: LogLine[] }
   | { type: 'container.file-written'; containerId: string; path: string; entry: FileEntry }
   | { type: 'container.file-deleted'; containerId: string; path: string }

@@ -12,12 +12,12 @@ import { splitOptions, splitWords } from './instruction-words';
 
 /* Reads HEALTHCHECK, the only instruction with options that hold times and numbers. */
 
-/** What Docker uses for an option that is left out. */
-const HEALTHCHECK_DEFAULTS: HealthcheckOptions = {
-  intervalMs: 30_000,
-  timeoutMs: 30_000,
+/** An image notes 0 for what is left out. Docker uses its own values when it checks. */
+const NOT_SET: HealthcheckOptions = {
+  intervalMs: 0,
+  timeoutMs: 0,
   startPeriodMs: 0,
-  retries: 3,
+  retries: 0,
 };
 
 const HEALTHCHECK_TIMES: Readonly<Record<string, 'intervalMs' | 'timeoutMs' | 'startPeriodMs'>> = {
@@ -30,7 +30,7 @@ const HEALTHCHECK_OPTIONS = ['interval', 'retries', 'start-interval', 'start-per
 
 export function readHealthcheck(rest: string): InstructionReading {
   const { options: typedOptions, rest: afterOptions } = splitOptions(rest);
-  const options = { ...HEALTHCHECK_DEFAULTS };
+  const options = { ...NOT_SET };
   for (const option of typedOptions) {
     const problem = applyHealthcheckOption(options, option);
     if (problem !== null) {
@@ -71,7 +71,7 @@ function applyHealthcheckOption(
     if (durationMs === null) {
       return wrong(`time: invalid duration "${text}"`);
     }
-    options[time] = durationMs === 0 ? options[time] : durationMs;
+    options[time] = durationMs;
     return null;
   }
   if (name === 'retries') {
@@ -87,7 +87,6 @@ function applyRetries(options: HealthcheckOptions, text: string): InstructionRea
       ? unsupportedOption('HEALTHCHECK', `retries=${text}`)
       : wrong(`strconv.ParseInt: parsing "${text}": invalid syntax`);
   }
-  // Docker reads 0 as "not set".
-  options.retries = Number(text) === 0 ? HEALTHCHECK_DEFAULTS.retries : Number(text);
+  options.retries = Number(text);
   return null;
 }

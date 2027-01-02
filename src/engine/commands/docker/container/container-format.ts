@@ -37,7 +37,7 @@ export function statusText(container: Container, nowMs: number): string {
     case 'created':
       return 'Created';
     case 'running':
-      return `Up ${formatDuration(nowMs - (container.startedAtMs ?? nowMs))}`;
+      return `Up ${formatDuration(nowMs - (container.startedAtMs ?? nowMs))}${healthText(container)}`;
     case 'paused':
       return `Up ${formatDuration(nowMs - (container.startedAtMs ?? nowMs))} (Paused)`;
     case 'restarting':
@@ -46,6 +46,19 @@ export function statusText(container: Container, nowMs: number): string {
       return `Exited ${describeExit(container, nowMs)}`;
     case 'dead':
       return 'Dead';
+  }
+}
+
+/** " (healthy)", and nothing for a container without a health check. */
+function healthText({ health }: Container): string {
+  switch (health) {
+    case 'none':
+      return '';
+    case 'starting':
+      return ' (health: starting)';
+    case 'healthy':
+    case 'unhealthy':
+      return ` (${health})`;
   }
 }
 

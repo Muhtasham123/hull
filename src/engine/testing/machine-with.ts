@@ -70,6 +70,8 @@ export function createTestContainer(image: Image, overrides: Partial<Container> 
     hostname: 'testhostname',
     status: 'created',
     health: 'none',
+    healthChecks: { failingStreak: 0, log: [], nextAtMs: null },
+    healthcheck: image.config.healthcheck,
     exitCode: null,
     startError: '',
     createdAtMs: TEST_NOW_MS,

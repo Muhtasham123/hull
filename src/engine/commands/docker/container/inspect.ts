@@ -1,4 +1,5 @@
 import { goTimeNano } from '../../../format/go-time';
+import { healthcheckData } from '../image/image-config-data';
 import { macAddressOf, prefixLengthOf } from '../../../behaviours/container-network';
 import { stopSignalTextOf } from '../../../behaviours/main-process';
 import {
@@ -113,9 +114,6 @@ function unsupportedPart(container: Container, machine: Machine): string | null 
   if (container.status === 'dead') {
     return 'a container that is dead';
   }
-  if (container.health !== 'none') {
-    return 'a container with a health check';
-  }
   const otherNetwork = container.endpoints.find(
     (endpoint) => machine.networks[endpoint.networkId]?.name !== 'bridge',
   );
@@ -165,7 +163,25 @@ function stateData(container: Container): TemplateValue {
     Error: container.startError,
     StartedAt: container.startedAtMs === null ? ZERO_TIME : goTimeNano(container.startedAtMs),
     FinishedAt: container.finishedAtMs === null ? ZERO_TIME : goTimeNano(container.finishedAtMs),
-    Health: OMITTED_POINTER,
+    Health: healthData(container),
+  });
+}
+
+function healthData({ health, healthChecks }: Container): TemplateValue {
+  if (health === 'none') {
+    return OMITTED_POINTER;
+  }
+  return goStruct({
+    Status: health,
+    FailingStreak: healthChecks.failingStreak,
+    Log: healthChecks.log.map((probe) =>
+      goStruct({
+        Start: goTimeNano(probe.startMs),
+        End: goTimeNano(probe.endMs),
+        ExitCode: probe.exitCode,
+        Output: probe.output,
+      }),
+    ),
   });
 }
 
@@ -289,6 +305,7 @@ function configData(container: Container, machine: Machine): TemplateValue {
     StdinOnce: container.isInteractive && !container.isDetached,
     Env: Object.entries(container.env).map(([name, value]) => `${name}=${value}`),
     Cmd: container.command.slice(entrypoint.length),
+    Healthcheck: healthcheckData(container.healthcheck),
     Image: container.imageReference,
     Volumes: volumePaths.length === 0 ? GO_NIL_MAP : goSet(volumePaths),
     WorkingDir: container.workingDir,

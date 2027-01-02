@@ -8,7 +8,14 @@ import { needEngineData } from '../../../data/engine-data';
 import type { PlanBuilder } from '../../../plan/plan-builder';
 import { isContainerUp, listContainers } from '../../../state/selectors';
 import type { MachineEvent, SignalName } from '../../../types/events';
-import type { BuiltFiles, Container, Image, LogLine, Machine } from '../../../types/machine';
+import type {
+  BuiltFiles,
+  Container,
+  Healthcheck,
+  Image,
+  LogLine,
+  Machine,
+} from '../../../types/machine';
 import type { OutputLine } from '../../../types/plan';
 import type { ContainerRequest } from './container-options';
 import { choosePorts } from './container-options';
@@ -29,6 +36,7 @@ export function nameConflictMessage(name: string, holder: Container): string {
 export type BuiltContainer =
   | { kind: 'built'; container: Container }
   | { kind: 'name-taken'; holder: Container }
+  | { kind: 'no-command' }
   | { kind: 'bad-name'; message: string };
 
 /** A new container in the Created state, or the container already using the name. */
@@ -53,23 +61,22 @@ export function buildContainer(
       containers.some((container) => container.name === candidate),
     );
   const id = createId(machine.seed, machine.eventCount, `container:${name}`);
-  const command = [
-    ...image.config.entrypoint,
-    ...(request.commandWords.length > 0 ? request.commandWords : image.config.cmd),
-  ];
-  const takenPorts = new Set(
-    containers.flatMap((container) => container.ports.map((port) => port.hostPort)),
-  );
+  const { entrypoint, command } = readCommand(request, image);
+  if (command.length === 0) {
+    return { kind: 'no-command' };
+  }
   const container: Container = {
     id,
     name,
     imageId: image.id,
     imageReference: request.imageText,
     command,
-    entrypoint: image.config.entrypoint,
+    entrypoint,
     hostname: request.hostname ?? id.slice(0, 12),
     status: 'created',
     health: 'none',
+    healthChecks: { failingStreak: 0, log: [], nextAtMs: null },
+    healthcheck: request.hasHealthcheck ? image.config.healthcheck : NO_HEALTHCHECK,
     exitCode: null,
     startError: '',
     createdAtMs: nowMs,
@@ -82,7 +89,7 @@ export function buildContainer(
     env: mergeEnvironment(request.env, image.config.env),
     workingDir: request.workingDir ?? image.config.workingDir,
     user: request.user ?? image.config.user,
-    ports: choosePorts(request.ports, image.config.exposedPorts, request.publishesAll, takenPorts),
+    ports: choosePorts(request.ports, image.config.exposedPorts, request.publishesAll, containers),
     mounts: [],
     endpoints: [],
     limits: {
@@ -106,6 +113,28 @@ export function buildContainer(
     logs: [],
   };
   return { kind: 'built', container };
+}
+
+/** What --no-healthcheck leaves in the container. */
+const NO_HEALTHCHECK: Healthcheck = {
+  test: ['NONE'],
+  intervalMs: 0,
+  timeoutMs: 0,
+  retries: 0,
+  startPeriodMs: 0,
+};
+
+/** --entrypoint replaces ENTRYPOINT, and with it the image's own CMD, which belonged to it. */
+function readCommand(
+  { entrypoint: given, commandWords }: ContainerRequest,
+  { config }: Image,
+): { entrypoint: string[]; command: string[] } {
+  if (given === null) {
+    const words = commandWords.length > 0 ? commandWords : config.cmd;
+    return { entrypoint: config.entrypoint, command: [...config.entrypoint, ...words] };
+  }
+  const entrypoint = given === '' ? [] : [given];
+  return { entrypoint, command: [...entrypoint, ...commandWords] };
 }
 
 /**

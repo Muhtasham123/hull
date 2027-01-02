@@ -1,4 +1,5 @@
 import { produce } from 'immer';
+import { endHealthChecks, noteHealthCheck, startHealthChecks } from './health-events';
 import { LAST_PID_OF_START } from './process-ids';
 import type { MachineEvent } from '../types/events';
 import type { Container, Machine } from '../types/machine';
@@ -78,6 +79,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       if (event.startedBy === 'student') {
         container.restarts = { count: 0, waitMs: 0, nextStartAtMs: null };
       }
+      startHealthChecks(container, event.atMs);
       return;
     }
     case 'container.paused':
@@ -139,6 +141,9 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       return;
     case 'container.health-changed':
       requireContainer(draft, event.containerId).health = event.health;
+      return;
+    case 'container.health-checked':
+      noteHealthCheck(requireContainer(draft, event.containerId), event);
       return;
     case 'container.logged':
       requireContainer(draft, event.containerId).logs.push(...event.lines);
@@ -263,7 +268,7 @@ function goOnWithLoop(container: Container, round: { atMs: number; nextRoundAtMs
 }
 
 function endMainProcess(container: Container, end: { atMs: number; exitCode: number }): void {
-  container.health = 'none';
+  endHealthChecks(container);
   container.exitCode = end.exitCode;
   container.finishedAtMs = end.atMs;
   container.plannedExit = null;
