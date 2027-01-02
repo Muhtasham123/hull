@@ -59,7 +59,10 @@ export class PlainScreen implements BuildScreen {
 }
 
 /** What takes longer is announced first. */
-function describeDetail({ text, durationMs }: Vertex['details'][number]): string[] {
+function describeDetail({ text, durationMs, isWarning }: Vertex['details'][number]): string[] {
+  if (isWarning === true) {
+    return [text];
+  }
   const end = `${text} ${formatSeconds(durationMs)} done`;
   const isCount = /^transferring|\d+B$/.test(text);
   return durationMs >= 100 && !isCount ? [text, end] : [end];

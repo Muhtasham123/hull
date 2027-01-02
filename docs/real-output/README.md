@@ -34,7 +34,7 @@ These files are the ground truth for the simulated shell. They were recorded by 
 | [28-small-web-servers.md](28-small-web-servers.md) | Small web servers in Node.js, Express and Python: start, log, headers, `curl`, `stats`, `ps`, and how they stop |
 | [29-more-builds.md](29-more-builds.md) | `COPY --from` an image, a stage on top of a stage, a step that fails in the middle, a base image that is not on the computer, what `RUN` sees, unusual options, and Ctrl+C during a build |
 | [30-again-files-and-help.md](30-again-files-and-help.md) | A second build with the same tag while a container uses the old image, `WORKDIR` and `COPY` where a file is in the way, `date` and `/etc/os-release` in every catalogue image, `curl --help` |
-| [31-good-dockerfiles.md](31-good-dockerfiles.md) | A `--build-arg` that no `ARG` knows, `npm install` as a user without permission, a build context with and without `node_modules` |
+| [31-good-dockerfiles.md](31-good-dockerfiles.md) | A `--build-arg` that no `ARG` knows, `npm install` as a user without permission, a build context with and without `node_modules`, a `COPY` of an ignored file |
 
 ## Oddities to know before copying
 

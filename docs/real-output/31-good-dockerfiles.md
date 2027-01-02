@@ -1,6 +1,6 @@
 # Real output: Builds for the lessons about good Dockerfiles
 
-Recorded on 2 January 2027 with Docker client and engine 29.10.2 and buildx. The terminal was 160 columns wide. Read [README.md](README.md) first for the known oddities. The times depend on the computer. A build argument that no `ARG` knows, `npm install` as a user who may not write into the folder, and a build context with and without `node_modules`.
+Recorded on 2 January 2027 with Docker client and engine 29.10.2 and buildx. The terminal was 160 columns wide. Read [README.md](README.md) first for the known oddities. The times depend on the computer. A build argument that no `ARG` knows, `npm install` as a user who may not write into the folder, a build context with and without `node_modules`, and a `COPY` of a file that `.dockerignore` leaves out. Color codes were taken out.
 
 ## The files
 
@@ -545,4 +545,234 @@ package-lock.json
 package.json
 server.js
 [exit 0]
+```
+
+`ignored/Dockerfile`:
+
+```text
+FROM alpine
+WORKDIR /app
+COPY menu.txt .
+CMD ["cat", "menu.txt"]
+```
+
+`ignored/Several`:
+
+```text
+FROM alpine
+WORKDIR /app
+COPY Dockerfile menu.txt .
+```
+
+`ignored/Add`:
+
+```text
+FROM alpine
+WORKDIR /app
+ADD ./menu.txt .
+```
+
+`ignored/menu.txt`:
+
+```text
+Soup
+Bread
+```
+
+`ignored/.dockerignore`:
+
+```text
+*.txt
+```
+
+## `docker build --progress=plain ignored`
+
+```text
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 102B done
+#1 WARN: CopyIgnoredFile: Attempting to Copy file "menu.txt" that is excluded by .dockerignore (line 3)
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/alpine:latest
+#2 DONE 0.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 46B done
+#3 DONE 0.0s
+
+#4 [internal] load build context
+#4 transferring context: 2B done
+#4 DONE 0.0s
+
+#5 [2/3] WORKDIR /app
+#5 CACHED
+
+#6 [3/3] COPY menu.txt .
+#6 ERROR: failed to calculate checksum of ref m6akykvwqjnuceid67aq75l9s::mbp9uqetkdk6z1dibg20vt5j4: "/menu.txt": not found
+
+#7 [1/3] FROM docker.io/library/alpine:latest@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+#7 resolve docker.io/library/alpine:latest@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e done
+#7 CANCELED
+------
+ > [3/3] COPY menu.txt .:
+------
+
+ 1 warning found (use docker --debug to expand):
+ - CopyIgnoredFile: Attempting to Copy file "menu.txt" that is excluded by .dockerignore (line 3)
+Dockerfile:3
+--------------------
+   1 |     FROM alpine
+   2 |     WORKDIR /app
+   3 | >>> COPY menu.txt .
+   4 |     CMD ["cat", "menu.txt"]
+   5 |
+--------------------
+ERROR: failed to build: failed to solve: failed to compute cache key: failed to calculate checksum of ref m6akykvwqjnuceid67aq75l9s::mbp9uqetkdk6z1dibg20vt5j4: "/menu.txt": not found
+[exit 1]
+```
+
+## `docker build ignored`
+
+```text
+
+[+] Building 0.1s (7/7) FINISHED                                                                                                                 docker:default
+ => [internal] load build definition from Dockerfile                                                                                                       0.0s
+ => => transferring dockerfile: 102B                                                                                                                       0.0s
+ => WARN: CopyIgnoredFile: Attempting to Copy file "menu.txt" that is excluded by .dockerignore (line 3)                                                   0.0s
+ => [internal] load metadata for docker.io/library/alpine:latest                                                                                           0.0s
+ => [internal] load .dockerignore                                                                                                                          0.0s
+ => => transferring context: 46B                                                                                                                           0.0s
+ => CANCELED [1/3] FROM docker.io/library/alpine:latest@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e                            0.0s
+ => => resolve docker.io/library/alpine:latest@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e                                     0.0s
+ => [internal] load build context                                                                                                                          0.0s
+ => => transferring context: 2B                                                                                                                            0.0s
+ => CACHED [2/3] WORKDIR /app                                                                                                                              0.0s
+ => ERROR [3/3] COPY menu.txt .                                                                                                                            0.0s
+------
+ > [3/3] COPY menu.txt .:
+------
+
+ 1 warning found (use docker --debug to expand):
+ - CopyIgnoredFile: Attempting to Copy file "menu.txt" that is excluded by .dockerignore (line 3)
+Dockerfile:3
+--------------------
+   1 |     FROM alpine
+   2 |     WORKDIR /app
+   3 | >>> COPY menu.txt .
+   4 |     CMD ["cat", "menu.txt"]
+   5 |
+--------------------
+ERROR: failed to build: failed to solve: failed to compute cache key: failed to calculate checksum of ref m6akykvwqjnuceid67aq75l9s::z7vl4uurnlf95jbd8aec1cy75: "/menu.txt": not found
+[exit 1]
+```
+
+## `docker build --progress=plain -f ignored/Several ignored`
+
+```text
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Several
+#1 transferring dockerfile: 86B done
+#1 WARN: CopyIgnoredFile: Attempting to Copy file "menu.txt" that is excluded by .dockerignore (line 3)
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/alpine:latest
+#2 DONE 0.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 46B done
+#3 DONE 0.0s
+
+#4 [internal] load build context
+#4 transferring context: 102B done
+#4 DONE 0.0s
+
+#5 [2/3] WORKDIR /app
+#5 CACHED
+
+#6 [3/3] COPY Dockerfile menu.txt .
+#6 ERROR: failed to calculate checksum of ref m6akykvwqjnuceid67aq75l9s::25dcgu7e39gss66jfmyp07ft7: "/menu.txt": not found
+
+#7 [1/3] FROM docker.io/library/alpine:latest@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+#7 resolve docker.io/library/alpine:latest@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e done
+#7 CANCELED
+------
+ > [3/3] COPY Dockerfile menu.txt .:
+------
+
+ 1 warning found (use docker --debug to expand):
+ - CopyIgnoredFile: Attempting to Copy file "menu.txt" that is excluded by .dockerignore (line 3)
+Several:3
+--------------------
+   1 |     FROM alpine
+   2 |     WORKDIR /app
+   3 | >>> COPY Dockerfile menu.txt .
+   4 |
+--------------------
+ERROR: failed to build: failed to solve: failed to compute cache key: failed to calculate checksum of ref m6akykvwqjnuceid67aq75l9s::25dcgu7e39gss66jfmyp07ft7: "/menu.txt": not found
+[exit 1]
+```
+
+## `docker build --progress=plain -f ignored/Add ignored`
+
+```text
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Add
+#1 transferring dockerfile: 72B done
+#1 WARN: CopyIgnoredFile: Attempting to Add file "menu.txt" that is excluded by .dockerignore (line 3)
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/alpine:latest
+#2 DONE 0.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 46B done
+#3 DONE 0.0s
+
+#4 [internal] load build context
+#4 transferring context: 2B done
+#4 DONE 0.0s
+
+#5 [2/3] WORKDIR /app
+#5 CACHED
+
+#6 [3/3] ADD ./menu.txt .
+#6 ERROR: failed to calculate checksum of ref m6akykvwqjnuceid67aq75l9s::vfwy7en6mhox5r21z8dbh6yx3: "/menu.txt": not found
+
+#7 [1/3] FROM docker.io/library/alpine:latest@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+#7 resolve docker.io/library/alpine:latest@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e done
+#7 CANCELED
+------
+ > [3/3] ADD ./menu.txt .:
+------
+
+ 1 warning found (use docker --debug to expand):
+ - CopyIgnoredFile: Attempting to Add file "menu.txt" that is excluded by .dockerignore (line 3)
+Add:3
+--------------------
+   1 |     FROM alpine
+   2 |     WORKDIR /app
+   3 | >>> ADD ./menu.txt .
+   4 |
+--------------------
+ERROR: failed to build: failed to solve: failed to compute cache key: failed to calculate checksum of ref m6akykvwqjnuceid67aq75l9s::vfwy7en6mhox5r21z8dbh6yx3: "/menu.txt": not found
+[exit 1]
+```
+
+## `docker build -q ignored`
+
+```text
+Dockerfile:3
+--------------------
+   1 |     FROM alpine
+   2 |     WORKDIR /app
+   3 | >>> COPY menu.txt .
+   4 |     CMD ["cat", "menu.txt"]
+   5 |
+--------------------
+ERROR: failed to build: failed to solve: failed to compute cache key: failed to calculate checksum of ref m6akykvwqjnuceid67aq75l9s::vzs0b4v8xxr8slg00npm51mk1: "/menu.txt": not found
+[exit 1]
 ```

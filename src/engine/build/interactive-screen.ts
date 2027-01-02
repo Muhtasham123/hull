@@ -112,8 +112,12 @@ export class InteractiveScreen implements BuildScreen {
     const tone = TONES[vertex.state];
     const mark = { done: '', cached: 'CACHED ', error: 'ERROR ', canceled: 'CANCELED ' };
     const time = vertex.state === 'cached' && vertex.details.length === 0 ? 0 : vertex.durationMs;
-    const details = vertex.details.map(({ text, durationMs }) =>
-      this.row(` => => ${text}`, formatSeconds(durationMs), tone),
+    const details = vertex.details.map(({ text, durationMs, isWarning }) =>
+      this.row(
+        isWarning === true ? ` => ${text}` : ` => => ${text}`,
+        formatSeconds(durationMs),
+        isWarning === true ? 'warning' : tone,
+      ),
     );
     const note: Row[] =
       vertex.note === null ? [] : [{ text: ` => => # ${vertex.note}`, tone: 'hint' }];

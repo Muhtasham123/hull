@@ -1765,7 +1765,7 @@ Copy real layer counts and sizes when adding an image, using `docker history` an
 
 **Installed packages in the build context.** `node_modules` on the student's computer holds folders with a size and without their files (`FileEntry.unknownBytes`). `build-context.ts` counts what they send, and a `COPY` writes them again even where the same packages are in the image already, as real Docker does.
 
-**Warnings.** Docker checks the Dockerfile while it builds. The simulator knows `ConsistentInstructionCasing`, `NoEmptyContinuation`, `LegacyKeyValueFormat`, `SecretsUsedInArgOrEnv`, `FromAsCasing`, `StageNameCasing`, `DuplicateStageName`, `InvalidDefaultArgInFrom`, `UndefinedArgInFrom`, `UndefinedVar`, `WorkdirRelativePath`, `JSONArgsRecommended` and `MultipleInstructionsDisallowed`.
+**Warnings.** Docker checks the Dockerfile while it builds. The simulator knows `ConsistentInstructionCasing`, `NoEmptyContinuation`, `LegacyKeyValueFormat`, `SecretsUsedInArgOrEnv`, `FromAsCasing`, `StageNameCasing`, `DuplicateStageName`, `InvalidDefaultArgInFrom`, `UndefinedArgInFrom`, `UndefinedVar`, `WorkdirRelativePath`, `JSONArgsRecommended`, `MultipleInstructionsDisallowed` and `CopyIgnoredFile`. The last one also stands below the line that sends the Dockerfile.
 
 **Sizes.** A layer takes whole blocks of 4 KiB for each file and folder. The size of its compressed copy is worked out from the recordings by kind of file, in `layer-size.ts`, so it is near the real one and not exact.
 

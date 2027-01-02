@@ -21,6 +21,11 @@ const FILES = [
   'modules/package.json',
   'modules/server.js',
   'modules/.env',
+  'ignored/Dockerfile',
+  'ignored/Several',
+  'ignored/Add',
+  'ignored/menu.txt',
+  'ignored/.dockerignore',
 ];
 const LOCK_BYTES = 31_250;
 const OWNER = { owner: 'student', group: 'student', modifiedAtMs: Date.UTC(2026, 11, 1) };
@@ -33,6 +38,22 @@ function hideLogName(lines: readonly string[]): string[] {
 /** What the steps that made files say about their size, such as "4.85MB". */
 function readSizes(lines: readonly string[]): string[] {
   return lines.flatMap((line) => /(?:npm install|COPY \. \.) # .* (\S+B) /.exec(line)?.[1] ?? []);
+}
+
+/**
+ * Docker makes the folder while it looks for the file, and sometimes is done first. The
+ * simulator finds the missing file before any step. It also does not count what Docker already
+ * sent of the other files in the same line.
+ */
+function withoutRace(lines: readonly string[]): string[] {
+  return lines
+    .filter(
+      (line) =>
+        !/\] WORKDIR \/app$|^\[\+\] Building|^transferring context|^(?:CACHED|CANCELED|DONE)$/.test(
+          line,
+        ),
+    )
+    .map((line) => line.replace(/^ERROR: failed to compute cache key: /, 'ERROR: '));
 }
 
 const played = (() => {
@@ -79,6 +100,10 @@ describe('the recording of good Dockerfiles', () => {
       return;
     }
     const normalise = command.includes('plain') ? normalisePlainBuild : normaliseBuild;
+    if (command.endsWith(' ignored')) {
+      expect(withoutRace(normalise(run.lines))).toEqual(withoutRace(normalise(recorded)));
+      return;
+    }
     expect(hideLogName(normalise(run.lines))).toEqual(hideLogName(normalise(recorded)));
   });
 

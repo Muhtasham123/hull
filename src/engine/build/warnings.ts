@@ -4,7 +4,7 @@ import type { FromInstruction, Stage } from './stages';
 
 /*
  * What Docker prints below a build about a Dockerfile that works but could be better. Texts
- * from docs/real-output/24-dockerfile-errors.md.
+ * from docs/real-output/24-dockerfile-errors.md and 31-good-dockerfiles.md.
  */
 
 interface Warning {
@@ -156,6 +156,14 @@ export class Warnings {
     const keyword = instruction.kind.toUpperCase();
     const reason = `JSON arguments recommended for ${keyword} to prevent unintended behavior related to OS signals`;
     this.add('JSONArgsRecommended', reason, instruction);
+  }
+
+  /** A file that is there, and that .dockerignore keeps away. Gives the text of the warning. */
+  addIgnoredCopy(instruction: Instruction, path: string): string {
+    const keyword = instruction.kind === 'add' ? 'Add' : 'Copy';
+    const reason = `Attempting to ${keyword} file "${path}" that is excluded by .dockerignore`;
+    this.add('CopyIgnoredFile', reason, instruction);
+    return `WARN: CopyIgnoredFile: ${reason} (line ${String(instruction.startLine)})`;
   }
 
   checkRepeated(instructions: readonly Instruction[]): void {

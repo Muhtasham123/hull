@@ -27,6 +27,8 @@ export interface Vertex {
 export interface VertexDetail {
   text: string;
   durationMs: number;
+  /** A warning stands in the list like a step of its own, and has no time in plain text. */
+  isWarning?: boolean;
 }
 
 type VertexInput = Pick<Vertex, 'name' | 'title' | 'narration' | 'durationMs'> & Partial<Vertex>;

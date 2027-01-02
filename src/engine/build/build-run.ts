@@ -1,8 +1,10 @@
 import type { ImageReference } from '../commands/docker/image-reference';
 import type { Instruction, SourceRange } from '../dockerfile/instruction';
+import { readDockerignore } from '../dockerfile/dockerignore';
 import { parseDockerfile } from '../dockerfile/parse-dockerfile';
 import { printExcerpt } from '../dockerfile/source-excerpt';
 import { hostFileView } from '../files/file-view';
+import { normalisePath } from '../files/paths';
 import type { BuildOutlineStage } from '../types/events';
 import type { Machine } from '../types/machine';
 import { BaseLoader } from './base-loader';
@@ -13,7 +15,7 @@ import { BuildProblem } from './build-problem';
 import type { BuildRequest } from './build-request';
 import type { ConvertedStage, FileStep } from './stage-step';
 import { selectSources } from './copy-files';
-import type { CopySelection } from './copy-files';
+import type { CopySelection, CopyStep } from './copy-files';
 import { outlineOfStages, outlineOfText } from './build-outline';
 import { createExportVertex } from './export-vertex';
 import { createHistory, createImageOfStage } from './image-of-stage';
@@ -150,7 +152,11 @@ class BuildRun {
     const selections = new Map<FileStep, CopySelection>();
     for (const step of converted.flatMap(({ steps }) => steps)) {
       if (step.kind === 'copy' && step.from === null) {
-        selections.set(step, selectSources(step, view));
+        const selection = selectSources(step, view);
+        selections.set(step, selection);
+        if (selection.kind === 'missing') {
+          this.warnAboutIgnoredFiles(step);
+        }
       }
     }
     if (selections.size === 0) {
@@ -162,6 +168,18 @@ class BuildRun {
     ) as BuildContext['files'];
     this.vertices.push(this.sources.context(files));
     return selections;
+  }
+
+  /** Docker shows this warning twice: below the line of the Dockerfile, and at the end. */
+  private warnAboutIgnoredFiles({ instruction, sources }: CopyStep): void {
+    const isIgnored = readDockerignore(this.context.ignoreText ?? '');
+    for (const source of sources) {
+      const path = normalisePath(`/${source}`).slice(1);
+      if (isIgnored(path)) {
+        const text = this.warnings.addIgnoredCopy(instruction, path);
+        this.vertices[0]?.details.push({ text, durationMs: 0, isWarning: true });
+      }
+    }
   }
 
   private exportImage(state: StageState): string {
