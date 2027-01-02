@@ -152,10 +152,12 @@ test('the memory bar says in words how full it is, also with reduced motion', as
   await lesson.shell.input.focus();
   await lesson.shell.run('docker rm evening');
   await lesson.shell.run('docker run -d --name web --memory 64m nginx:alpine');
-  await expect(objects.getByRole('button', { name: 'memory, 3.3MiB / 64MiB' })).toBeAttached();
+  await expect(
+    objects.getByRole('button', { name: 'memory of web, 3.3MiB / 64MiB' }),
+  ).toBeAttached();
 
   await lesson.shell.run('docker run --name big --memory 64m alpine tail /dev/zero');
-  await expect(objects.getByRole('button', { name: 'memory, full / 64MiB' })).toBeAttached();
+  await expect(objects.getByRole('button', { name: 'memory of big, full / 64MiB' })).toBeAttached();
   await expect(
     objects.getByRole('button', { name: /^container big, exited \(137\)/ }),
   ).toBeAttached();
