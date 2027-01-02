@@ -1,7 +1,8 @@
 import { endsWhenAsked, runsDefaultCommand, stopSignalOf } from '../../../behaviours/main-process';
 import { findSetupStage, postgresInterruptedSetupLogs } from '../../../behaviours/postgres';
+import { needEngineData } from '../../../data/engine-data';
 import type { PlanBuilder } from '../../../plan/plan-builder';
-import type { Container, Image } from '../../../types/machine';
+import type { Container, Image, LogLine } from '../../../types/machine';
 import type { ForegroundContainer, OutputLine } from '../../../types/plan';
 import {
   describeEnd,
@@ -30,7 +31,7 @@ export type InterruptResult =
 
 type Answer =
   | { kind: 'shuts-down' }
-  | { kind: 'ends'; exitCode: number }
+  | { kind: 'ends'; exitCode: number; logs: readonly LogLine[] }
   | { kind: 'gives-up-setup' }
   | { kind: 'ignores' }
   | { kind: 'unsupported'; what: string };
@@ -67,6 +68,7 @@ export function addInterruptSteps(
     case 'ignores':
       return { kind: 'ignored' };
     case 'ends':
+      addLastWords(builder, containerId, answer.logs);
       addStoppedStep(builder, container, image, { atMs, exitCode: answer.exitCode });
       return { kind: 'stopped', exitCode: answer.exitCode };
     case 'gives-up-setup': {
@@ -92,9 +94,14 @@ function findAnswer(
   nowMs: number,
   waitingShell: ForegroundContainer['waitingShell'],
 ): Answer {
+  if (container.server !== null) {
+    return findServerAnswer(container, nowMs);
+  }
   if (!runsDefaultCommand(container, image)) {
     const shellEnds = waitingShell === 'sh' || (waitingShell === 'bash' && container.hasTty);
-    return shellEnds ? { kind: 'ends', exitCode: INTERRUPTED_EXIT_CODE } : { kind: 'ignores' };
+    return shellEnds
+      ? { kind: 'ends', exitCode: INTERRUPTED_EXIT_CODE, logs: [] }
+      : { kind: 'ignores' };
   }
   if (endsWhenAsked(container, image, nowMs)) {
     return { kind: 'shuts-down' };
@@ -106,6 +113,32 @@ function findAnswer(
   return findSetupStage(container, nowMs) === 'making-files'
     ? { kind: 'gives-up-setup' }
     : { kind: 'unsupported', what: 'Ctrl+C while postgres creates its first database' };
+}
+
+function addLastWords(builder: PlanBuilder, containerId: string, logs: readonly LogLine[]): void {
+  if (logs.length === 0) {
+    return;
+  }
+  builder.addStep({
+    title: 'The program ends',
+    narration: 'The program notices the signal, writes an error and ends.',
+    events: [{ type: 'container.logged', containerId, lines: [...logs] }],
+    output: logs.map(logToOutput),
+  });
+}
+
+/** A web server of the student. */
+function findServerAnswer(container: Container, nowMs: number): Answer {
+  const target = container.hasTty ? 'every-process' : 'main-process';
+  const end = needEngineData('app-programs').end(container, { name: 'SIGINT', target }, nowMs);
+  switch (end) {
+    case 'ignores':
+      return { kind: 'ignores' };
+    case 'unsupported':
+      return { kind: 'unsupported', what: 'Ctrl+C on this web server' };
+    default:
+      return { kind: 'ends', ...end };
+  }
 }
 
 function addShutdownSteps(

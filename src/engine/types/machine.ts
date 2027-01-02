@@ -21,7 +21,15 @@ export type FileTree = Record<string, FileEntry>;
 
 /** "mode" is the text "ls -l" prints, such as "drwxr-xr-x". */
 export type FileEntry =
-  | { kind: 'directory'; mode: string; owner: string; group: string; modifiedAtMs: number }
+  | {
+      kind: 'directory';
+      mode: string;
+      owner: string;
+      group: string;
+      modifiedAtMs: number;
+      /** Set when it holds more than the simulator knows, such as an installed package. */
+      unknownBytes?: number;
+    }
   | {
       kind: 'file';
       mode: string;
@@ -30,6 +38,8 @@ export type FileEntry =
       /** Null when the recording did not keep the contents, such as for a program. */
       content: string | null;
       sizeBytes: number;
+      /** Set for a program that "go build" made: the lines it prints. */
+      prints?: string[];
       modifiedAtMs: number;
     }
   /** A symbolic link, such as "/bin" pointing to "usr/bin" in Ubuntu. */
@@ -171,6 +181,21 @@ export interface PackageState {
 
 export type SimulatedPackage = 'curl' | 'iputils-ping';
 
+/** A small web server written by the student: src/engine/app-programs says which ones work. */
+export interface AppServer {
+  program: 'node' | 'python';
+  /** The program as it was when it started. Changing the file later does not change it. */
+  source: string;
+  /** Where the program was read, such as "/app/server.js". */
+  path: string;
+  port: number;
+  /** True for a server on 127.0.0.1, which nobody outside the container reaches. */
+  isOnlyLocal: boolean;
+  env: Record<string, string>;
+  /** The installed packages that the program can use, such as "express". */
+  packages: string[];
+}
+
 /** A main process that ends by itself, such as "sleep 5", ends at atMs with exitCode. */
 export interface PlannedExit {
   atMs: number;
@@ -187,6 +212,8 @@ export interface Container {
   imageReference: string;
   /** The whole command line of the main process: the entrypoint, then the command. */
   command: string[];
+  /** The first words of "command": the image's ENTRYPOINT, or what --entrypoint gave. */
+  entrypoint: string[];
   /** The first 12 characters of the ID, unless --hostname gave another. */
   hostname: string;
   status: ContainerStatus;
@@ -203,6 +230,8 @@ export interface Container {
   plannedExit: PlannedExit | null;
   /** When an endless loop that is the main process starts its next round. Null without one. */
   nextRoundAtMs: number | null;
+  /** The student's own web server that runs in it. Null without one. */
+  server: AppServer | null;
   env: Record<string, string>;
   workingDir: string;
   user: string;

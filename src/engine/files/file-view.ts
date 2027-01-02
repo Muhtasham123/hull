@@ -14,6 +14,8 @@ export interface FileView {
   layers: readonly FileTree[];
   /** Directories known with everything below them, such as the student's home. */
   knownTrees: readonly string[];
+  /** Directories inside those that hold more than the simulator knows. */
+  unknownTrees?: readonly string[];
   /** Directories whose names are all known, but not what is inside their subdirectories. */
   listedDirectories: readonly string[];
   /** Link counts recorded for the directories of the lowest layer. */
@@ -67,13 +69,18 @@ export function containerFileView(container: Container): FileView {
       dockerWrittenFiles(container),
       container.writableLayer,
     ],
-    knownTrees: createdDirectories,
+    knownTrees: createdDirectories.filter((path) => !isPartlyKnown(addedFiles[path])),
+    unknownTrees: Object.keys(addedFiles).filter((path) => isPartlyKnown(addedFiles[path])),
     listedDirectories: (catalogueImage?.listedDirectories ?? []).filter(
       (directory) =>
         !DIRECTORIES_DOCKER_WRITES_TO.includes(directory) && !packages.folders.has(directory),
     ),
     linkCounts: catalogueImage?.linkCounts ?? {},
   };
+}
+
+function isPartlyKnown(entry: FileEntry | undefined): boolean {
+  return entry?.kind === 'directory' && entry.unknownBytes !== undefined;
 }
 
 /**
@@ -165,9 +172,14 @@ export function listNames(view: FileView, directory: string): string[] {
 
 /** True when the simulator knows every file in the directory. */
 export function knowsAllOf(view: FileView, directory: string): boolean {
+  if (view.listedDirectories.includes(directory)) {
+    return true;
+  }
+  const holders = (trees: readonly string[]) =>
+    trees.filter((tree) => isSameOrInside(directory, tree)).map((tree) => tree.length);
+  // A folder made by hand inside an installed package is known again, so the nearest one counts.
   return (
-    view.listedDirectories.includes(directory) ||
-    view.knownTrees.some((known) => isSameOrInside(directory, known))
+    Math.max(0, ...holders(view.knownTrees)) > Math.max(0, ...holders(view.unknownTrees ?? []))
   );
 }
 

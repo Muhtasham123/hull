@@ -30,7 +30,15 @@ export type FileTree = Record<string, FileEntry>;
 
 /** "mode" is the text "ls -l" prints, such as "drwxr-xr-x". */
 export type FileEntry =
-  | { kind: 'directory'; mode: string; owner: string; group: string; modifiedAtMs: number }
+  | {
+      kind: 'directory';
+      mode: string;
+      owner: string;
+      group: string;
+      modifiedAtMs: number;
+      /** It also holds files the simulator cannot name, of this size together. */
+      unknownBytes?: number;
+    }
   | {
       kind: 'file';
       mode: string;
@@ -196,6 +204,8 @@ export interface Container {
   imageReference: string;
   /** The whole command line of the main process: the entrypoint, then the command. */
   command: string[];
+  /** The part of "command" that comes from ENTRYPOINT or --entrypoint. */
+  entrypoint: string[];
   /** The first 12 characters of the ID, unless --hostname gave another. */
   hostname: string;
   status: ContainerStatus;
@@ -212,6 +222,8 @@ export interface Container {
   plannedExit: PlannedExit | null;
   /** When an endless loop that is the main process starts its next round. Null without one. */
   nextRoundAtMs: number | null;
+  /** The student's own web server that runs in it. Null without one. */
+  server: AppServer | null;
   env: Record<string, string>;
   workingDir: string;
   user: string;
@@ -448,6 +460,8 @@ export type StateEvent =
       lastPid: number;
       programs: StartedProgram[];
     }
+  /** A web server of the student now waits for requests. It ends with the container. */
+  | { type: 'container.server-started'; containerId: string; server: AppServer }
   /** "apt-get" or "apk" fetched its lists or installed something. */
   | { type: 'container.packages-changed'; containerId: string; packages: PackageState }
   | { type: 'container.renamed'; containerId: string; name: string }
@@ -1499,7 +1513,7 @@ Supported Compose file keys: `name`, `services` (`image build command entrypoint
 
 ### Inside a container
 
-`ls cd pwd cat echo mkdir touch rm env printenv export whoami hostname uname id ps top ping curl wget nslookup ip apt-get apk sleep exit`, plus `nginx -t` (also with `-q`) and `nginx -v`, and `psql`, `redis-cli`, `node` and `python` with a few fixed answers in images that have them. A command missing from the image fails, because `curl: not found` in a slim image is a lesson in itself.
+`ls cd pwd cat echo mkdir touch rm env printenv export whoami hostname uname id ps top ping curl wget nslookup ip apt-get apk sleep exit`, plus `nginx -t` (also with `-q`) and `nginx -v`, `psql` and `redis-cli` with a few fixed answers, and `node`, `npm`, `python`, `pip` and `go` for the small programs of section 9, in images that have them. A command missing from the image fails, because `curl: not found` in a slim image is a lesson in itself.
 
 **Variables.** A shell adds `PWD`, `SHLVL` and, after the first `cd`, `OLDPWD` to the variables Docker gave it, and prints them in the order of its own table. `NAME=value`, `export` and `cd` work in a typed shell and inside `sh -c`. They last as long as that shell. The texts are in `docs/real-output/18-container-shells.md`.
 
@@ -1542,12 +1556,33 @@ All four were recorded in `docs/real-output/22-memory-settings-and-paths.md`.
 | `redis` | `latest`, `alpine` | cache | Port 6379, keeps data in `/data` |
 | `postgres` | `latest`, `17-alpine` | database | Port 5432. **Exits with code 1 without `POSTGRES_PASSWORD`**, as in real life |
 | `mysql` | `latest`, `8.4` | database | Port 3306. Needs `MYSQL_ROOT_PASSWORD` |
-| `node` | `latest`, `24-alpine`, `24-slim` | node-app | Base for the build lessons |
-| `python` | `latest`, `3.14-slim` | python-app | |
-| `golang` | `latest`, `1.27-alpine` | one-shot | For multi-stage builds |
+| `node` | `24-alpine`, `24-slim` | interactive-shell | Base for the build lessons. Runs the small programs below |
+| `python` | `3.14-slim` | interactive-shell | Runs the small programs below |
+| `golang` | `1.27-alpine` | interactive-shell | For builds with several stages |
 | `registry` | `2`, `3` | web-server | Port 5000. Running it makes `localhost:5000` a usable registry. |
 
 **Images and tags the simulator does not have.** Docker's error says that a name does not exist or needs a login. For `postgres:16` that would be false, so `src/engine/catalogue/well-known-images.ts` has a short fixed list of real images and tags, looked up on Docker Hub. A name on it gives our own message, ``This simulator does not have the image `postgres:16`.``, with a hint that names the tags it has of that image, or the images it has when it has none of them. Exit code 1. Every other name, such as `alpine:3.42` or `alpne`, gives Docker's real error. When an image joins the catalogue, move it from the list of other images to the list with tags.
+
+**Small programs of the student.** The simulator has no JavaScript, Python or Go. `src/engine/app-programs` reads a small part of each language, so that the apps of the build lessons start, write their log and answer requests. Everything outside that part gives the "not supported" message with the line, such as ```line 2 of the program /app/loop.js```. It never guesses.
+
+| Language | Understood |
+|---|---|
+| Node.js, with `node FILE` or `node -e` | `const`, `let`, `var`, comments, texts with `${...}`, numbers, objects, lists, `+`, comparisons, `&&`, `\|\|`, `??`, `? :`, `if` and `else`, functions and arrow functions, `require` and `import` of `http`, `os` and `express`, `process.env`, `process.exit`, `process.version`, `JSON.stringify`, and `console.log`, `info`, `warn` and `error` |
+| A Node.js web server | `http.createServer(...).listen(port, host, callback)` with `req.url`, `req.method`, `res.writeHead`, `res.statusCode`, `res.setHeader`, `res.write` and `res.end`. With Express: `app.get`, `res.send`, `res.json`, `res.status` and `app.listen` |
+| Python, with `python FILE` or `python -c` | Comments, `import` of `os`, `sys`, `socket` and `http.server`, texts and f-strings, numbers, `os.environ`, `os.getenv`, `int`, `str`, `print` with `file` and `flush`, `if`, `elif` and `else`, `def`, `sys.exit` |
+| A Python web server | A class of `BaseHTTPRequestHandler` with `do_GET`, and `HTTPServer(...).serve_forever()` |
+| Go | A `main.go` whose `main` only calls `fmt.Println` with texts and whole numbers, and a `go.mod` without other modules |
+
+Not understood are loops, files, timers, `async`, classes other than that handler, and anything that a program would remember from one request to the next. The prompts of `node` and `python` and `python -m` are not there either.
+
+- A web server must be the main process, also through `sh -c` or `npm start`. `Container.server` then holds the program as it was read at the start, so a changed file counts only after a restart, as in real life. The program runs again for every request.
+- It is reached through a published port. One that listens on `127.0.0.1` is reached only inside its container.
+- `docker stop` ends Node.js and Python with 137, because process 1 ignores a signal that it did not ask for. Python notices Ctrl+C. `npm start` ends with 1 and writes why.
+- Without a terminal, Python keeps back what it prints until the program flushes it. Node.js does not.
+- `npm ci` and `npm install` know an app without packages and one that needs only Express. `pip install` knows Flask, which a program can then not use yet, and a file without packages. `go build`, `go run` and `go version` work. Other packages are named in the message.
+- A folder that such an installation filled has `unknownBytes`: its size is known, and listing it says that its files are not.
+
+The recordings are `docs/real-output/28-small-web-servers.md` and `25-run-in-a-build.md`.
 
 Copy real layer counts and sizes when adding an image, using `docker history` and `docker images` on a real computer. The `alpine`, `nginx:alpine` and `redis:alpine` values are in the captures. Before using a tag from this table, check that it exists on Docker Hub.
 

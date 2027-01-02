@@ -20,5 +20,10 @@ export function findDataOfMachine(machine: Machine): EngineDataName[] {
     const { hasLists, installed } = packagesIn(container);
     return hasLists || installed.length > 0;
   });
-  return [...imageData, ...(hasPackages ? (['packages'] as const) : [])];
+  const hasServer = Object.values(machine.containers).some(({ server }) => server !== null);
+  return [
+    ...imageData,
+    ...(hasPackages ? (['packages'] as const) : []),
+    ...(hasServer ? (['app-programs'] as const) : []),
+  ];
 }

@@ -9,6 +9,10 @@ import type { EngineDataName } from '@/engine';
 
 /** Each part is a file of its own. This is the one place that reads inside src/engine. */
 const LOADERS: Readonly<Record<EngineDataName, () => Promise<void>>> = {
+  'app-programs': async () => {
+    const { APP_PROGRAMS_DATA } = await import('@/engine/data/app-programs.data');
+    provideEngineData('app-programs', APP_PROGRAMS_DATA);
+  },
   'help-texts': async () => {
     const { HELP_TEXTS } = await import('@/engine/data/help-texts.data');
     provideEngineData('help-texts', HELP_TEXTS);

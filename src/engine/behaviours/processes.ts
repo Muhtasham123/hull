@@ -2,6 +2,7 @@ import { findBaseImage } from '../catalogue/catalogue';
 import { mainProcessPid } from '../state/process-ids';
 import type { Container, Image, Machine, StartedProgram } from '../types/machine';
 import { NGINX_WORKER_PIDS, runsDefaultCommand } from './main-process';
+import { mainWordsOf } from './main-words';
 import { listPostgresHelpers } from './postgres';
 
 /*
@@ -156,8 +157,7 @@ function listMainProcesses(container: Container, image: Image): ProcessList {
   if (uid === null) {
     return { kind: 'unknown-user', user };
   }
-  const words = container.command.slice(image.config.entrypoint.length);
-  const command = (words.length > 0 ? words : container.command).join(' ');
+  const command = mainWordsOf(container).join(' ');
   return { kind: 'listed', processes: [mainRunProcess(container, 1, uid, command)] };
 }
 

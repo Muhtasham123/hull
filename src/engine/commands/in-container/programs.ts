@@ -1,6 +1,8 @@
 import { catalogueNameOf } from '../../catalogue/catalogue';
 import { nextProcessId } from '../../behaviours/processes';
 import { containerLacks, isInImage } from '../../behaviours/program-presence';
+import { findCompiledProgram } from '../../behaviours/compiled-program';
+import { needEngineData } from '../../data/engine-data';
 import { PlanBuilder } from '../../plan/plan-builder';
 import type { StepInput } from '../../plan/plan-builder';
 import { isAssignment, splitAssignment } from '../../shell/assignment';
@@ -121,6 +123,8 @@ export interface ProgramContext {
   extraEnv: Record<string, string>;
   /** Text piped in from the command on the left. Null when the program reads the keyboard. */
   stdin?: string | null;
+  /** True for the main process and what it runs itself: only these may start a web server. */
+  isMainProgram?: boolean;
   /** The shell that starts the program. Missing when Docker starts it. */
   shell?: ContainerShell;
   process: ProgramProcess;
@@ -187,6 +191,15 @@ export function planProgram(words: readonly string[], context: ProgramContext): 
   }
   if (problem !== null && problem !== 'unknown') {
     return { kind: 'bad-path', path: program, problem };
+  }
+  const compiled = findCompiledProgram(program, context.container, {
+    directory: context.workingDir,
+    path: createShellContext(context).env['PATH'] ?? '',
+  });
+  if (compiled !== null) {
+    const output = new ShellOutput();
+    output.out(compiled.map((line) => `${line}\n`).join(''));
+    return ranWith(createShellContext(context), output, 0);
   }
   const result = planKnownProgram(words, context);
   if (result.kind !== 'not-found' || !program.includes('/')) {
@@ -376,6 +389,13 @@ const IMAGE_PROGRAMS: Readonly<
   wget: planWget,
 };
 
+/** They run files that the student wrote, in the images of Node.js, Python and Go. */
+const APP_PROGRAMS = new Set(['go', 'node', 'nodejs', 'npm', 'pip', 'pip3', 'python', 'python3']);
+
+function isAppProgram(name: string): boolean {
+  return APP_PROGRAMS.has(name.split('/').pop() ?? '');
+}
+
 // bash is missing from BusyBox images, even when it is only asked to run one command.
 function planShellIfPresent(
   name: 'sh' | 'bash',
@@ -395,6 +415,9 @@ function planOther(
 ): ProgramPlan {
   if (isMissingFromImage(name, context)) {
     return { kind: 'not-found', program: name };
+  }
+  if (isAppProgram(name) && isInImage(context.container, name)) {
+    return needEngineData('app-programs').plan(name, argumentsAfter, context);
   }
   const planImageProgram = IMAGE_PROGRAMS[name];
   if (planImageProgram !== undefined) {
@@ -560,6 +583,8 @@ interface ShellRun {
   shell: ContainerShell;
   /** Where the output of the command that runs now goes. */
   routing: Routing;
+  /** The line of the student's own program that the simulator does not understand. */
+  unsupportedPart: string | null;
   /** What that command printed for its files so far. */
   caughtOutput: Map<FileDestination, string>;
 }
@@ -586,6 +611,7 @@ function runShellLine(name: 'sh' | 'bash', line: string, context: ProgramContext
     exported: exportedToShell(context),
     shell: createLineShell(name, context),
     routing: TO_TERMINAL,
+    unsupportedPart: null,
     caughtOutput: new Map(),
   };
   if (loopBody !== null) {
@@ -602,7 +628,7 @@ function runShellLine(name: 'sh' | 'bash', line: string, context: ProgramContext
     }
     const next = runItem(name, item, context, run, item === parsed.items.at(-1));
     if (next === 'unsupported') {
-      return { kind: 'unsupported', what: `${name} -c '${line}'` };
+      return { kind: 'unsupported', what: run.unsupportedPart ?? `${name} -c '${line}'` };
     }
     if (next === 'end') {
       break;
@@ -1008,6 +1034,16 @@ function noteFailedStart(
   return true;
 }
 
+/** The shell was waiting for the program, and says how it ended. */
+function noteKill(run: ShellRun): void {
+  run.builder.addStep({ title: 'Killed', output: [errorLine('Killed')] });
+  run.stepCount += 1;
+}
+
+function sumOfTimes(first: number | null, second: number | null): number | null {
+  return first === null || second === null ? null : first + second;
+}
+
 /** Runs one command of the line. Returns a reason when the simulator cannot. */
 function runOneCommand(
   name: string,
@@ -1018,6 +1054,7 @@ function runOneCommand(
 ): string | null {
   const result = planShellCommand(name, words, context, run, isLast);
   if (result.kind === 'unsupported') {
+    run.unsupportedPart = isAppProgram(words[0] ?? '') ? result.what : null;
     return result.what;
   }
   if (result.kind !== 'ran') {
@@ -1032,12 +1069,9 @@ function runOneCommand(
     if (run.shell.kind === 'bash') {
       return words.join(' ');
     }
-    // The shell was waiting for the program, and says how it ended.
-    run.builder.addStep({ title: 'Killed', output: [errorLine('Killed')] });
-    run.stepCount += 1;
+    noteKill(run);
   }
-  run.runsForMs =
-    result.runsForMs === null || run.runsForMs === null ? null : run.runsForMs + result.runsForMs;
+  run.runsForMs = sumOfTimes(run.runsForMs, result.runsForMs);
   return null;
 }
 

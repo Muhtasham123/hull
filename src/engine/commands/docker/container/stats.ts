@@ -2,6 +2,7 @@ import { listProcesses } from '../../../behaviours/processes';
 import {
   NETWORK_RECEIVED_BYTES,
   NETWORK_SENT_BYTES,
+  extraThreadsOf,
   measureUsage,
 } from '../../../behaviours/resource-usage';
 import { readEscapes, renderTemplate } from '../../../format/go-template';
@@ -243,7 +244,7 @@ function measure(
       ? `${formatDecimalSize(NETWORK_RECEIVED_BYTES)} / ${formatDecimalSize(NETWORK_SENT_BYTES)}`
       : ZERO_TEXT.pair,
     BlockIO: `${formatDecimalSize(usage.blockReadBytes)} / ${formatDecimalSize(usage.blockWrittenBytes)}`,
-    PIDs: String(processes.processes.length),
+    PIDs: String(processes.processes.length + extraThreadsOf(container)),
   };
 }
 

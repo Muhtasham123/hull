@@ -50,11 +50,7 @@ export function fillVariables(
     }
   }
   if (quote !== null) {
-    const name = quote === '"' ? 'double' : 'single';
-    return cannotProcess(
-      text,
-      `unexpected end of statement while looking for matching ${name}-quote`,
-    );
+    return openQuoteProblem(text, quote);
   }
   return (
     filling.problem ?? {
@@ -63,6 +59,12 @@ export function fillVariables(
       undefinedNames: filling.undefinedNames,
     }
   );
+}
+
+function openQuoteProblem(text: string, quote: string): FilledText {
+  const name = quote === '"' ? 'double' : 'single';
+  const reason = `unexpected end of statement while looking for matching ${name}-quote`;
+  return cannotProcess(text, reason);
 }
 
 function cannotProcess(text: string, reason: string): FilledText & { kind: 'wrong' } {

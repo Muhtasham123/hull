@@ -4,6 +4,7 @@ import { serverShutdownEvents } from '../../../behaviours/server-files';
 import { planNextStart } from '../../../behaviours/restart-policy';
 import { createContainerName, describeBadName } from '../../../format/container-name';
 import { createId } from '../../../format/id';
+import { needEngineData } from '../../../data/engine-data';
 import type { PlanBuilder } from '../../../plan/plan-builder';
 import { isContainerUp, listContainers } from '../../../state/selectors';
 import type { MachineEvent, SignalName } from '../../../types/events';
@@ -65,6 +66,7 @@ export function buildContainer(
     imageId: image.id,
     imageReference: request.imageText,
     command,
+    entrypoint: image.config.entrypoint,
     hostname: request.hostname ?? id.slice(0, 12),
     status: 'created',
     health: 'none',
@@ -76,6 +78,7 @@ export function buildContainer(
     isOomKilled: false,
     plannedExit: null,
     nextRoundAtMs: null,
+    server: null,
     env: mergeEnvironment(request.env, image.config.env),
     workingDir: request.workingDir ?? image.config.workingDir,
     user: request.user ?? image.config.user,
@@ -189,8 +192,12 @@ export function addStopSteps(
     addEndOfRestartsStep(builder, container);
     return;
   }
-  const endsOnSignal = how === 'stop' && endsWhenAsked(container, image, nowMs);
   const signal = how === 'kill' ? 'SIGKILL' : stopSignalOf(image);
+  if (container.server !== null && signal !== 'SIGKILL') {
+    addServerStopSteps(builder, container, signal, nowMs);
+    return;
+  }
+  const endsOnSignal = how === 'stop' && endsWhenAsked(container, image, nowMs);
   const signalledForMs = addSignalSteps(builder, containerId, signal, endsOnSignal);
   const atMs = nowMs + signalledForMs;
   const shutdown =
@@ -202,6 +209,29 @@ export function addStopSteps(
     title: 'The container stops',
     narration: describeEnd(container, end),
     events: [...shutdown.events, ...end],
+    durationMs: 300,
+  });
+}
+
+/** A web server of the student: most of them ignore the signal. */
+function addServerStopSteps(
+  builder: PlanBuilder,
+  container: Container,
+  signal: StopSignal,
+  nowMs: number,
+): void {
+  const ask = (atMs: number) =>
+    needEngineData('app-programs').end(container, { name: signal, target: 'main-process' }, atMs);
+  const endsOnSignal = typeof ask(nowMs) !== 'string';
+  const atMs = nowMs + addSignalSteps(builder, container.id, signal, endsOnSignal);
+  const answer = ask(atMs);
+  const { exitCode, logs } =
+    typeof answer === 'string' ? { exitCode: KILLED_EXIT_CODE, logs: [] } : answer;
+  const end = exitEvents(container, atMs, exitCode);
+  builder.addStep({
+    title: 'The container stops',
+    narration: describeEnd(container, end),
+    events: [{ type: 'container.logged', containerId: container.id, lines: logs }, ...end],
     durationMs: 300,
   });
 }

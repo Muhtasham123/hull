@@ -1,6 +1,7 @@
 import { findBaseImage } from '../catalogue/catalogue';
 import { isBusyLoop } from '../commands/in-container/endless-loop';
-import type { Container, Image } from '../types/machine';
+import type { AppServer, Container, Image } from '../types/machine';
+import { mainWordsOf } from './main-words';
 
 /*
  * What "docker stats" measures for a running container. Real numbers change all the
@@ -74,8 +75,7 @@ export function measureUsage(container: Container, image: Image): ResourceUsage 
   if (container.plannedExit?.isOutOfMemory === true) {
     return null;
   }
-  const words = container.command.slice(image.config.entrypoint.length);
-  const recorded = isBusyLoop(words) ? BUSY_LOOP : recordedUsageOf(image);
+  const recorded = findUsage(container, image);
   if (recorded === null) {
     return null;
   }
@@ -91,6 +91,37 @@ export function measureUsage(container: Container, image: Image): ResourceUsage 
         : Math.min(recorded.cpuPercent, cpuShare * 100),
     memoryBytes: Math.min(recorded.memoryBytes, memoryBytes ?? recorded.memoryBytes),
   };
+}
+
+function findUsage(container: Container, image: Image): ResourceUsage | null {
+  if (isBusyLoop(mainWordsOf(container))) {
+    return BUSY_LOOP;
+  }
+  return container.server === null
+    ? recordedUsageOf(image)
+    : serverUsageOf(container.server, mainWordsOf(container));
+}
+
+/** The small web servers of docs/real-output/28-small-web-servers.md. */
+const SERVER_USAGE = {
+  node: usage(0, 15.04 * MIB, 3.93 * MB, 0),
+  express: usage(0, 19.98 * MIB, 3.93 * MB, 0),
+  python: usage(0.04, 11.57 * MIB, 840 * KB, 0),
+};
+/** Node.js starts with these threads beside its first one, and "docker stats" counts them. */
+const NODE_EXTRA_THREADS = 6;
+
+/** Null for a server that npm or a shell started, which was not measured. */
+function serverUsageOf(server: AppServer, [program]: readonly string[]): ResourceUsage | null {
+  if (program !== 'node' && program?.startsWith('python') !== true) {
+    return null;
+  }
+  return SERVER_USAGE[server.packages.includes('express') ? 'express' : server.program];
+}
+
+/** What "docker stats" counts as processes besides the ones "ps" lists. */
+export function extraThreadsOf({ server }: Container): number {
+  return server?.program === 'node' ? NODE_EXTRA_THREADS : 0;
 }
 
 /** The recorded usage of the image's containers, or null for an image that was not measured. */

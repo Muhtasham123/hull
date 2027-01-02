@@ -1,6 +1,8 @@
 import { findUserNameIn, listProcesses, readUid } from '../../behaviours/processes';
 import type { ContainerProcess } from '../../behaviours/processes';
 import { containerFileView, findEntry } from '../../files/file-view';
+import type { Container } from '../../types/machine';
+import { toolsOf } from './container-process';
 import type { ProgramContext } from './programs';
 
 /*
@@ -45,11 +47,25 @@ export function listVisibleProcesses(
     .sort((first, second) => first.pid - second.pid)
     .map((each) => ({
       ...each,
-      command: withPostgresSpace(each.command),
+      command: withThreadName(withPostgresSpace(each.command), container),
       userName: findUserNameIn(passwdText, each.uid) ?? String(each.uid),
-      programName: programNameOf(each.command),
+      programName: isNode(each.command) ? NODE_THREAD : programNameOf(each.command),
       isLooking: each.pid === process.pid,
     }));
+}
+
+/** Node.js gives its main thread this name, and the tools show it. */
+const NODE_THREAD = 'MainThread';
+
+function isNode(command: string): boolean {
+  return /^(\S*\/)?node( |$)/.test(command);
+}
+
+/** BusyBox puts the name in front when it is not the one of the program. */
+function withThreadName(command: string, container: Container): string {
+  return isNode(command) && toolsOf(container) === 'busybox'
+    ? `{${NODE_THREAD}} ${command}`
+    : command;
 }
 
 /** postgres ends the title of each helper with a space, except for the io workers. */

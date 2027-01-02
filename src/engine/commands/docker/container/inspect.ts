@@ -1,5 +1,5 @@
 import { macAddressOf, prefixLengthOf } from '../../../behaviours/container-network';
-import { findCatalogueImageById } from '../../../catalogue/catalogue';
+import { stopSignalTextOf } from '../../../behaviours/main-process';
 import {
   GO_NIL_LIST,
   GO_NIL_MAP,
@@ -24,6 +24,7 @@ import type {
   NetworkEndpoint,
   RestartPolicy,
 } from '../../../types/machine';
+import { requireImage } from './container-lifecycle';
 import { FORMAT_OPTION, planInspect } from '../inspect-output';
 import type { InspectLookup } from '../inspect-output';
 
@@ -270,9 +271,8 @@ function restartPolicyData(policy: RestartPolicy): TemplateValue {
 }
 
 function configData(container: Container, machine: Machine): TemplateValue {
-  const image = machine.images[container.imageId];
-  const entrypoint = image?.config.entrypoint ?? [];
-  const stopSignal = findCatalogueImageById(container.imageId)?.inspect.stopSignal ?? '';
+  const { entrypoint } = container;
+  const stopSignal = stopSignalTextOf(requireImage(machine, container));
   const exposed = exposedPortsOf(container, machine);
   const volumePaths = volumePathsOf(container, machine);
   return {

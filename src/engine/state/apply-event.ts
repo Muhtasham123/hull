@@ -72,6 +72,7 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       container.isOomKilled = false;
       container.plannedExit = event.plannedExit;
       container.nextRoundAtMs = null;
+      container.server = null;
       container.programs = { lastPid: LAST_PID_OF_START, started: [] };
       container.restarts.nextStartAtMs = null;
       if (event.startedBy === 'student') {
@@ -118,6 +119,9 @@ function changeMachine(draft: Machine, event: MachineEvent): void {
       programs.started.push(...event.programs);
       return;
     }
+    case 'container.server-started':
+      requireContainer(draft, event.containerId).server = event.server;
+      return;
     case 'container.packages-changed':
       requireContainer(draft, event.containerId).packages = event.packages;
       return;
@@ -264,6 +268,7 @@ function endMainProcess(container: Container, end: { atMs: number; exitCode: num
   container.finishedAtMs = end.atMs;
   container.plannedExit = null;
   container.nextRoundAtMs = null;
+  container.server = null;
   // Lines a server would have written later are never written. They are the last ones, and
   // looking only at those keeps a long log quick.
   while ((container.logs.at(-1)?.atMs ?? 0) > end.atMs) {

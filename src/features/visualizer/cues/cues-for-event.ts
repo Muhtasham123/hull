@@ -123,6 +123,9 @@ const CUE_TABLE: CueTable = {
     ...listPortParts(event.containerId, machine).map(appear),
     ...appearProcesses(event.containerId, machine),
   ],
+  // The port inside opens when the student's own web server says so.
+  'container.server-started': (event, machine) =>
+    listPortParts(event.containerId, machine).map(appear),
   'container.paused': (event) => [changeStatus(event.containerId)],
   'container.unpaused': (event) => [changeStatus(event.containerId)],
   'container.health-changed': (event) => [changeStatus(event.containerId)],

@@ -12,13 +12,19 @@ const owned = { owner: z.string(), group: z.string(), modifiedAtMs: z.number() }
 const fileTree = z.record(
   z.string(),
   z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('directory'), mode: z.string(), ...owned }),
+    z.object({
+      kind: z.literal('directory'),
+      mode: z.string(),
+      ...owned,
+      unknownBytes: z.number().optional(),
+    }),
     z.object({
       kind: z.literal('file'),
       mode: z.string(),
       ...owned,
       content: z.string().nullable(),
       sizeBytes: z.number(),
+      prints: z.array(z.string()).optional(),
     }),
     z.object({ kind: z.literal('symlink'), ...owned, target: z.string() }),
     z.object({ kind: z.literal('deleted') }),
@@ -128,6 +134,7 @@ const container = z.object({
   imageId: z.string(),
   imageReference: z.string(),
   command: z.array(z.string()),
+  entrypoint: z.array(z.string()),
   hostname: z.string(),
   status: z.enum(['created', 'running', 'paused', 'restarting', 'exited', 'dead']),
   health: z.enum(['none', 'starting', 'healthy', 'unhealthy']),
@@ -141,6 +148,17 @@ const container = z.object({
     .object({ atMs: z.number(), exitCode: z.number(), isOutOfMemory: z.boolean().optional() })
     .nullable(),
   nextRoundAtMs: z.number().nullable(),
+  server: z
+    .object({
+      program: z.enum(['node', 'python']),
+      source: z.string(),
+      path: z.string(),
+      port: z.number(),
+      isOnlyLocal: z.boolean(),
+      env: texts,
+      packages: z.array(z.string()),
+    })
+    .nullable(),
   env: texts,
   workingDir: z.string(),
   user: z.string(),

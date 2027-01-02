@@ -3,7 +3,10 @@ import type { ApkImage, AptImage } from '../catalogue/packages/package-image';
 import type { RecordedLog } from '../behaviours/log-times';
 import type { NginxConfigResult } from '../behaviours/nginx-config';
 import type { PostgresLogs } from '../behaviours/postgres-logs';
-import type { Container } from '../types/machine';
+import type { AskedEnd, SignalToServer } from '../app-programs/server-end';
+import type { Answer, HttpRequest } from '../behaviours/web-server';
+import type { ProgramContext, ProgramPlan } from '../commands/in-container/programs';
+import type { AppServer, Container } from '../types/machine';
 
 /*
  * Large recorded data that only some lessons need, such as the files of the nginx image.
@@ -51,6 +54,12 @@ export interface EngineData extends Record<ImageDataName, ImageData> {
   packages: {
     apk: Readonly<Record<string, ApkImage>>;
     apt: Readonly<Record<string, AptImage>>;
+  };
+  /** Runs the small programs of the student, and their web servers. */
+  'app-programs': {
+    plan: (name: string, words: readonly string[], context: ProgramContext) => ProgramPlan;
+    answer: (container: Container, server: AppServer, request: HttpRequest) => Answer;
+    end: (container: Container, signal: SignalToServer, atMs: number) => AskedEnd;
   };
   /** What "--help" prints for each command, by its path. */
   'help-texts': Readonly<Record<string, string>>;

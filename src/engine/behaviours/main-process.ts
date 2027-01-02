@@ -78,11 +78,6 @@ function recordedStartOf(image: Image): RecordedLog {
   return log;
 }
 
-export function isAlpineImage(image: Image): boolean {
-  const entry = findBaseImage(image);
-  return entry?.repository === 'alpine' || entry?.tag.includes('alpine') === true;
-}
-
 /** Without one of these, the start script of postgres gives up. */
 export function hasPostgresPassword({ env }: Container): boolean {
   return (env['POSTGRES_PASSWORD'] ?? '') !== '' || env['POSTGRES_HOST_AUTH_METHOD'] === 'trust';
@@ -272,6 +267,11 @@ export function formatNginxTime(atMs: number): string {
 
 /** The signal the image asks "docker stop" to send, SIGTERM when it names none. */
 export function stopSignalOf(image: Image): StopSignal {
-  const signal = findBaseImage(image)?.inspect.stopSignal;
+  const signal = stopSignalTextOf(image);
   return signal === 'SIGQUIT' || signal === 'SIGINT' ? signal : 'SIGTERM';
+}
+
+/** The signal as the image names it, or '' when it names none. */
+export function stopSignalTextOf(image: Image): string {
+  return image.built?.stopSignal ?? findBaseImage(image)?.inspect.stopSignal ?? '';
 }

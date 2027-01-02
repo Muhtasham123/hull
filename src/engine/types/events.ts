@@ -1,4 +1,5 @@
 import type {
+  AppServer,
   BuildCacheEntry,
   Container,
   FileEntry,
@@ -73,6 +74,8 @@ export type StateEvent =
       lastPid: number;
       programs: StartedProgram[];
     }
+  /** A web server of the student now waits for requests. It ends with the container. */
+  | { type: 'container.server-started'; containerId: string; server: AppServer }
   /** "apt-get" or "apk" fetched its lists or installed something. */
   | { type: 'container.packages-changed'; containerId: string; packages: PackageState }
   | { type: 'container.renamed'; containerId: string; name: string }
