@@ -4,7 +4,14 @@ const VALUES: Readonly<Record<string, string>> = { NAME: 'web', EMPTY: '', A_1: 
 
 function fill(text: string): string {
   const filled = fillVariables(text, (name) => VALUES[name]);
-  return filled.kind === 'filled' ? filled.text : `unsupported: ${filled.what}`;
+  switch (filled.kind) {
+    case 'filled':
+      return filled.text;
+    case 'wrong':
+      return `wrong: ${filled.message}`;
+    case 'unsupported':
+      return `unsupported: ${filled.what}`;
+  }
 }
 
 describe('variables in a Dockerfile', () => {
@@ -25,6 +32,16 @@ describe('variables in a Dockerfile', () => {
     ['${NOPE:+yes}', ''],
     ['$5', '$5'],
     ['$', '$'],
+    [
+      '"x',
+      'wrong: failed to process "\\"x": unexpected end of statement while looking for matching double-quote',
+    ],
+    [
+      "'x",
+      'wrong: failed to process "\'x": unexpected end of statement while looking for matching single-quote',
+    ],
+    ['${', 'wrong: failed to process "${": syntax error: missing \'}\''],
+    ['${A', 'wrong: failed to process "${A": unsupported modifier (\uFFFD) in substitution'],
     ['${NAME#w}', 'unsupported: "${NAME#w}" in a Dockerfile'],
   ])('%s becomes %s', (text, expected) => {
     expect(fill(text)).toBe(expected);

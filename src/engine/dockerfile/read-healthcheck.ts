@@ -42,7 +42,9 @@ export function readHealthcheck(rest: string): InstructionReading {
     case undefined:
       return wrong('HEALTHCHECK requires at least one argument');
     case 'NONE':
-      return content({ kind: 'healthcheck', command: null, options });
+      return splitWords(afterOptions).length > 1
+        ? wrong('HEALTHCHECK NONE takes no arguments')
+        : content({ kind: 'healthcheck', command: null, options });
     case 'CMD': {
       const command = afterOptions.slice('CMD'.length).trim();
       return command === ''
@@ -72,9 +74,20 @@ function applyHealthcheckOption(
     options[time] = durationMs === 0 ? options[time] : durationMs;
     return null;
   }
-  if (name === 'retries' && /^[1-9]\d*$/.test(text)) {
-    options.retries = Number(text);
-    return null;
+  if (name === 'retries') {
+    return applyRetries(options, text);
   }
   return unsupportedOption('HEALTHCHECK', `${name}=${text}`);
+}
+
+function applyRetries(options: HealthcheckOptions, text: string): InstructionReading | null {
+  if (!/^\d+$/.test(text)) {
+    // A number below 0 has another message, which is not recorded.
+    return /^-\d+$/.test(text)
+      ? unsupportedOption('HEALTHCHECK', `retries=${text}`)
+      : wrong(`strconv.ParseInt: parsing "${text}": invalid syntax`);
+  }
+  // Docker reads 0 as "not set".
+  options.retries = Number(text) === 0 ? HEALTHCHECK_DEFAULTS.retries : Number(text);
+  return null;
 }

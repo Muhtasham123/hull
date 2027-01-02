@@ -5,12 +5,14 @@
 
 export type FilledText =
   | { kind: 'filled'; text: string; undefinedNames: string[] }
+  /** In Docker's words, without the line. */
+  | { kind: 'wrong'; message: string }
   | { kind: 'unsupported'; what: string };
 
 interface Filling {
   text: string;
   undefinedNames: string[];
-  unsupported: string | null;
+  problem: Exclude<FilledText, { kind: 'filled' }> | null;
 }
 
 type ReadVariable = (name: string) => string | undefined;
@@ -25,7 +27,7 @@ export function fillVariables(
   readVariable: ReadVariable,
   options: Options = { removesQuotes: true },
 ): FilledText {
-  const filling: Filling = { text: '', undefinedNames: [], unsupported: null };
+  const filling: Filling = { text: '', undefinedNames: [], problem: null };
   const keepMark = (mark: string) => (options.removesQuotes ? '' : mark);
   let index = 0;
   let quote: string | null = null;
@@ -39,15 +41,32 @@ export function fillVariables(
       filling.text += keepMark('\\') + text.charAt(index + 1);
       index += 2;
     } else if (character === '$' && quote !== "'") {
-      index += fillOne(text.slice(index), readVariable, filling);
+      const rest = text.slice(index);
+      filling.problem ??= findProblem(rest, text);
+      index += fillOne(rest, readVariable, filling);
     } else {
       filling.text += character;
       index += 1;
     }
   }
-  return filling.unsupported === null
-    ? { kind: 'filled', text: filling.text, undefinedNames: filling.undefinedNames }
-    : { kind: 'unsupported', what: filling.unsupported };
+  if (quote !== null) {
+    const name = quote === '"' ? 'double' : 'single';
+    return cannotProcess(
+      text,
+      `unexpected end of statement while looking for matching ${name}-quote`,
+    );
+  }
+  return (
+    filling.problem ?? {
+      kind: 'filled',
+      text: filling.text,
+      undefinedNames: filling.undefinedNames,
+    }
+  );
+}
+
+function cannotProcess(text: string, reason: string): FilledText & { kind: 'wrong' } {
+  return { kind: 'wrong', message: `failed to process ${JSON.stringify(text)}: ${reason}` };
 }
 
 /** Inside quotes, only the same mark again ends them. The other one is plain text. */
@@ -57,13 +76,25 @@ function isQuoteMark(character: string, openQuote: string | null): boolean {
 
 const VARIABLE = /^\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)(?:(:?[-+])([^}]*))?\})/;
 
+/** What is wrong with the "${...}" at the start of "rest", if anything. */
+function findProblem(rest: string, text: string): Filling['problem'] {
+  if (!rest.startsWith('${') || VARIABLE.exec(rest)?.[2] !== undefined) {
+    return null;
+  }
+  if (rest === '${') {
+    return cannotProcess(text, "syntax error: missing '}'");
+  }
+  if (/^\$\{\w+$/.test(rest)) {
+    // Docker prints the missing letter as this sign.
+    return cannotProcess(text, 'unsupported modifier (\uFFFD) in substitution');
+  }
+  return { kind: 'unsupported', what: `"${rest.split('}', 1)[0] ?? rest}}" in a Dockerfile` };
+}
+
 /** Adds the value of the variable at the start of "rest". Returns how much text it took. */
 function fillOne(rest: string, readVariable: ReadVariable, filling: Filling): number {
   const match = VARIABLE.exec(rest);
   if (match === null) {
-    if (rest.startsWith('${')) {
-      filling.unsupported = `"${rest.split('}', 1)[0] ?? rest}}" in a Dockerfile`;
-    }
     filling.text += '$';
     return 1;
   }

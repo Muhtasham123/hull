@@ -105,9 +105,9 @@ function readCopy(rest: string, keyword: string): InstructionReading {
   const words = readJsonWords(paths) ?? splitWords(paths);
   const destination = words.at(-1);
   if (words.length < 2 || destination === undefined) {
-    const problem =
-      words.length === 1 ? ', but only one was provided. Destination could not be determined' : '';
-    return wrong(`${keyword} requires at least two arguments${problem}`);
+    // Docker says "only one" even when there is none.
+    const problem = 'but only one was provided. Destination could not be determined';
+    return wrong(`${keyword} requires at least two arguments, ${problem}`);
   }
   const sources = words.slice(0, -1);
   if (keyword === 'ADD' && sources.some(isNotPlainFile)) {
