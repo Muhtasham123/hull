@@ -1,0 +1,276 @@
+---
+title: Keeping files out
+summary: Use .dockerignore to keep large and private files out of your builds and images.
+module: building
+order: 6
+minutes: 11
+level: intermediate
+scene: build
+labId: building/dockerignore
+commands: ['docker build', 'docker run', 'docker history']
+---
+
+`COPY . .` is short and handy. It copies your code, and also everything else in the folder: packages
+you installed for your own computer, log files, and the file with your password.
+
+You do not see it happen, because the image works. But it is larger than it has to be, and everybody
+who gets it can read your password.
+
+## The idea
+
+At the start of a build, the docker command sends files to Docker. They come from the
+<Term id="build-context">build context</Term>, the folder at the end of `docker build`. `COPY` can
+take only files from there.
+
+A file with the name `.dockerignore` in that folder is a list of what stays at home. What it names is
+not sent, and no `COPY` can bring it into the image.
+
+## See it
+
+The folder `hello` has an app. Its author ran `npm install` before, to try it:
+
+<CommandBlock command="ls -a hello" />
+
+<Output
+  lines={[
+    ".  ..  .env  Dockerfile  node_modules  package.json  server.js",
+  ]}
+/>
+
+Two things here do not belong in an image:
+
+- `node_modules` holds the packages for this computer. The build installs its own.
+- `.env` holds a password.
+
+Build the image, and look for the line about the context in the output:
+
+<CommandBlock command="docker build -t hello hello" />
+
+<Output
+  isTable
+  lines={[
+    " => => transferring context: 2.53MB                                        0.0s",
+  ]}
+/>
+
+More than 2 megabytes, for an app with a few lines of code. Now look into the image:
+
+<CommandBlock command="docker run --rm hello cat .env" />
+
+<Output
+  lines={[
+    "DB_PASSWORD=do-not-share",
+  ]}
+/>
+
+There is the password, for everybody who has the image.
+
+Write a `.dockerignore` with two lines, and build again. In `printf`, `\n` starts a new line:
+
+<CommandBlock command="printf 'node_modules\n.env\n' > hello/.dockerignore" />
+
+<CommandBlock command="cat hello/.dockerignore" />
+
+<Output
+  lines={[
+    "node_modules",
+    ".env",
+  ]}
+/>
+
+<CommandBlock command="docker build -t hello hello" />
+
+<Output
+  isTable
+  lines={[
+    " => => transferring context: 149B                                          0.0s",
+  ]}
+/>
+
+Only some bytes are left. Check what is in the image now:
+
+<CommandBlock command="docker run --rm hello ls -a" />
+
+<Output
+  lines={[
+    ".",
+    "..",
+    ".dockerignore",
+    "Dockerfile",
+    "node_modules",
+    "package-lock.json",
+    "package.json",
+    "server.js",
+  ]}
+/>
+
+`.env` is gone. `node_modules` is still there, but it is another one: `RUN npm install` made it during
+the build.
+
+## How it works
+
+### Three reasons to leave files out
+
+1. **Safety.** A private file that is not sent cannot end up in the image.
+2. **Size and speed.** Each file of a `COPY` is stored in a <Term id="layer">layer</Term> and has to be
+   sent first.
+3. **The right packages.** Some packages have parts that work on one operating system only. When you
+   copy `node_modules` from a Mac or from Windows, it replaces the one that the build made, and the app
+   may not start.
+
+There is a fourth one. `COPY . .` runs again when any of its files changes. A log file that grows all
+the time would make the <Term id="build-cache">build cache</Term> useless for this line.
+
+### How to write the list
+
+One name or pattern in each line:
+
+| Line | Leaves out |
+|---|---|
+| `node_modules` | This file or folder, with everything in it |
+| `*.log` | Files that end in `.log`, directly in the context |
+| `**/*.log` | Files that end in `.log`, in every folder |
+| `!keep.log` | Nothing. It brings `keep.log` back |
+| `# text` | Nothing. It is a comment for people |
+
+When two lines fit the same file, the last one decides. So write a line with `!` below the pattern
+that it changes.
+
+<Callout kind="note">
+  The file belongs directly in the folder that you give to `docker build`, and its name starts with a
+  dot. In another place Docker does not read it, and does not tell you.
+</Callout>
+
+### A good start
+
+For most Node.js projects, these lines are a good beginning:
+
+```text
+node_modules
+.env
+*.log
+.git
+```
+
+`.git` is the folder in which the program Git keeps all older versions of your code. It can be large,
+and the app does not need it.
+
+### The app still needs its settings
+
+Without `.env` in the image, where does the app get its password? From the start of the container:
+`docker run --env-file hello/.env` reads the file on your computer. The same image then works with
+other settings on another computer.
+
+## Break it
+
+The folder `menu` has a text file, and a Dockerfile that copies it. Its `.dockerignore` is too strict:
+
+<CommandBlock command="cat menu/.dockerignore" />
+
+<Output
+  lines={[
+    "*.txt",
+  ]}
+/>
+
+<CommandBlock command="docker build -t menu menu" />
+
+<Output
+  isTable
+  lines={[
+    "",
+    "[+] Building 0.6s (6/6) FINISHED                                 docker:default",
+    " => [internal] load build definition from Dockerfile                       0.1s",
+    " => => transferring dockerfile: 102B                                       0.0s",
+    " => WARN: CopyIgnoredFile: Attempting to Copy file \"menu.txt\" that is excl 0.0s",
+    " => [internal] load metadata for docker.io/library/alpine:latest           0.1s",
+    " => [internal] load .dockerignore                                          0.1s",
+    " => => transferring context: 46B                                           0.0s",
+    " => [internal] load build context                                          0.1s",
+    " => => transferring context: 2B                                            0.0s",
+    " => CANCELED [1/3] FROM docker.io/library/alpine:latest@sha256:deacde40308 0.1s",
+    " => => resolve docker.io/library/alpine:latest@sha256:deacde40308b959536d0 0.1s",
+    " => ERROR [3/3] COPY menu.txt .                                            0.0s",
+    "------",
+    " > [3/3] COPY menu.txt .:",
+    "------",
+    "",
+    " 1 warning found (use docker --debug to expand):",
+    " - CopyIgnoredFile: Attempting to Copy file \"menu.txt\" that is excluded by .dockerignore (line 3)",
+    "Dockerfile:3",
+    "--------------------",
+    "   1 |     FROM alpine",
+    "   2 |     WORKDIR /app",
+    "   3 | >>> COPY menu.txt .",
+    "   4 |     CMD [\"cat\", \"menu.txt\"]",
+    "   5 |     ",
+    "--------------------",
+    "ERROR: failed to build: failed to solve: failed to compute cache key: failed to calculate checksum of ref ohtpdlqty3e96rlddav9ga5o4::yi7iirgnem4u8tfyczrppp5cw: \"/menu.txt\": not found",
+  ]}
+/>
+
+The last line says that `/menu.txt` is **not found**. That is confusing, because you can see the file
+in the folder. The answer stands further up, in the line with `CopyIgnoredFile`: the file is there, but
+`.dockerignore` keeps it away.
+
+To fix it, bring this one file back:
+
+<CommandBlock command="echo '!menu.txt' >> menu/.dockerignore" />
+
+<CommandBlock command="docker build -t menu menu" />
+
+<CommandBlock command="docker run --rm menu" />
+
+<Output
+  lines={[
+    "Soup",
+    "Bread",
+  ]}
+/>
+
+<Callout kind="mistake">
+  When `COPY` does not find a file that is surely there, read `.dockerignore` before anything else.
+</Callout>
+
+## Lab
+
+The folder `shop` has an app with packages, a file with settings and a folder with logs. Keep them all
+out of the image. Use the **Editor** tab, `nano shop/.dockerignore`, or `echo` with `>` and `>>`.
+
+At the end, the app should still know the name of the shop, without having it in the image.
+
+<TryLocally>
+
+Make a folder with a large file and a small one. `head` takes 50 megabytes of zeros:
+
+<CommandBlock command="mkdir ignore-test && cd ignore-test" isLocal />
+
+<CommandBlock command="head -c 50000000 /dev/zero > large.bin" isLocal />
+
+<CommandBlock command="echo Hello > small.txt" isLocal />
+
+<CommandBlock command="printf 'FROM alpine\nCOPY . /data\n' > Dockerfile" isLocal />
+
+Build it once without the list and once with it. Look at `transferring context` each time:
+
+<CommandBlock command="docker build -t ignore-test ." isLocal />
+
+<CommandBlock command="echo large.bin > .dockerignore" isLocal />
+
+<CommandBlock command="docker build -t ignore-test ." isLocal />
+
+<CommandBlock command="docker run --rm ignore-test ls -a /data" isLocal />
+
+The first number is about 50 MB, and the second only some bytes.
+
+Remove the image at the end:
+
+<CommandBlock command="docker rmi ignore-test" isLocal />
+
+</TryLocally>
+
+## Remember
+
+- `.dockerignore` stands in the build context, and lists what is not sent to Docker.
+- Keep out `node_modules`, `.env`, logs and `.git`. The image gets smaller and keeps no secret.
+- If `COPY` cannot find a file that is there, look into `.dockerignore`.
